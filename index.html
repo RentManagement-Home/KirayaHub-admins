@@ -752,6 +752,8 @@ getImmutableReceiptData,
 isBillLocked,
 markTenantLeftPreservingMeters,
 getResolvedFlatPrevReadings,
+getResolvedFlatUtilityRates,
+mergeFlatRatesAfterBill,
 } from "/src/utils/billingLogic.ts";
 import {
 getISTDateString,
@@ -815,11 +817,42 @@ LOCAL_USERS: "kirayahub_part_a_users_cache_v3",
 LOCAL_LOGIN_LOGS: "kirayahub_part_a_login_logs_v3",
 LOCAL_BG_CONFIG: "kirayahub_part_a_bg_config_v2",
 RENT_SCHEDULES: "kirayahub_rent_schedules_v1",
+FLAT_RATES: "kirayahub_flat_rates_v1",
 };
 function getRentScheduleKey(flat) {
 if (!flat) return "";
 const tenantTag = String(flat.uniqueId || flat.renterId || flat.renterName || "default").trim().toLowerCase();
 return `${flat.id || "flat"}__${tenantTag}`;
+}
+function getFlatRatesStorageKey(flat) {
+return getRentScheduleKey(flat);
+}
+function loadFlatUtilityRates(flat) {
+if (!flat) return null;
+const store = loadLocalFallback(STORAGE_KEYS.FLAT_RATES, {});
+const saved = store[getFlatRatesStorageKey(flat)];
+return saved && typeof saved === "object" ? saved : null;
+}
+function saveFlatUtilityRates(flat, rates, explicit = false) {
+if (!flat || !rates) return;
+const key = getFlatRatesStorageKey(flat);
+const store = loadLocalFallback(STORAGE_KEYS.FLAT_RATES, {});
+const prev = store[key] && typeof store[key] === "object" ? store[key] : {};
+const pick = (nextVal, prevVal) => {
+const n = Number(nextVal);
+if (explicit) return Number.isFinite(n) && n >= 0 ? roundMoney(n) : 0;
+if (Number.isFinite(n) && n > 0) return roundMoney(n);
+const p = Number(prevVal);
+return Number.isFinite(p) && p > 0 ? roundMoney(p) : 0;
+};
+store[key] = {
+elec: pick(rates.elec, prev.elec),
+png: pick(rates.png, prev.png),
+water: pick(rates.water, prev.water),
+explicit: Boolean(explicit),
+updatedAtMs: Date.now(),
+};
+saveLocalFallback(STORAGE_KEYS.FLAT_RATES, store);
 }
 function getFlatRentSchedule(flat) {
 if (!flat) return [];
@@ -2367,7 +2400,7 @@ appendFormField(fd, "archivedAadhaarBackUrl", safeRemoteUrl(archived.aadhaarBack
 }
 return fd;
 }
-function buildBillFormData({ bill, files = {} }) {
+function buildBillFormData({ bill, flat = null, files = {} }) {
 const fd = new FormData();
 appendFormField(fd, "formType", "Bills");
 appendFormField(fd, "folderId", GOOGLE_DRIVE_FOLDER_ID);
@@ -2430,6 +2463,9 @@ appendFormField(fd, "upiDisplayName", bill.upiDisplayName || "");
 appendFormField(fd, "ownerPhone", bill.ownerPhone || "");
 appendFormField(fd, "createdAtMs", bill.createdAtMs || Date.now());
 appendFormField(fd, "locked", "true");
+appendFormField(fd, "electricityFixedRate", Number(flat?.electricityFixedRate ?? elec.ratePerUnit) || 0);
+appendFormField(fd, "pngFixedRate", Number(flat?.pngFixedRate ?? png.ratePerUnit) || 0);
+appendFormField(fd, "waterFixedRate", Number(flat?.waterFixedRate ?? water.ratePerUnit) || 0);
 const insts = Array.isArray(bill.installments) ? bill.installments : [];
 appendFormField(fd, "installment_count", insts.length);
 insts.forEach((inst, idx) => {
@@ -2751,6 +2787,19 @@ window.sessionStorage.removeItem(STORAGE_KEYS.SESSION_BACKUP);
 }
 function applyLiveWorkspace(ws) {
 const clean = sanitizeWorkspaceRows(ws);
+clean.flats = clean.flats.map((f) => {
+const flatBills = clean.bills.filter((b) => b.flatId === f.id);
+const resolvedRates = getResolvedFlatUtilityRates(f, flatBills, loadFlatUtilityRates(f));
+if (resolvedRates.elec > 0 || resolvedRates.png > 0 || resolvedRates.water > 0) {
+saveFlatUtilityRates(f, resolvedRates, false);
+}
+return {
+...f,
+electricityFixedRate: resolvedRates.elec,
+pngFixedRate: resolvedRates.png,
+waterFixedRate: resolvedRates.water,
+};
+});
 state.workspace = clean;
 if (
 state.selectedPropertyId &&
@@ -3464,6 +3513,7 @@ const monthOptions = getMonthOptionsForBills(flatBills);
 const targetMonthKey = getNextUnbilledMonthKey(flat, flatBills, monthOptions, istMonthKey);
 const carryInfo = getPreviousCarryForwardForFlat(flat, flatBills, targetMonthKey);
 const resolvedRentInfo = getResolvedFlatRentForMonth(flat, targetMonthKey, flatBills);
+const resolvedRates = getResolvedFlatUtilityRates(flat, flatBills, loadFlatUtilityRates(flat));
 state.calcDraft = {
 flatId: flat.id,
 editingBillId: null,
@@ -3473,21 +3523,21 @@ billingDate: istToday,
 baseRent: resolvedRentInfo.amount,
 elecPrev: 0,
 elecCurr: 0,
-elecRate: Number(flat.electricityFixedRate ?? flat.Elec_Rate ?? flat.elecRate) || 0,
+elecRate: resolvedRates.elec,
 elecAdd: 0,
 elecPhoto: "",
 elecPhotoDriveLink: "",
 elecPhotoFile: null,
 pngPrev: 0,
 pngCurr: 0,
-pngRate: Number(flat.pngFixedRate ?? flat.PNG_Rate ?? flat.pngRate) || 0,
+pngRate: resolvedRates.png,
 pngAdd: 0,
 pngPhoto: "",
 pngPhotoDriveLink: "",
 pngPhotoFile: null,
 waterPrev: 0,
 waterCurr: 0,
-waterRate: Number(flat.waterFixedRate ?? flat.Water_Rate ?? flat.waterRate) || 0,
+waterRate: resolvedRates.water,
 waterAdd: 0,
 waterPhoto: "",
 waterPhotoDriveLink: "",
@@ -3554,12 +3604,12 @@ return joinStr && joinStr > todayStr ? joinStr : todayStr;
 flatName: flat.flatName || "",
 pngNumber: flat.pngNumber || "",
 pngMeterNumber: flat.pngMeterNumber || "",
-pngFixedRate: Number(flat.pngFixedRate) || 0,
+pngFixedRate: getResolvedFlatUtilityRates(flat, state.workspace.bills.filter((b) => b.flatId === flat.id), loadFlatUtilityRates(flat)).png,
 waterNumber: flat.waterNumber || "",
 waterMeterNumber: flat.waterMeterNumber || "",
-waterFixedRate: Number(flat.waterFixedRate) || 0,
+waterFixedRate: getResolvedFlatUtilityRates(flat, state.workspace.bills.filter((b) => b.flatId === flat.id), loadFlatUtilityRates(flat)).water,
 electricityMeterNumber: flat.electricityMeterNumber || "",
-electricityFixedRate: Number(flat.electricityFixedRate) || 0,
+electricityFixedRate: getResolvedFlatUtilityRates(flat, state.workspace.bills.filter((b) => b.flatId === flat.id), loadFlatUtilityRates(flat)).elec,
 propAddress: property.address || "",
 propUpiId: property.upiId || "",
 propUpiName: property.upiDisplayName || "",
@@ -3827,7 +3877,7 @@ ${iconHtml(m.icon, `h-4.5 w-4.5 ${m.iconCls}`)}
 </div>
 <div>
 <label class="block text-[11px] text-slate-300 mb-1">Rate / Unit (₹)</label>
-<input type="number" step="0.5" data-calc-field="${m.key}Rate" value="${m.rate}" class="w-full h-9 rounded-lg border border-white/20 bg-slate-900/80 px-2.5 text-sm font-mono tabular-nums text-white outline-none focus:border-[#007BFF]" />
+<input type="number" min="0" step="any" data-calc-field="${m.key}Rate" data-testid="calc-rate-input-${m.key}" value="${m.rate}" class="w-full h-9 rounded-lg border border-white/20 bg-slate-900/80 px-2.5 text-sm font-mono tabular-nums text-white outline-none focus:border-[#007BFF]" />
 </div>
 <div>
 <label class="block text-[11px] text-slate-300 mb-1">Additional Charge (₹)</label>
@@ -5116,15 +5166,13 @@ const tabs = [
 ["registerUser", "Register User", "users"],
 ["backgroundPhoto", "Background Photo", "image"],
 ["lastLogin", "Last Login", "clock"],
-["editEverything", "Edit Everything", "file-edit"],
 ["driveMonitor", "Drive Auto-Sync", "folder-sync"],
 ["deleteCenter", "Delete Center", "trash-2"],
 ];
-const tab = state.settingsTab;
+const tab = tabs.some(([k]) => k === state.settingsTab) ? state.settingsTab : "createUser";
 const users = state.users;
 const props = sortPropertiesByName(state.workspace.properties);
 const flats = state.workspace.flats;
-const bills = state.workspace.bills;
 let content = "";
 if (tab === "createUser") {
 content = `
@@ -5232,41 +5280,6 @@ state.loginLogs
 }
 </div>
 </div>`;
-} else if (tab === "editEverything") {
-const q = state.billSearch.trim().toLowerCase();
-const filtered = [...bills]
-.sort((a, b) => String(b.billingMonthKey).localeCompare(String(a.billingMonthKey)))
-.filter((b) => !q || [b.renterName, b.flatName, b.propertyName, b.billingMonth].some((v) => String(v || "").toLowerCase().includes(q)));
-content = `
-<div class="space-y-4">
-<div class="flex flex-wrap items-center justify-between gap-3">
-<div class="relative flex-1 min-w-[240px]">${iconHtml("search", "pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400")}<input id="kh-bill-search" type="text" value="${esc(state.billSearch)}" placeholder="Search tenant, flat, month..." class="w-full h-10 rounded-xl border border-white/20 bg-slate-950 pl-10 pr-4 text-sm text-white placeholder:text-slate-400 outline-none focus:border-[#007BFF]" /></div>
-<span class="rounded-lg border border-sky-400/35 bg-sky-500/15 px-2.5 py-1 text-[11px] font-bold text-sky-200">Apps Script · ${filtered.length} Bills</span>
-</div>
-<div class="divide-y divide-white/10 rounded-2xl border border-white/15 bg-slate-950/75 overflow-hidden">
-${
-filtered
-.map(
-(b) => {
-const locked = isBillLocked(b);
-return `
-<div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs">
-<div><div class="font-bold text-white flex items-center gap-2"><span>${esc(b.propertyName)} · ${esc(b.flatName)} — ${esc(b.billingMonth)}</span>${locked ? `<span class="inline-flex items-center gap-1 rounded-md border border-emerald-400/35 bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold text-emerald-200">${iconHtml("lock", "h-2.5 w-2.5")}Locked</span>` : ""}</div><div class="font-mono text-slate-300 mt-0.5">Tenant: ${esc(b.renterName)} · Total: ₹${formatINR(b.grandTotalBilled)} · Paid: ₹${formatINR(b.totalAmountPaid)}</div></div>
-<div class="flex items-center gap-2">
-${
-locked
-? `<button type="button" disabled data-testid="locked-bill-btn-${esc(b.id)}" title="${esc(LOCKED_BILL_ERROR)}" class="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-bold text-slate-400 cursor-not-allowed opacity-75">${iconHtml("lock", "h-3.5 w-3.5")}<span>Locked</span></button>`
-: `<button type="button" data-edit-bill="${esc(b.id)}" class="inline-flex items-center gap-1 rounded-lg bg-[#007BFF] hover:bg-blue-500 px-3 py-1.5 text-xs font-bold text-white cursor-pointer">${iconHtml("pencil", "h-3.5 w-3.5")}<span>Edit</span></button>`
-}
-<button type="button" data-delete-bill="${esc(b.id)}" class="inline-flex items-center gap-1 rounded-lg border border-rose-400/40 bg-rose-500/20 hover:bg-rose-500/35 px-3 py-1.5 text-xs font-bold text-rose-200 cursor-pointer">${iconHtml("trash-2", "h-3.5 w-3.5")}<span>Delete</span></button>
-</div>
-</div>`;
-}
-)
-.join("") || `<p class="p-6 text-center text-sm text-slate-400">No billing records matched your search.</p>`
-}
-</div>
-</div>`;
 } else if (tab === "driveMonitor") {
 content = `
 <div class="space-y-5 max-w-3xl mx-auto" data-testid="drive-monitor-panel">
@@ -5337,15 +5350,6 @@ ${
 state.confirmDeleteType === "flat" && state.deleteFlatId
 ? `<div class="flex items-center gap-2"><button type="button" data-action="confirm-del-flat" class="flex-1 h-10 rounded-xl bg-amber-600 hover:bg-amber-500 text-xs font-bold text-white cursor-pointer">Confirm Flat Wipe</button><button type="button" data-action="cancel-del" class="h-10 rounded-xl bg-white/10 px-3 text-xs font-semibold cursor-pointer">Cancel</button></div>`
 : `<button type="button" ${!state.deleteFlatId ? "disabled" : ""} data-action="ask-del-flat" class="w-full h-10 rounded-xl bg-amber-600/85 hover:bg-amber-600 disabled:opacity-40 text-xs font-bold text-white cursor-pointer">Delete Single Flat</button>`
-}
-</div>
-<div class="md:col-span-2 rounded-2xl border border-sky-400/35 bg-sky-950/30 p-5 space-y-3">
-<div class="flex items-center gap-2 text-sky-300 font-extrabold text-sm">${iconHtml("alert-triangle", "h-5 w-5")}<span>Option C: Clear Existing Sheet &amp; Auto-Create Clean Tables</span></div>
-<p class="text-xs text-sky-100/80">Instructs Google Apps Script to permanently clear all existing tabs, rows, and columns in your connected Google Sheet and automatically build all 7 empty KirayaHub tables (Properties, Flats, Bills, RenterHistory, Expenses, Messages, DriveUploadsLog).</p>
-${
-state.confirmDeleteType === "resetSheet"
-? `<div class="flex flex-wrap items-center gap-2"><button type="button" data-action="confirm-reset-sheet" class="h-10 rounded-xl bg-rose-600 hover:bg-rose-500 px-4 text-xs font-bold text-white cursor-pointer">Confirm Clear &amp; Create Empty Tables</button><button type="button" data-action="cancel-del" class="h-10 rounded-xl bg-white/10 px-3 text-xs font-semibold cursor-pointer">Cancel</button></div>`
-: `<button type="button" data-action="ask-reset-sheet" class="h-10 rounded-xl bg-[#007BFF] hover:bg-blue-500 px-4 text-xs font-bold text-white cursor-pointer">Clear &amp; Auto-Rebuild Google Sheet</button>`
 }
 </div>
 </div>`;
@@ -5490,6 +5494,307 @@ return items
 .filter((item) => selectedMap[item.key] !== false)
 .map((item) => item.line)
 .join("\n");
+}
+function wrapCanvasLines(ctx, text, maxWidth) {
+const raw = String(text || "").trim();
+if (!raw) return [""];
+const words = raw.split(/\s+/);
+const lines = [];
+let current = "";
+for (const word of words) {
+const candidate = current ? `${current} ${word}` : word;
+if (ctx.measureText(candidate).width <= maxWidth) {
+current = candidate;
+} else {
+if (current) lines.push(current);
+current = word;
+}
+}
+if (current) lines.push(current);
+return lines.length ? lines : [""];
+}
+function loadImageFromDataUrl(src) {
+return new Promise((resolve) => {
+if (!src) {
+resolve(null);
+return;
+}
+const img = new Image();
+img.onload = () => resolve(img);
+img.onerror = () => resolve(null);
+img.src = src;
+});
+}
+async function renderSelectedReceiptImageFile(b, selectedMap, qrDataUrl) {
+const allItems = buildReceiptWhatsAppItems(b);
+const selectedItems = allItems.filter((item) => selectedMap[item.key] !== false);
+const selectedKeys = new Set(selectedItems.map((item) => item.key));
+const hasHeader = selectedKeys.has("header");
+const hasBillingDate = selectedKeys.has("billingDate");
+const hasUpi = selectedKeys.has("upiDetails");
+const showMasthead = hasHeader || hasBillingDate;
+const bodyItems = selectedItems.filter((item) => item.key !== "header" && item.key !== "billingDate" && item.key !== "upiDetails");
+const qrImg = hasUpi && qrDataUrl ? await loadImageFromDataUrl(qrDataUrl) : null;
+
+const W = 760;
+const PAD = 32;
+const INNER_W = W - PAD * 2;
+const SCALE = 2;
+
+const measureCanvas = document.createElement("canvas");
+const mctx = measureCanvas.getContext("2d");
+
+const formatMeterSub = (m) => {
+const prev = Number(m?.prevReading) || 0;
+const curr = Number(m?.currentReading) || 0;
+const units = Number(m?.units) || 0;
+const rate = Number(m?.ratePerUnit) || 0;
+const add = Number(m?.additionalCharge) || 0;
+const readingPart = prev > 0 || curr > 0 ? `${prev} → ${curr}` : "—";
+const unitPart = `${units} u × ₹${formatINR(rate)}`;
+return add > 0 ? `${readingPart} · ${unitPart} + ₹${formatINR(add)}` : `${readingPart} · ${unitPart}`;
+};
+
+const rowSpecs = bodyItems.map((item) => {
+let sub = "";
+let value = item.preview;
+let accent = "#0f172a";
+let bg = null;
+let border = null;
+let boldRow = false;
+if (item.key === "electricity") {
+sub = formatMeterSub(b.electricity);
+value = `₹${formatINR(b.electricity?.charge)}`;
+} else if (item.key === "pngGas") {
+sub = formatMeterSub(b.pngGas);
+value = `₹${formatINR(b.pngGas?.charge)}`;
+} else if (item.key === "water") {
+sub = formatMeterSub(b.water);
+value = `₹${formatINR(b.water?.charge)}`;
+} else if (item.key === "grandTotal") {
+boldRow = true;
+} else if (item.key === "amountPaid") {
+accent = "#15803d";
+} else if (item.key === "closingBalance") {
+boldRow = true;
+if (b.closingBalance > 0) {
+accent = "#b91c1c";
+bg = "#fef2f2";
+border = "#fecaca";
+} else if (b.closingBalance < 0) {
+accent = "#0369a1";
+bg = "#f0f9ff";
+border = "#bae6fd";
+} else {
+accent = "#15803d";
+bg = "#f0fdf4";
+border = "#bbf7d0";
+}
+} else if (item.key === "carryForward") {
+accent = b.carryForwardType === "advance" ? "#0369a1" : "#b91c1c";
+}
+
+mctx.font = "500 13px system-ui, -apple-system, sans-serif";
+const isNote = item.key === "notes";
+const valueLines = isNote ? wrapCanvasLines(mctx, value, INNER_W - 24) : [String(value || "—")];
+const subLines = sub ? wrapCanvasLines(mctx, sub, INNER_W - 210) : [];
+const height = isNote
+? 42 + valueLines.length * 18
+: bg
+? 54
+: 34 + subLines.length * 17 + (boldRow ? 10 : 0);
+return { item, subLines, valueLines, isNote, accent, bg, border, boldRow, height };
+});
+
+const mastheadH = showMasthead ? 96 : 0;
+const bodyTopPad = bodyItems.length ? 22 : 0;
+const bodyH = rowSpecs.reduce((sum, r) => sum + r.height + 10, 0);
+const upiH = hasUpi ? (qrImg ? 186 : 92) : 0;
+const footerH = 44;
+const totalH = Math.max(180, mastheadH + bodyTopPad + bodyH + (hasUpi ? upiH + 18 : 0) + footerH);
+
+const canvas = document.createElement("canvas");
+canvas.width = W * SCALE;
+canvas.height = totalH * SCALE;
+const ctx = canvas.getContext("2d");
+ctx.scale(SCALE, SCALE);
+
+ctx.fillStyle = "#ffffff";
+ctx.fillRect(0, 0, W, totalH);
+
+let y = 0;
+if (showMasthead) {
+ctx.fillStyle = "#0f172a";
+ctx.fillRect(0, 0, W, mastheadH);
+if (hasHeader) {
+ctx.font = "800 24px system-ui, -apple-system, sans-serif";
+ctx.fillStyle = "#38bdf8";
+ctx.fillText("Kiraya", PAD, 42);
+const kw = ctx.measureText("Kiraya").width;
+ctx.fillStyle = "#fbbf24";
+ctx.fillText("Hub", PAD + kw, 42);
+ctx.font = "600 13px system-ui, -apple-system, sans-serif";
+ctx.fillStyle = "#cbd5e1";
+ctx.fillText(`Rent Receipt — ${b.billingMonth || ""}`, PAD, 68);
+}
+if (hasBillingDate) {
+ctx.textAlign = hasHeader ? "right" : "left";
+const dx = hasHeader ? W - PAD : PAD;
+ctx.font = "700 15px system-ui, -apple-system, sans-serif";
+ctx.fillStyle = "#ffffff";
+ctx.fillText(hasHeader ? "Billing Date" : `Issued ${b.billingDate || "—"}`, dx, 42);
+if (hasHeader) {
+ctx.font = "500 13px ui-monospace, SFMono-Regular, monospace";
+ctx.fillStyle = "#cbd5e1";
+ctx.fillText(b.billingDate || "—", dx, 66);
+}
+ctx.textAlign = "left";
+}
+y = mastheadH;
+}
+
+y += bodyTopPad;
+for (let i = 0; i < rowSpecs.length; i++) {
+const row = rowSpecs[i];
+if (row.bg) {
+ctx.fillStyle = row.bg;
+ctx.strokeStyle = row.border || "#e2e8f0";
+ctx.lineWidth = 1;
+ctx.beginPath();
+ctx.roundRect(PAD, y, INNER_W, row.height, 10);
+ctx.fill();
+ctx.stroke();
+
+ctx.font = "700 15px system-ui, -apple-system, sans-serif";
+ctx.fillStyle = row.accent;
+ctx.fillText(row.item.label, PAD + 14, y + 32);
+
+ctx.textAlign = "right";
+ctx.font = "700 15px ui-monospace, SFMono-Regular, monospace";
+ctx.fillText(row.valueLines[0], W - PAD - 14, y + 32);
+ctx.textAlign = "left";
+} else if (row.isNote) {
+ctx.fillStyle = "#f8fafc";
+ctx.strokeStyle = "#e2e8f0";
+ctx.lineWidth = 1;
+ctx.beginPath();
+ctx.roundRect(PAD, y, INNER_W, row.height, 10);
+ctx.fill();
+ctx.stroke();
+
+ctx.font = "700 12px system-ui, -apple-system, sans-serif";
+ctx.fillStyle = "#475569";
+ctx.fillText(row.item.label, PAD + 12, y + 20);
+ctx.font = "500 13px system-ui, -apple-system, sans-serif";
+ctx.fillStyle = "#0f172a";
+row.valueLines.forEach((ln, idx) => {
+ctx.fillText(ln, PAD + 12, y + 38 + idx * 18);
+});
+} else {
+if (row.item.key === "grandTotal") {
+ctx.strokeStyle = "#0f172a";
+ctx.lineWidth = 2;
+ctx.beginPath();
+ctx.moveTo(PAD, y);
+ctx.lineTo(W - PAD, y);
+ctx.stroke();
+}
+const labelY = y + (row.boldRow ? 26 : 20);
+ctx.font = row.boldRow ? "800 16px system-ui, -apple-system, sans-serif" : "600 14px system-ui, -apple-system, sans-serif";
+ctx.fillStyle = "#0f172a";
+ctx.fillText(row.item.label, PAD, labelY);
+
+ctx.textAlign = "right";
+ctx.font = row.boldRow ? "800 17px ui-monospace, SFMono-Regular, monospace" : "700 14px ui-monospace, SFMono-Regular, monospace";
+ctx.fillStyle = row.accent;
+ctx.fillText(row.valueLines[0], W - PAD, labelY);
+ctx.textAlign = "left";
+
+if (row.subLines.length) {
+ctx.font = "500 12px ui-monospace, SFMono-Regular, monospace";
+ctx.fillStyle = "#64748b";
+row.subLines.forEach((ln, idx) => {
+ctx.fillText(ln, PAD, labelY + 18 + idx * 17);
+});
+}
+
+if (i < rowSpecs.length - 1 && !rowSpecs[i + 1].bg) {
+ctx.strokeStyle = "#f1f5f9";
+ctx.lineWidth = 1;
+ctx.beginPath();
+ctx.moveTo(PAD, y + row.height + 4);
+ctx.lineTo(W - PAD, y + row.height + 4);
+ctx.stroke();
+}
+}
+y += row.height + 10;
+}
+
+if (hasUpi) {
+y += 6;
+ctx.fillStyle = "#f8fafc";
+ctx.strokeStyle = "#cbd5e1";
+ctx.lineWidth = 1;
+ctx.beginPath();
+ctx.roundRect(PAD, y, INNER_W, upiH, 12);
+ctx.fill();
+ctx.stroke();
+
+const textLeft = qrImg ? PAD + 178 : PAD + 16;
+if (qrImg) {
+ctx.fillStyle = "#ffffff";
+ctx.strokeStyle = "#cbd5e1";
+ctx.beginPath();
+ctx.roundRect(PAD + 14, y + 15, 148, 148, 10);
+ctx.fill();
+ctx.stroke();
+ctx.drawImage(qrImg, PAD + 22, y + 23, 132, 132);
+}
+
+ctx.font = "700 12px system-ui, -apple-system, sans-serif";
+ctx.fillStyle = "#475569";
+ctx.fillText("SCAN OR PAY VIA UPI", textLeft, y + 36);
+
+ctx.font = "700 16px ui-monospace, SFMono-Regular, monospace";
+ctx.fillStyle = "#0369a1";
+ctx.fillText(String(b.upiId || "Not configured"), textLeft, y + 62);
+
+ctx.font = "600 14px system-ui, -apple-system, sans-serif";
+ctx.fillStyle = "#0f172a";
+ctx.fillText(`Payee: ${b.upiDisplayName || b.propertyName || "—"}`, textLeft, y + (qrImg ? 88 : 82));
+
+if (qrImg) {
+ctx.font = "500 12px system-ui, -apple-system, sans-serif";
+ctx.fillStyle = "#64748b";
+ctx.fillText("Works with GPay, PhonePe, Paytm & BHIM", textLeft, y + 114);
+}
+y += upiH + 12;
+}
+
+ctx.strokeStyle = "#e2e8f0";
+ctx.lineWidth = 1;
+ctx.beginPath();
+ctx.moveTo(PAD, totalH - 36);
+ctx.lineTo(W - PAD, totalH - 36);
+ctx.stroke();
+
+ctx.textAlign = "center";
+ctx.font = "500 11px system-ui, -apple-system, sans-serif";
+ctx.fillStyle = "#64748b";
+ctx.fillText("Selected receipt details shared from KirayaHub", W / 2, totalH - 16);
+ctx.textAlign = "left";
+
+ctx.strokeStyle = "#cbd5e1";
+ctx.lineWidth = 2;
+ctx.strokeRect(1, 1, W - 2, totalH - 2);
+
+const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+if (!blob) throw new Error("Failed to generate receipt image.");
+const safeFlat = String(b.flatName || "Flat").replace(/[^a-zA-Z0-9_-]+/g, "_");
+const safeMonth = String(b.billingMonthKey || "Receipt").replace(/[^a-zA-Z0-9_-]+/g, "_");
+const fileName = `KirayaHub_Receipt_${safeFlat}_${safeMonth}.png`;
+const file = new File([blob], fileName, { type: "image/png" });
+return { file, blob, fileName, includedKeys: Array.from(selectedKeys) };
 }
 function renderReceiptModal() {
 const rawBill = state.receiptBill;
@@ -5729,14 +6034,14 @@ state.receiptWhatsAppMenuOpen
 const waItems = buildReceiptWhatsAppItems(bill);
 const selectedCount = waItems.filter((it) => state.receiptWhatsAppSelected[it.key] !== false).length;
 const previewMsg = buildSelectedWhatsAppMessage(bill, state.receiptWhatsAppSelected);
-const waUrl = `https://wa.me/?text=${encodeURIComponent(previewMsg)}`;
+const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(previewMsg)}`;
 return `
 <div class="kh-receipt-no-print fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/70 backdrop-blur-xs p-3 sm:p-5" data-testid="whatsapp-share-menu">
 <div class="w-full max-w-xl rounded-2xl bg-white shadow-2xl overflow-hidden flex flex-col max-h-[90vh]" style="border:1px solid #cbd5e1;color:#0f172a">
 <div class="flex items-center justify-between gap-3 px-5 py-4" style="background-color:#0f172a;color:#ffffff">
 <div>
 <h3 class="text-sm font-bold flex items-center gap-2">${iconHtml("share-2", "h-4 w-4 text-emerald-400")}<span>Select Receipt Details for WhatsApp</span></h3>
-<p class="text-[11px] mt-0.5" style="color:#cbd5e1">Tick only the items you want included in the WhatsApp message (${selectedCount}/${waItems.length} selected).</p>
+<p class="text-[11px] mt-0.5" style="color:#cbd5e1">Tick only the items you want included in text or image sharing (${selectedCount}/${waItems.length} selected).</p>
 </div>
 <button type="button" data-action="close-whatsapp-menu" aria-label="Close WhatsApp selector" class="h-8 w-8 rounded-lg flex items-center justify-center cursor-pointer transition shrink-0" style="background-color:rgba(255,255,255,0.12);color:#ffffff">${iconHtml("x", "h-4 w-4")}</button>
 </div>
@@ -5764,13 +6069,16 @@ return `
 .join("")}
 </div>
 <div class="rounded-xl p-3 space-y-1.5" style="background-color:#f8fafc;border:1px solid #e2e8f0">
-<div class="text-[11px] font-bold uppercase tracking-wider" style="color:#475569">Formatted WhatsApp Message Preview</div>
-<pre data-testid="whatsapp-message-preview" class="whitespace-pre-wrap font-mono text-[11px] leading-relaxed m-0 max-h-36 overflow-y-auto" style="color:#0f172a">${esc(previewMsg || "No items selected. Tick at least one detail above.")}</pre>
+<div class="text-[11px] font-bold uppercase tracking-wider" style="color:#475569">Selected Text Preview (Highlight any portion to send only that part)</div>
+<pre data-testid="whatsapp-message-preview" class="whitespace-pre-wrap font-mono text-[11px] leading-relaxed m-0 max-h-36 overflow-y-auto select-text" style="color:#0f172a">${esc(previewMsg || "No items selected. Tick at least one detail above.")}</pre>
 </div>
 </div>
-<div class="flex items-center justify-between gap-2 px-5 py-3.5" style="background-color:#f8fafc;border-top:1px solid #e2e8f0">
+<div class="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5" style="background-color:#f8fafc;border-top:1px solid #e2e8f0">
 <button type="button" data-action="close-whatsapp-menu" class="rounded-lg border px-4 py-2 text-xs font-semibold cursor-pointer transition" style="border-color:#cbd5e1;background-color:#ffffff;color:#334155">Cancel</button>
-<button type="button" data-action="confirm-receipt-whatsapp" data-testid="whatsapp-send-btn" data-wa-url="${esc(waUrl)}" ${selectedCount === 0 ? "disabled" : ""} class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-45 disabled:cursor-not-allowed px-4 py-2 text-xs font-bold text-white cursor-pointer transition">${iconHtml("send", "h-3.5 w-3.5")}<span>Send via WhatsApp (${selectedCount})</span></button>
+<div class="flex flex-wrap items-center gap-2">
+<button type="button" data-action="wa-send-text" data-testid="wa-send-text-btn" data-wa-url="${esc(waUrl)}" onmousedown="event.preventDefault()" ${selectedCount === 0 ? "disabled" : ""} class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-45 disabled:cursor-not-allowed px-4 py-2 text-xs font-bold text-white cursor-pointer transition whitespace-nowrap">${iconHtml("send", "h-3.5 w-3.5")}<span>Send Text</span></button>
+<button type="button" data-action="wa-send-image" data-testid="wa-send-image-btn" ${selectedCount === 0 ? "disabled" : ""} class="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 disabled:opacity-45 disabled:cursor-not-allowed px-4 py-2 text-xs font-bold text-white cursor-pointer transition whitespace-nowrap">${iconHtml("image", "h-3.5 w-3.5")}<span>Send Image</span></button>
+</div>
 </div>
 </div>
 </div>`;
@@ -6658,6 +6966,15 @@ d.renterStatus === "Left"
 : baseUpdatedFlat;
 const updatedFlat = { ...updatedFlatBase, rentHistory: nextRentSchedule };
 saveFlatRentSchedule(updatedFlat, nextRentSchedule);
+saveFlatUtilityRates(
+updatedFlat,
+{
+elec: updatedFlat.electricityFixedRate,
+png: updatedFlat.pngFixedRate,
+water: updatedFlat.waterFixedRate,
+},
+true
+);
 state.calcDraft = null;
 const updatedProp = prop ? { ...prop, address: d.propAddress, upiId: d.propUpiId, upiDisplayName: d.propUpiName, ownerPhone: d.propPhone } : null;
 const hasFiles = Boolean(d.renterPhotoFile || d.aadhaarFrontFile || d.aadhaarBackFile);
@@ -6816,9 +7133,6 @@ renderApp();
 } else if (action === "ask-del-flat") {
 state.confirmDeleteType = "flat";
 renderApp();
-} else if (action === "ask-reset-sheet") {
-state.confirmDeleteType = "resetSheet";
-renderApp();
 } else if (action === "cancel-del") {
 state.confirmDeleteType = null;
 renderApp();
@@ -6845,14 +7159,6 @@ flats: prev.flats.filter((f) => f.id !== fid),
 bills: prev.bills.filter((b) => b.flatId !== fid),
 }), "delete_flat", { flatId: fid });
 showToast("Flat unit permanently deleted.");
-} else if (action === "confirm-reset-sheet") {
-state.confirmDeleteType = null;
-const res = await callAppsScript("reset_and_rebuild_sheet");
-state.workspace = { ...EMPTY_WORKSPACE };
-state.selectedPropertyId = null;
-state.selectedFlatId = null;
-showToast(res.ok ? "Google Sheet cleared & all clean KirayaHub tables rebuilt." : `Sheet reset error: ${res.error || "Apps Script offline"}`);
-renderApp();
 } else if (action === "receipt-whatsapp" && state.receiptBill) {
 const b = getImmutableReceiptData(state.receiptBill);
 const waItems = buildReceiptWhatsAppItems(b);
@@ -6878,20 +7184,62 @@ const nextMap = {};
 for (const item of buildReceiptWhatsAppItems(b)) nextMap[item.key] = false;
 state.receiptWhatsAppSelected = nextMap;
 renderApp();
-} else if (action === "confirm-receipt-whatsapp" && state.receiptBill) {
+} else if (action === "wa-send-text" && state.receiptBill) {
 const b = getImmutableReceiptData(state.receiptBill);
-const msg = buildSelectedWhatsAppMessage(b, state.receiptWhatsAppSelected);
-if (!msg.trim()) {
+const highlighted = String(window.getSelection ? window.getSelection().toString() : "").trim();
+const fullSelectedText = buildSelectedWhatsAppMessage(b, state.receiptWhatsAppSelected).trim();
+const textToSend = highlighted || fullSelectedText;
+if (!textToSend) {
 showToast("Please select at least one receipt item to share on WhatsApp.");
 return;
 }
+const shareUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(textToSend)}`;
+window.__lastWhatsAppShareUrl = shareUrl;
 const a = document.createElement("a");
-a.href = `https://wa.me/?text=${encodeURIComponent(msg)}`;
+a.href = shareUrl;
 a.target = "_blank";
 a.rel = "noopener noreferrer";
 a.click();
 state.receiptWhatsAppMenuOpen = false;
 renderApp();
+} else if (action === "wa-send-image" && state.receiptBill) {
+const b = getImmutableReceiptData(state.receiptBill);
+const selectedItems = buildReceiptWhatsAppItems(b).filter((item) => state.receiptWhatsAppSelected[item.key] !== false);
+if (selectedItems.length === 0) {
+showToast("Please select at least one receipt item to share as an image.");
+return;
+}
+try {
+const { file, blob } = await renderSelectedReceiptImageFile(b, state.receiptWhatsAppSelected, state.receiptQrUrl);
+const canShareFiles =
+typeof navigator !== "undefined" &&
+typeof navigator.share === "function" &&
+(typeof navigator.canShare !== "function" || navigator.canShare({ files: [file] }));
+if (canShareFiles) {
+await navigator.share({
+files: [file],
+title: `KirayaHub Rent Receipt — ${b.billingMonth || ""}`.trim(),
+});
+state.receiptWhatsAppMenuOpen = false;
+renderApp();
+return;
+}
+if (typeof navigator !== "undefined" && navigator.clipboard && typeof navigator.clipboard.write === "function" && typeof window.ClipboardItem === "function") {
+try {
+await navigator.clipboard.write([new window.ClipboardItem({ "image/png": blob })]);
+showToast("Direct image sharing isn't supported on this browser. Selected receipt image copied to clipboard — paste it directly in WhatsApp.");
+return;
+} catch (_clipErr) {
+// Fall through to clear unsupported message without downloading
+}
+}
+showToast("Direct image sharing is not supported by this browser. Please open on a mobile browser supporting Web Share API file sharing, or use Send Text.");
+} catch (err) {
+if (err && err.name === "AbortError") {
+return;
+}
+showToast(`Unable to share image directly: ${err?.message || "Browser file sharing is unavailable."}`);
+}
 } else if (action === "receipt-download" && state.receiptBill) {
 const b = getImmutableReceiptData(state.receiptBill);
 const payable = b.closingBalance > 0 ? b.closingBalance : b.grandTotalBilled;
@@ -7091,13 +7439,6 @@ renderApp();
 const nextEl = document.getElementById("kh-reg-search");
 if (nextEl) { nextEl.focus(); nextEl.setSelectionRange(pos, pos); }
 return;
-}
-if (el.id === "kh-bill-search") {
-state.billSearch = el.value;
-const pos = el.selectionStart;
-renderApp();
-const nextEl = document.getElementById("kh-bill-search");
-if (nextEl) { nextEl.focus(); nextEl.setSelectionRange(pos, pos); }
 }
 });
 document.addEventListener("change", async (e) => {
@@ -7441,8 +7782,13 @@ saveFlatRentSchedule(flat, nextFlatRentSchedule);
 const latestSchedEntry = nextFlatRentSchedule[nextFlatRentSchedule.length - 1];
 nextFlatRentAmount = latestSchedEntry ? latestSchedEntry.amount : billRecord.baseRent;
 }
+const updatedFlatWithRates = mergeFlatRatesAfterBill(flat, {
+elec: billRecord.electricity.ratePerUnit,
+png: billRecord.pngGas.ratePerUnit,
+water: billRecord.water.ratePerUnit,
+});
 const updatedFlat = {
-...flat,
+...updatedFlatWithRates,
 rentAmount: nextFlatRentAmount,
 rentHistory: nextFlatRentSchedule,
 lastElectricityReading: Math.max(Number(flat.lastElectricityReading) || 0, billRecord.electricity.currentReading),
@@ -7450,11 +7796,21 @@ lastPngReading: Math.max(Number(flat.lastPngReading) || 0, billRecord.pngGas.cur
 lastWaterReading: Math.max(Number(flat.lastWaterReading) || 0, billRecord.water.currentReading),
 lastReadingMonth: billRecord.billingMonth,
 };
+saveFlatUtilityRates(
+updatedFlat,
+{
+elec: updatedFlat.electricityFixedRate,
+png: updatedFlat.pngFixedRate,
+water: updatedFlat.waterFixedRate,
+},
+false
+);
 const submitBtn = form.querySelector('button[type="submit"]');
 if (submitBtn) submitBtn.disabled = true;
 try {
-const fd = buildBillFormData({ bill: billRecord });
+const fd = buildBillFormData({ bill: billRecord, flat: updatedFlat });
 await submitFormDataToAppsScript(fd);
+submitFormDataToAppsScript(buildFlatFormData(updatedFlat)).catch(() => {});
 form.reset();
 state.editingBill = null;
 state.calcDraft = null;
@@ -7707,6 +8063,15 @@ waterFixedRate: parseOptionalRateAmount(document.getElementById("kh-renter-water
 const initRentSchedule = recordForwardRentChange([], updatedFlat, rentParsed.value, updatedFlat.joinDate || getISTDateString(), Date.now());
 updatedFlat.rentHistory = initRentSchedule;
 saveFlatRentSchedule(updatedFlat, initRentSchedule);
+saveFlatUtilityRates(
+updatedFlat,
+{
+elec: updatedFlat.electricityFixedRate,
+png: updatedFlat.pngFixedRate,
+water: updatedFlat.waterFixedRate,
+},
+true
+);
 await submitFormDataToAppsScript(
 buildRenterFormData({
 flat: updatedFlat,
