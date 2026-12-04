@@ -502,7 +502,6 @@ DRIVE_MONITOR_PREFS: "kirayahub_drive_monitor_prefs_v1",
 LOCAL_USERS: "kirayahub_part_a_users_cache_v3",
 LOCAL_LOGIN_LOGS: "kirayahub_part_a_login_logs_v3",
 LOCAL_BG_CONFIG: "kirayahub_part_a_bg_config_v2",
-LOCAL_APPS_SCRIPT_STATE: "kirayahub_part_b_workspace_v3",
 };
 const UNIQUE_ID_HELPER_NOTE =
 "A user can create only one account in a lifetime using a single Unique ID.";
@@ -1709,13 +1708,53 @@ error: err instanceof Error ? err.message : "Unable to reach Google Apps Script.
 };
 }
 }
-async function fetchAppsScriptWorkspace(fallbackState) {
-const res = await callAppsScript("get_workspace");
-if (res.ok && res.data && Array.isArray(res.data.properties)) {
-saveLocalFallback(STORAGE_KEYS.LOCAL_APPS_SCRIPT_STATE, res.data);
-return res.data;
+function isNonEmptyRecord(rec, primaryKeys) {
+if (!rec || typeof rec !== "object") return false;
+if (Array.isArray(primaryKeys) && primaryKeys.length > 0) {
+return primaryKeys.some((k) => {
+const v = rec[k];
+return v !== undefined && v !== null && String(v).trim() !== "";
+});
 }
-return loadLocalFallback(STORAGE_KEYS.LOCAL_APPS_SCRIPT_STATE, fallbackState);
+return Object.values(rec).some((v) => v !== undefined && v !== null && String(v).trim() !== "");
+}
+function sanitizeWorkspaceRows(raw) {
+const src = raw && typeof raw === "object" ? raw : {};
+return {
+properties: (Array.isArray(src.properties) ? src.properties : []).filter((p) =>
+isNonEmptyRecord(p, ["id", "name"])
+),
+flats: (Array.isArray(src.flats) ? src.flats : []).filter((f) =>
+isNonEmptyRecord(f, ["id", "flatName"])
+),
+bills: (Array.isArray(src.bills) ? src.bills : []).filter((b) =>
+isNonEmptyRecord(b, ["id", "flatId"])
+),
+renterHistory: (Array.isArray(src.renterHistory) ? src.renterHistory : []).filter((h) =>
+isNonEmptyRecord(h, ["id", "renterName"])
+),
+expenses: (Array.isArray(src.expenses) ? src.expenses : []).filter((e) =>
+isNonEmptyRecord(e, ["id", "title"])
+),
+messages: (Array.isArray(src.messages) ? src.messages : []).filter((m) =>
+isNonEmptyRecord(m, ["id", "text"])
+),
+notifications: Array.isArray(src.notifications) ? src.notifications : [],
+usedUniqueIds: (Array.isArray(src.usedUniqueIds) ? src.usedUniqueIds : [])
+.map((u) => normalizeUniqueId(u))
+.filter(Boolean),
+};
+}
+async function fetchAppsScriptWorkspace() {
+const res = await callAppsScript("get_workspace");
+if (res.ok && res.data && typeof res.data === "object") {
+return { ok: true, data: sanitizeWorkspaceRows(res.data) };
+}
+return {
+ok: false,
+data: { ...EMPTY_WORKSPACE },
+error: res.error || "Unable to load live rows from Google Sheets.",
+};
 }
 async function checkUniqueIdAvailability(uniqueId) {
 const cleaned = normalizeUniqueId(uniqueId);
@@ -1732,26 +1771,237 @@ error: res.error || "Unable to verify Unique ID in Google Sheets.",
 const taken = Boolean(res.data?.taken) || res.data?.available === false;
 return { ok: true, available: !taken, taken, message: res.data?.message };
 }
-async function uploadImageViaAppsScript({ file, category, flatId, label }) {
-const dataUrl = await readFileAsDataUrl(file);
-const base64 = dataUrl.includes(",") ? dataUrl.split(",")[1] : dataUrl;
-const res = await callAppsScript("upload_drive_file", {
-folderId: GOOGLE_DRIVE_FOLDER_ID,
-category,
-flatId,
-label,
-fileName: file.name,
-mimeType: file.type || "image/jpeg",
-fileBase64: base64,
-});
-if (res.ok && res.data && (res.data.directUrl || res.data.fileUrl)) {
-return {
-url: res.data.directUrl || res.data.fileUrl || dataUrl,
-fileName: file.name,
-syncedToDrive: true,
-};
+function safeRemoteUrl(url) {
+const s = String(url || "").trim();
+if (!s || s.startsWith("blob:") || s.startsWith("data:")) return "";
+return s;
 }
-return { url: dataUrl, fileName: file.name, syncedToDrive: false };
+function appendFormField(fd, key, value) {
+if (value === undefined || value === null) return;
+fd.append(key, String(value));
+}
+function appendFormFileBlob(fd, fieldName, file) {
+if (file instanceof Blob) {
+fd.append(fieldName, file, file.name || `${fieldName}.jpg`);
+}
+}
+async function submitFormDataToAppsScript(formData) {
+await fetch(GOOGLE_APPS_SCRIPT_URL, {
+method: "POST",
+mode: "no-cors",
+body: formData,
+});
+}
+function buildPropertyFormData(prop) {
+const fd = new FormData();
+appendFormField(fd, "formType", "Property");
+appendFormField(fd, "folderId", GOOGLE_DRIVE_FOLDER_ID);
+appendFormField(fd, "id", prop.id);
+appendFormField(fd, "name", prop.name);
+appendFormField(fd, "address", prop.address || "");
+appendFormField(fd, "upiId", prop.upiId || "");
+appendFormField(fd, "upiDisplayName", prop.upiDisplayName || prop.name || "");
+appendFormField(fd, "ownerPhone", prop.ownerPhone || "");
+appendFormField(fd, "createdAt", prop.createdAt || new Date().toISOString().slice(0, 10));
+appendFormField(fd, "createdAtMs", prop.createdAtMs || Date.now());
+return fd;
+}
+function buildFlatFormData(flat, files = {}) {
+const fd = new FormData();
+appendFormField(fd, "formType", "Flat");
+appendFormField(fd, "folderId", GOOGLE_DRIVE_FOLDER_ID);
+appendFormField(fd, "id", flat.id);
+appendFormField(fd, "propertyId", flat.propertyId || "");
+appendFormField(fd, "flatName", flat.flatName || "");
+appendFormField(fd, "rentAmount", Number(flat.rentAmount) || 0);
+appendFormField(fd, "renterName", flat.renterName || "");
+appendFormField(fd, "uniqueId", flat.uniqueId || flat.renterId || "");
+appendFormField(fd, "renterId", flat.renterId || flat.uniqueId || "");
+appendFormField(fd, "aadhaarNumber", flat.aadhaarNumber || "");
+appendFormField(fd, "mobileNumber", flat.mobileNumber || "");
+appendFormField(fd, "altMobileNumber", flat.altMobileNumber || "");
+appendFormField(fd, "address", flat.address || "");
+appendFormField(fd, "rentPaymentMode", flat.rentPaymentMode || "Advance");
+appendFormField(fd, "totalFamilyMembers", Number(flat.totalFamilyMembers) || 0);
+appendFormField(fd, "renterStatus", flat.renterStatus || (flat.renterName ? "Active" : "Vacant"));
+appendFormField(fd, "joinDate", flat.joinDate || "");
+appendFormField(fd, "endDate", flat.endDate || "");
+appendFormField(fd, "electricityMeterNumber", flat.electricityMeterNumber || "");
+appendFormField(fd, "electricityFixedRate", Number(flat.electricityFixedRate) || 0);
+appendFormField(fd, "lastElectricityReading", Number(flat.lastElectricityReading) || 0);
+appendFormField(fd, "pngNumber", flat.pngNumber || "");
+appendFormField(fd, "pngMeterNumber", flat.pngMeterNumber || "");
+appendFormField(fd, "pngFixedRate", Number(flat.pngFixedRate) || 0);
+appendFormField(fd, "lastPngReading", Number(flat.lastPngReading) || 0);
+appendFormField(fd, "waterNumber", flat.waterNumber || "");
+appendFormField(fd, "waterMeterNumber", flat.waterMeterNumber || "");
+appendFormField(fd, "waterFixedRate", Number(flat.waterFixedRate) || 0);
+appendFormField(fd, "lastWaterReading", Number(flat.lastWaterReading) || 0);
+appendFormField(fd, "lastReadingMonth", flat.lastReadingMonth || "");
+const bhk = flat.bhk || {};
+appendFormField(fd, "bhkFlatLocation", bhk.flatLocation || "");
+appendFormField(fd, "bhkRooms", Number(bhk.rooms) || 0);
+appendFormField(fd, "bhkKitchen", Number(bhk.kitchen) || 0);
+appendFormField(fd, "bhkBathroom", Number(bhk.bathroom) || 0);
+appendFormField(fd, "bhkHall", Number(bhk.hall) || 0);
+const chk = flat.checklist || {};
+appendFormField(fd, "checklistCeilingFans", Number(chk.ceilingFans) || 0);
+appendFormField(fd, "checklistLedBulbs", Number(chk.ledBulbsTubes) || 0);
+appendFormField(fd, "checklistGeyserExhaust", Number(chk.geyserExhaust) || 0);
+appendFormField(fd, "checklistDoorKeys", Number(chk.doorKeysHanded) || 0);
+appendFormField(fd, "checklistSubMeterSeal", chk.subMeterSealStatus || "Not Applicable");
+appendFormField(fd, "checklistWallPaintAndTaps", chk.wallPaintAndTaps || "Fresh / Good Condition");
+appendFormField(fd, "checklistRemarks", chk.remarks || "");
+appendFormField(fd, "renterPhotoUrl", safeRemoteUrl(flat.renterPhotoUrl));
+appendFormField(fd, "aadhaarFrontUrl", safeRemoteUrl(flat.aadhaarFrontUrl));
+appendFormField(fd, "aadhaarBackUrl", safeRemoteUrl(flat.aadhaarBackUrl));
+const family = Array.isArray(flat.familyMembers) ? flat.familyMembers : [];
+appendFormField(fd, "family_count", family.length);
+family.forEach((fm, idx) => {
+appendFormField(fd, `family_${idx}_id`, fm.id || `fm_${flat.id}_${idx}`);
+appendFormField(fd, `family_${idx}_name`, fm.name || "");
+appendFormField(fd, `family_${idx}_relation`, fm.relation || "Family");
+appendFormField(fd, `family_${idx}_age`, fm.age || "");
+appendFormField(fd, `family_${idx}_mobile`, fm.mobile || "");
+appendFormField(fd, `family_${idx}_aadhaar`, fm.aadhaar || "");
+});
+appendFormFileBlob(fd, "renterPhoto", files.renterPhoto);
+appendFormFileBlob(fd, "aadhaarFront", files.aadhaarFront);
+appendFormFileBlob(fd, "aadhaarBack", files.aadhaarBack);
+return fd;
+}
+function buildRenterFormData({ flat, prop, archived = null, isNewAssignment = false, files = {} }) {
+const fd = new FormData();
+const uid = normalizeUniqueId(flat.uniqueId || flat.renterId || "");
+appendFormField(fd, "formType", "Renter");
+appendFormField(fd, "folderId", GOOGLE_DRIVE_FOLDER_ID);
+appendFormField(fd, "isNewAssignment", isNewAssignment ? "true" : "false");
+appendFormField(fd, "id", uid ? `hist_${flat.id}_${uid}` : `renter_${flat.id}`);
+appendFormField(fd, "flatId", flat.id || "");
+appendFormField(fd, "flatName", flat.flatName || "");
+appendFormField(fd, "propertyId", flat.propertyId || prop?.id || "");
+appendFormField(fd, "propertyName", prop?.name || "");
+appendFormField(fd, "renterName", flat.renterName || "");
+appendFormField(fd, "uniqueId", uid);
+appendFormField(fd, "renterId", uid);
+appendFormField(fd, "mobileNumber", flat.mobileNumber || "");
+appendFormField(fd, "altMobileNumber", flat.altMobileNumber || "");
+appendFormField(fd, "aadhaarNumber", flat.aadhaarNumber || "");
+appendFormField(fd, "address", flat.address || "");
+appendFormField(fd, "joinDate", flat.joinDate || "");
+appendFormField(fd, "endDate", flat.endDate || "");
+appendFormField(fd, "rentPaymentMode", flat.rentPaymentMode || "Advance");
+appendFormField(fd, "totalFamilyMembers", Number(flat.totalFamilyMembers) || 1);
+appendFormField(fd, "renterStatus", flat.renterStatus || "Active");
+appendFormField(fd, "rentAmount", Number(flat.rentAmount) || 0);
+appendFormField(fd, "electricityMeterNumber", flat.electricityMeterNumber || "");
+appendFormField(fd, "pngMeterNumber", flat.pngMeterNumber || "");
+appendFormField(fd, "waterMeterNumber", flat.waterMeterNumber || "");
+appendFormField(fd, "renterPhotoUrl", safeRemoteUrl(flat.renterPhotoUrl));
+appendFormField(fd, "aadhaarFrontUrl", safeRemoteUrl(flat.aadhaarFrontUrl));
+appendFormField(fd, "aadhaarBackUrl", safeRemoteUrl(flat.aadhaarBackUrl));
+const family = Array.isArray(flat.familyMembers) ? flat.familyMembers : [];
+appendFormField(fd, "family_count", family.length);
+family.forEach((fm, idx) => {
+appendFormField(fd, `family_${idx}_id`, fm.id || `fm_${flat.id}_${idx}`);
+appendFormField(fd, `family_${idx}_name`, fm.name || "");
+appendFormField(fd, `family_${idx}_relation`, fm.relation || "Family");
+appendFormField(fd, `family_${idx}_age`, fm.age || "");
+appendFormField(fd, `family_${idx}_mobile`, fm.mobile || "");
+appendFormField(fd, `family_${idx}_aadhaar`, fm.aadhaar || "");
+});
+if (archived && archived.renterName) {
+appendFormField(fd, "archivedId", archived.id || `hist_${Date.now()}`);
+appendFormField(fd, "archivedUniqueId", archived.uniqueId || archived.renterId || "");
+appendFormField(fd, "archivedRenterName", archived.renterName || "");
+appendFormField(fd, "archivedMobileNumber", archived.mobileNumber || "");
+appendFormField(fd, "archivedAltMobileNumber", archived.altMobileNumber || "");
+appendFormField(fd, "archivedAadhaarNumber", archived.aadhaarNumber || "");
+appendFormField(fd, "archivedAddress", archived.address || "");
+appendFormField(fd, "archivedJoinDate", archived.joinDate || "");
+appendFormField(fd, "archivedEndDate", archived.endDate || new Date().toISOString().slice(0, 10));
+appendFormField(fd, "archivedRentPaymentMode", archived.rentPaymentMode || "Advance");
+appendFormField(fd, "archivedTotalFamilyMembers", Number(archived.totalFamilyMembers) || 1);
+appendFormField(fd, "archivedRentAmount", Number(archived.rentAmount) || 0);
+appendFormField(fd, "archivedRenterPhotoUrl", safeRemoteUrl(archived.renterPhotoUrl));
+appendFormField(fd, "archivedAadhaarFrontUrl", safeRemoteUrl(archived.aadhaarFrontUrl));
+appendFormField(fd, "archivedAadhaarBackUrl", safeRemoteUrl(archived.aadhaarBackUrl));
+}
+appendFormFileBlob(fd, "renterPhoto", files.renterPhoto);
+appendFormFileBlob(fd, "aadhaarFront", files.aadhaarFront);
+appendFormFileBlob(fd, "aadhaarBack", files.aadhaarBack);
+return fd;
+}
+function buildBillFormData({ bill, files = {} }) {
+const fd = new FormData();
+appendFormField(fd, "formType", "Bills");
+appendFormField(fd, "folderId", GOOGLE_DRIVE_FOLDER_ID);
+appendFormField(fd, "id", bill.id);
+appendFormField(fd, "propertyId", bill.propertyId || "");
+appendFormField(fd, "propertyName", bill.propertyName || "");
+appendFormField(fd, "flatId", bill.flatId || "");
+appendFormField(fd, "flatName", bill.flatName || "");
+appendFormField(fd, "renterId", bill.renterId || "");
+appendFormField(fd, "renterName", bill.renterName || "");
+appendFormField(fd, "billingMonth", bill.billingMonth || "");
+appendFormField(fd, "billingMonthKey", bill.billingMonthKey || "");
+appendFormField(fd, "billingDate", bill.billingDate || "");
+appendFormField(fd, "baseRent", Number(bill.baseRent) || 0);
+const elec = bill.electricity || {};
+appendFormField(fd, "elecPrev", Number(elec.prevReading) || 0);
+appendFormField(fd, "elecCurr", Number(elec.currentReading) || 0);
+appendFormField(fd, "elecUnits", Number(elec.units) || 0);
+appendFormField(fd, "elecRate", Number(elec.ratePerUnit) || 0);
+appendFormField(fd, "elecAdd", Number(elec.additionalCharge) || 0);
+appendFormField(fd, "elecCharge", Number(elec.charge) || 0);
+appendFormField(fd, "elecPhotoUrl", safeRemoteUrl(elec.photoUrl));
+const png = bill.pngGas || {};
+appendFormField(fd, "pngPrev", Number(png.prevReading) || 0);
+appendFormField(fd, "pngCurr", Number(png.currentReading) || 0);
+appendFormField(fd, "pngUnits", Number(png.units) || 0);
+appendFormField(fd, "pngRate", Number(png.ratePerUnit) || 0);
+appendFormField(fd, "pngAdd", Number(png.additionalCharge) || 0);
+appendFormField(fd, "pngCharge", Number(png.charge) || 0);
+appendFormField(fd, "pngPhotoUrl", safeRemoteUrl(png.photoUrl));
+const water = bill.water || {};
+appendFormField(fd, "waterPrev", Number(water.prevReading) || 0);
+appendFormField(fd, "waterCurr", Number(water.currentReading) || 0);
+appendFormField(fd, "waterUnits", Number(water.units) || 0);
+appendFormField(fd, "waterRate", Number(water.ratePerUnit) || 0);
+appendFormField(fd, "waterAdd", Number(water.additionalCharge) || 0);
+appendFormField(fd, "waterCharge", Number(water.charge) || 0);
+appendFormField(fd, "waterPhotoUrl", safeRemoteUrl(water.photoUrl));
+appendFormField(fd, "customChargeName", bill.customChargeName || "");
+appendFormField(fd, "customChargeType", bill.customChargeType || "add");
+appendFormField(fd, "customChargeAmount", Number(bill.customChargeAmount) || 0);
+appendFormField(fd, "lateFeeAmount", Number(bill.lateFeeAmount) || 0);
+appendFormField(fd, "netAdditional", Number(bill.netAdditional) || 0);
+appendFormField(fd, "carryForwardType", bill.carryForwardType || "pending_due");
+appendFormField(fd, "carryForwardAmount", Number(bill.carryForwardAmount) || 0);
+appendFormField(fd, "grandTotalBilled", Number(bill.grandTotalBilled) || 0);
+appendFormField(fd, "totalAmountPaid", Number(bill.totalAmountPaid) || 0);
+appendFormField(fd, "closingBalance", Number(bill.closingBalance) || 0);
+appendFormField(fd, "status", bill.status || "Due");
+appendFormField(fd, "paymentMode", bill.paymentMode || "UPI");
+appendFormField(fd, "paymentDate", bill.paymentDate || "");
+appendFormField(fd, "notes", bill.notes || "");
+appendFormField(fd, "upiId", bill.upiId || "");
+appendFormField(fd, "upiDisplayName", bill.upiDisplayName || "");
+appendFormField(fd, "ownerPhone", bill.ownerPhone || "");
+appendFormField(fd, "createdAtMs", bill.createdAtMs || Date.now());
+const insts = Array.isArray(bill.installments) ? bill.installments : [];
+appendFormField(fd, "installment_count", insts.length);
+insts.forEach((inst, idx) => {
+appendFormField(fd, `installment_${idx}_id`, inst.id || `inst_${bill.id}_${idx}`);
+appendFormField(fd, `installment_${idx}_amount`, Number(inst.amount) || 0);
+appendFormField(fd, `installment_${idx}_mode`, inst.mode || "UPI");
+appendFormField(fd, `installment_${idx}_date`, inst.date || "");
+appendFormField(fd, `installment_${idx}_note`, inst.note || "");
+});
+appendFormFileBlob(fd, "elecPhoto", files.elecPhoto);
+appendFormFileBlob(fd, "pngPhoto", files.pngPhoto);
+appendFormFileBlob(fd, "waterPhoto", files.waterPhoto);
+return fd;
 }
 async function listDriveFolderFiles(sinceMs = 0) {
 const res = await callAppsScript("list_drive_files", {
@@ -2057,13 +2307,56 @@ window.sessionStorage.removeItem(STORAGE_KEYS.SESSION_BACKUP);
 }
 } catch {}
 }
+function applyLiveWorkspace(ws) {
+const clean = sanitizeWorkspaceRows(ws);
+state.workspace = clean;
+if (
+state.selectedPropertyId &&
+!clean.properties.some((p) => p.id === state.selectedPropertyId)
+) {
+state.selectedPropertyId = null;
+}
+if (!state.selectedPropertyId && clean.properties.length > 0) {
+const sorted = sortPropertiesByName(clean.properties);
+state.selectedPropertyId = sorted[0].id;
+}
+if (
+state.selectedFlatId &&
+!clean.flats.some((f) => f.id === state.selectedFlatId)
+) {
+state.selectedFlatId = null;
+state.calcDraft = null;
+state.profileDraft = null;
+}
+}
+async function refreshWorkspaceFromSheets(silent = true) {
+if (state.sheetsSyncInFlight) return false;
+state.sheetsSyncInFlight = true;
+try {
+const res = await fetchAppsScriptWorkspace();
+if (res.ok) {
+state.lastSheetSyncMs = Date.now();
+applyLiveWorkspace(res.data);
+renderApp();
+return true;
+}
+if (!silent && res.error) showToast(`Sync warning: ${res.error}`);
+return false;
+} finally {
+state.sheetsSyncInFlight = false;
+}
+}
 function commitWorkspace(updater, appsScriptAction, payload) {
 const next = updater(state.workspace);
 state.workspace = next;
-saveLocalFallback(STORAGE_KEYS.LOCAL_APPS_SCRIPT_STATE, next);
 if (appsScriptAction) {
 callAppsScript(appsScriptAction, payload || {}).then((res) => {
-if (!res.ok && res.error) showToast(`Sync warning: ${res.error}`);
+if (!res.ok) {
+if (res.error) showToast(`Sync warning: ${res.error}`);
+refreshWorkspaceFromSheets(true);
+} else {
+state.lastSheetSyncMs = Date.now();
+}
 });
 }
 renderApp();
@@ -2125,7 +2418,6 @@ state.unsubRenterDocs = subscribeFirestoreRenterDocuments((docs) => {
 const { flats, changed } = mergeFirestoreRenterDocsIntoFlats(state.workspace.flats, docs);
 if (!changed) return;
 state.workspace = { ...state.workspace, flats };
-saveLocalFallback(STORAGE_KEYS.LOCAL_APPS_SCRIPT_STATE, state.workspace);
 if (state.selectedFlatId && state.profileDraft) {
 const f = flats.find((x) => x.id === state.selectedFlatId);
 if (f) {
@@ -2183,7 +2475,6 @@ if (h.uniqueId && u.uniqueId && h.uniqueId !== u.uniqueId) return h;
 return { ...h, ...u.changes };
 }),
 };
-saveLocalFallback(STORAGE_KEYS.LOCAL_APPS_SCRIPT_STATE, state.workspace);
 for (const u of updates) {
 syncedSlotsTotal += u.matchedSlots.length;
 const propName =
@@ -2684,16 +2975,19 @@ elecCurr: editingBill.electricity.currentReading,
 elecRate: editingBill.electricity.ratePerUnit,
 elecAdd: editingBill.electricity.additionalCharge,
 elecPhoto: editingBill.electricity.photoUrl || "",
+elecPhotoFile: null,
 pngPrev: editingBill.pngGas.prevReading,
 pngCurr: editingBill.pngGas.currentReading,
 pngRate: editingBill.pngGas.ratePerUnit,
 pngAdd: editingBill.pngGas.additionalCharge,
 pngPhoto: editingBill.pngGas.photoUrl || "",
+pngPhotoFile: null,
 waterPrev: editingBill.water.prevReading,
 waterCurr: editingBill.water.currentReading,
 waterRate: editingBill.water.ratePerUnit,
 waterAdd: editingBill.water.additionalCharge,
 waterPhoto: editingBill.water.photoUrl || "",
+waterPhotoFile: null,
 customChargeName: editingBill.customChargeName || "",
 customChargeType: editingBill.customChargeType || "add",
 customChargeAmount: editingBill.customChargeAmount || 0,
@@ -2719,16 +3013,19 @@ elecCurr: (flat.lastElectricityReading || 0) + 125,
 elecRate: flat.electricityFixedRate || 10,
 elecAdd: 0,
 elecPhoto: "",
+elecPhotoFile: null,
 pngPrev: flat.lastPngReading || 0,
 pngCurr: (flat.lastPngReading || 0) + 12,
 pngRate: flat.pngFixedRate || 50,
 pngAdd: 0,
 pngPhoto: "",
+pngPhotoFile: null,
 waterPrev: flat.lastWaterReading || 0,
 waterCurr: (flat.lastWaterReading || 0) + 10,
 waterRate: flat.waterFixedRate || 30,
 waterAdd: 0,
 waterPhoto: "",
+waterPhotoFile: null,
 customChargeName: "",
 customChargeType: "add",
 customChargeAmount: 0,
@@ -2764,6 +3061,9 @@ endDate: flat.endDate || "",
 renterPhotoUrl: flat.renterPhotoUrl || "",
 aadhaarFrontUrl: flat.aadhaarFrontUrl || "",
 aadhaarBackUrl: flat.aadhaarBackUrl || "",
+renterPhotoFile: null,
+aadhaarFrontFile: null,
+aadhaarBackFile: null,
 rentAmount: flat.rentAmount || 0,
 flatName: flat.flatName || "",
 pngNumber: flat.pngNumber || "",
@@ -5206,24 +5506,53 @@ bhk: d.bhk,
 checklist: d.checklist,
 };
 const updatedProp = prop ? { ...prop, address: d.propAddress, upiId: d.propUpiId, upiDisplayName: d.propUpiName, ownerPhone: d.propPhone } : null;
-commitWorkspace(
-(prev) => ({
-...prev,
-flats: prev.flats.map((f) => (f.id === flat.id ? updatedFlat : f)),
-properties: updatedProp ? prev.properties.map((p) => (p.id === updatedProp.id ? updatedProp : p)) : prev.properties,
-}),
-"save_flat",
-{ flat: updatedFlat, property: updatedProp }
+const hasFiles = Boolean(d.renterPhotoFile || d.aadhaarFrontFile || d.aadhaarBackFile);
+actionEl.disabled = true;
+try {
+if (action === "save-renter-profile") {
+await submitFormDataToAppsScript(
+buildRenterFormData({
+flat: updatedFlat,
+prop: updatedProp || prop,
+isNewAssignment: false,
+files: {
+renterPhoto: d.renterPhotoFile,
+aadhaarFront: d.aadhaarFrontFile,
+aadhaarBack: d.aadhaarBackFile,
+},
+})
 );
+d.renterPhotoFile = null;
+d.aadhaarFrontFile = null;
+d.aadhaarBackFile = null;
+} else {
+await submitFormDataToAppsScript(buildFlatFormData(updatedFlat));
+if (action === "save-utility-rates" && updatedProp) {
+await submitFormDataToAppsScript(buildPropertyFormData(updatedProp));
+}
+}
+state.workspace = {
+...state.workspace,
+flats: state.workspace.flats.map((f) => (f.id === flat.id ? updatedFlat : f)),
+properties: updatedProp ? state.workspace.properties.map((p) => (p.id === updatedProp.id ? updatedProp : p)) : state.workspace.properties,
+};
+state.lastSheetSyncMs = Date.now();
+renderApp();
 showToast(
 action === "save-renter-profile"
-? "Renter profile updated & synced."
+? "Renter profile uploaded & saved to Google Sheets."
 : action === "save-utility-rates"
-? "Utility rates & Property UPI details saved."
+? "Utility rates & Property UPI details saved to Google Sheets."
 : action === "save-bhk"
-? "BHK configuration updated."
-: "Move-in / Move-out checklist saved."
+? "BHK configuration saved to Google Sheets."
+: "Move-in / Move-out checklist saved to Google Sheets."
 );
+if (hasFiles) setTimeout(() => refreshWorkspaceFromSheets(true), 1500);
+} catch (err) {
+showToast(err instanceof Error ? err.message : "Upload failed. Please try again.");
+} finally {
+actionEl.disabled = false;
+}
 }
 } else if (action === "close-zoom") {
 state.profileZoomPhoto = null;
@@ -5248,7 +5577,7 @@ showToast("Google Drive Auto-Sync Monitor paused.");
 }
 renderApp();
 } else if (action === "mark-messages-read") {
-commitWorkspace((prev) => ({ ...prev, messages: prev.messages.map((m) => ({ ...m, read: true })) }));
+commitWorkspace((prev) => ({ ...prev, messages: prev.messages.map((m) => ({ ...m, read: true, unread: false })) }), "mark_messages_read");
 } else if (action === "mark-notifs-read") {
 commitWorkspace((prev) => ({ ...prev, notifications: prev.notifications.map((n) => ({ ...n, read: true })) }));
 } else if (action === "close-edit-user") {
@@ -5320,8 +5649,7 @@ const res = await callAppsScript("reset_and_rebuild_sheet");
 state.workspace = { ...EMPTY_WORKSPACE };
 state.selectedPropertyId = null;
 state.selectedFlatId = null;
-saveLocalFallback(STORAGE_KEYS.LOCAL_APPS_SCRIPT_STATE, state.workspace);
-showToast(res.ok ? "Google Sheet cleared & all 7 KirayaHub tables rebuilt." : `Local data cleared. (${res.error || "Apps Script offline"})`);
+showToast(res.ok ? "Google Sheet cleared & all clean KirayaHub tables rebuilt." : `Sheet reset error: ${res.error || "Apps Script offline"}`);
 renderApp();
 } else if (action === "receipt-whatsapp" && state.receiptBill) {
 const b = state.receiptBill;
@@ -5482,62 +5810,82 @@ state.draftBgName = f.name;
 renderApp();
 return;
 }
-// Meter photo upload -> Google Drive
+// Meter photo attach (raw File blob — uploaded via multipart FormData on bill submit, NO Base64)
 const meterUpload = el.getAttribute("data-meter-upload");
 if (meterUpload && el.files?.[0] && state.calcDraft) {
 const file = el.files[0];
-showToast(`Uploading ${meterUpload} meter photo to Google Drive...`);
-const res = await uploadImageViaAppsScript({
-file,
-category: "meter_reading",
-flatId: state.selectedFlatId || "flat",
-label: `${meterUpload}_${state.calcDraft.billingMonthKey}`,
-});
-if (meterUpload === "elec" || meterUpload === "electricity") state.calcDraft.elecPhoto = res.url;
-if (meterUpload === "png") state.calcDraft.pngPhoto = res.url;
-if (meterUpload === "water") state.calcDraft.waterPhoto = res.url;
-showToast(res.syncedToDrive ? "Meter photo uploaded to Google Drive." : "Meter photo attached locally.");
+const previewUrl = URL.createObjectURL(file);
+if (meterUpload === "elec" || meterUpload === "electricity") {
+if (state.calcDraft.elecPhoto?.startsWith("blob:")) URL.revokeObjectURL(state.calcDraft.elecPhoto);
+state.calcDraft.elecPhoto = previewUrl;
+state.calcDraft.elecPhotoFile = file;
+} else if (meterUpload === "png") {
+if (state.calcDraft.pngPhoto?.startsWith("blob:")) URL.revokeObjectURL(state.calcDraft.pngPhoto);
+state.calcDraft.pngPhoto = previewUrl;
+state.calcDraft.pngPhotoFile = file;
+} else if (meterUpload === "water") {
+if (state.calcDraft.waterPhoto?.startsWith("blob:")) URL.revokeObjectURL(state.calcDraft.waterPhoto);
+state.calcDraft.waterPhoto = previewUrl;
+state.calcDraft.waterPhotoFile = file;
+}
+showToast("Meter photo attached — will upload to Google Drive when bill is saved.");
 renderApp();
 return;
 }
-// Profile KYC doc upload -> Google Drive + Firestore sync
+// Profile KYC doc upload -> multipart FormData File blob directly to Apps Script (NO Base64)
 const docUpload = el.getAttribute("data-doc-upload");
 if (docUpload && el.files?.[0] && state.profileDraft) {
 const file = el.files[0];
 const flat = state.workspace.flats.find((f) => f.id === state.selectedFlatId);
 const prop = flat ? state.workspace.properties.find((p) => p.id === flat.propertyId) : null;
 const urlField = docUpload === "aadhaarFront" || docUpload === "aadhaarFrontUrl" ? "aadhaarFrontUrl" : docUpload === "aadhaarBack" || docUpload === "aadhaarBackUrl" ? "aadhaarBackUrl" : "renterPhotoUrl";
+const fileField = urlField === "aadhaarFrontUrl" ? "aadhaarFrontFile" : urlField === "aadhaarBackUrl" ? "aadhaarBackFile" : "renterPhotoFile";
 const slotName = urlField === "aadhaarFrontUrl" ? "aadhaarFront" : urlField === "aadhaarBackUrl" ? "aadhaarBack" : "renterPhoto";
-showToast("Uploading KYC document to Google Drive...");
-const res = await uploadImageViaAppsScript({
-file,
-category: "kyc",
-flatId: flat?.id || "flat",
-label: `${flat?.uniqueId || flat?.renterId || flat?.flatName || "renter"}_${slotName}`,
-});
-state.profileDraft[urlField] = res.url;
-if (flat) {
-const changes = { [urlField]: res.url };
-const updatedFlat = { ...flat, ...changes };
-commitWorkspace((prev) => ({ ...prev, flats: prev.flats.map((f) => (f.id === flat.id ? updatedFlat : f)) }), "save_flat", { flat: updatedFlat });
-await syncRenterDocumentUrlsToFirestore(
-{
-flatId: flat.id,
-flatName: flat.flatName,
-propertyId: flat.propertyId,
-uniqueId: flat.uniqueId || flat.renterId || "",
-renterId: flat.renterId || flat.uniqueId || "",
-renterName: flat.renterName || "",
-changes,
-driveFileIds: {},
-matchedSlots: [slotName],
-matchedFiles: [],
-},
-prop?.name || ""
-);
-}
-showToast(res.syncedToDrive ? "Document uploaded to Google Drive & synced to Firestore." : "Document saved & synced.");
+if (state.profileDraft[urlField]?.startsWith("blob:")) URL.revokeObjectURL(state.profileDraft[urlField]);
+const previewUrl = URL.createObjectURL(file);
+state.profileDraft[urlField] = previewUrl;
+state.profileDraft[fileField] = file;
 renderApp();
+showToast("Uploading KYC document to Google Drive...");
+if (flat) {
+try {
+const d = state.profileDraft;
+const updatedFlat = {
+...flat,
+renterName: d.renterName,
+mobileNumber: d.mobileNumber,
+altMobileNumber: d.altMobileNumber,
+aadhaarNumber: d.aadhaarNumber,
+address: d.address,
+rentPaymentMode: d.rentPaymentMode,
+totalFamilyMembers: d.totalFamilyMembers,
+familyMembers: d.familyMembers,
+renterStatus: d.renterStatus,
+joinDate: d.joinDate,
+endDate: d.endDate,
+[urlField]: previewUrl,
+};
+await submitFormDataToAppsScript(
+buildRenterFormData({
+flat: updatedFlat,
+prop,
+isNewAssignment: false,
+files: { [slotName]: file },
+})
+);
+state.profileDraft[fileField] = null;
+state.workspace = {
+...state.workspace,
+flats: state.workspace.flats.map((f) => (f.id === flat.id ? updatedFlat : f)),
+};
+state.lastSheetSyncMs = Date.now();
+showToast("KYC document uploaded to Google Drive & linked in Google Sheets.");
+renderApp();
+setTimeout(() => refreshWorkspaceFromSheets(true), 1500);
+} catch (err) {
+showToast(err instanceof Error ? err.message : "Document upload failed.");
+}
+}
 }
 });
 document.addEventListener("submit", async (e) => {
@@ -5554,7 +5902,7 @@ if (!res.ok) state.loginError = res.error;
 renderApp();
 return;
 }
-// Calculation bill submit
+// Calculation bill submit (FormData + mode: 'no-cors' + real File blobs)
 if (form.id === "kh-calc-form" && state.calcDraft && state.selectedFlatId) {
 const flat = state.workspace.flats.find((f) => f.id === state.selectedFlatId);
 const prop = flat ? state.workspace.properties.find((p) => p.id === flat.propertyId) : null;
@@ -5605,22 +5953,40 @@ lastPngReading: Math.max(flat.lastPngReading || 0, billRecord.pngGas.currentRead
 lastWaterReading: Math.max(flat.lastWaterReading || 0, billRecord.water.currentReading),
 lastReadingMonth: billRecord.billingMonth,
 };
+const hasMeterFiles = Boolean(d.elecPhotoFile || d.pngPhotoFile || d.waterPhotoFile);
+const submitBtn = form.querySelector('button[type="submit"]');
+if (submitBtn) submitBtn.disabled = true;
+try {
+const fd = buildBillFormData({
+bill: billRecord,
+files: {
+elecPhoto: d.elecPhotoFile,
+pngPhoto: d.pngPhotoFile,
+waterPhoto: d.waterPhotoFile,
+},
+});
+await submitFormDataToAppsScript(fd);
+form.reset();
 state.editingBill = null;
 state.calcDraft = null;
-commitWorkspace(
-(prev) => ({
-...prev,
-flats: prev.flats.map((f) => (f.id === flat.id ? updatedFlat : f)),
-bills: isEditing ? prev.bills.map((b) => (b.id === billRecord.id ? billRecord : b)) : [billRecord, ...prev.bills],
-}),
-"save_bill",
-{ bill: billRecord, flat: updatedFlat }
-);
+state.workspace = {
+...state.workspace,
+flats: state.workspace.flats.map((f) => (f.id === flat.id ? updatedFlat : f)),
+bills: isEditing ? state.workspace.bills.map((b) => (b.id === billRecord.id ? billRecord : b)) : [billRecord, ...state.workspace.bills],
+};
+state.lastSheetSyncMs = Date.now();
+renderApp();
 showToast(isEditing ? "Monthly bill updated in Google Sheets." : "Monthly bill saved & UPI receipt ready.");
 openReceiptModal(billRecord);
+if (hasMeterFiles) setTimeout(() => refreshWorkspaceFromSheets(true), 1500);
+} catch (err) {
+showToast(err instanceof Error ? err.message : "Failed to save bill. Please try again.");
+} finally {
+if (submitBtn) submitBtn.disabled = false;
+}
 return;
 }
-// Add Property
+// Add Property (FormData + mode: 'no-cors')
 if (form.id === "kh-add-prop-form") {
 const cleanName = (document.getElementById("kh-prop-name")?.value || "").trim().replace(/\s+/g, " ");
 if (!cleanName) return;
@@ -5636,15 +6002,31 @@ address: (document.getElementById("kh-prop-addr")?.value || "").trim(),
 upiId: (document.getElementById("kh-prop-upi")?.value || "").trim(),
 upiDisplayName: (document.getElementById("kh-prop-upiname")?.value || "").trim() || cleanName,
 ownerPhone: (document.getElementById("kh-prop-phone")?.value || "").trim(),
+createdAt: new Date().toISOString().slice(0, 10),
 createdAtMs: Date.now(),
 };
+const submitBtn = form.querySelector('button[type="submit"]');
+if (submitBtn) submitBtn.disabled = true;
+try {
+await submitFormDataToAppsScript(buildPropertyFormData(prop));
+form.reset();
 state.headerModal = null;
 state.selectedPropertyId = prop.id;
-commitWorkspace((prev) => ({ ...prev, properties: [...prev.properties, prop] }), "save_property", { property: prop });
+state.workspace = {
+...state.workspace,
+properties: [...state.workspace.properties, prop],
+};
+state.lastSheetSyncMs = Date.now();
+renderApp();
 showToast(`Property "${prop.name}" saved to Google Sheets.`);
+} catch (err) {
+showToast(err instanceof Error ? err.message : "Failed to save property. Please try again.");
+} finally {
+if (submitBtn) submitBtn.disabled = false;
+}
 return;
 }
-// Edit Property
+// Edit Property (FormData + mode: 'no-cors')
 if (form.id === "kh-edit-prop-form") {
 const pid = document.getElementById("kh-edit-prop-select")?.value;
 const existing = state.workspace.properties.find((p) => p.id === pid);
@@ -5663,12 +6045,27 @@ upiId: (document.getElementById("kh-edit-prop-upi")?.value || "").trim(),
 upiDisplayName: (document.getElementById("kh-edit-prop-upiname")?.value || "").trim() || cleanName,
 ownerPhone: (document.getElementById("kh-edit-prop-phone")?.value || "").trim(),
 };
+const submitBtn = form.querySelector('button[type="submit"]');
+if (submitBtn) submitBtn.disabled = true;
+try {
+await submitFormDataToAppsScript(buildPropertyFormData(updated));
+form.reset();
 state.headerModal = null;
-commitWorkspace((prev) => ({ ...prev, properties: prev.properties.map((p) => (p.id === updated.id ? updated : p)) }), "save_property", { property: updated });
-showToast(`Property "${updated.name}" updated.`);
+state.workspace = {
+...state.workspace,
+properties: state.workspace.properties.map((p) => (p.id === updated.id ? updated : p)),
+};
+state.lastSheetSyncMs = Date.now();
+renderApp();
+showToast(`Property "${updated.name}" updated in Google Sheets.`);
+} catch (err) {
+showToast(err instanceof Error ? err.message : "Failed to update property. Please try again.");
+} finally {
+if (submitBtn) submitBtn.disabled = false;
+}
 return;
 }
-// Add Flat
+// Add Flat (FormData + mode: 'no-cors')
 if (form.id === "kh-add-flat-form") {
 const pid = document.getElementById("kh-flat-prop")?.value;
 const cleanName = (document.getElementById("kh-flat-name")?.value || "").trim();
@@ -5688,7 +6085,7 @@ address: "",
 rentPaymentMode: "Advance",
 totalFamilyMembers: 0,
 familyMembers: [],
-renterStatus: "Active",
+renterStatus: "Vacant",
 joinDate: "",
 endDate: "",
 renterPhotoUrl: "",
@@ -5709,13 +6106,28 @@ lastPngReading: 0,
 lastWaterReading: 0,
 lastReadingMonth: "",
 };
+const submitBtn = form.querySelector('button[type="submit"]');
+if (submitBtn) submitBtn.disabled = true;
+try {
+await submitFormDataToAppsScript(buildFlatFormData(newFlat));
+form.reset();
 state.headerModal = null;
 state.selectedPropertyId = pid;
-commitWorkspace((prev) => ({ ...prev, flats: [...prev.flats, newFlat] }), "save_flat", { flat: newFlat });
-showToast(`${cleanName} added to property.`);
+state.workspace = {
+...state.workspace,
+flats: [...state.workspace.flats, newFlat],
+};
+state.lastSheetSyncMs = Date.now();
+renderApp();
+showToast(`${cleanName} saved to Google Sheets.`);
+} catch (err) {
+showToast(err instanceof Error ? err.message : "Failed to save flat. Please try again.");
+} finally {
+if (submitBtn) submitBtn.disabled = false;
+}
 return;
 }
-// Add Renter (with lifetime Unique ID enforcement)
+// Add Renter (FormData + mode: 'no-cors', with lifetime Unique ID enforcement)
 if (form.id === "kh-add-renter-form") {
 const flatId = document.getElementById("kh-renter-flat")?.value;
 const name = (document.getElementById("kh-renter-name")?.value || "").trim();
@@ -5773,23 +6185,30 @@ rentPaymentMode: document.getElementById("kh-renter-mode")?.value || "Advance",
 renterStatus: "Active",
 endDate: "",
 };
-const saveRes = await callAppsScript("save_flat", { flat: updatedFlat, archivedHistory: archived });
-if (!saveRes.ok && String(saveRes.error || "").toLowerCase().includes("unique id")) {
-state.uniqueIdStatus = "taken";
-state.uniqueIdFeedback = saveRes.error || UNIQUE_ID_TAKEN_MESSAGE;
-return;
-}
+await submitFormDataToAppsScript(
+buildRenterFormData({
+flat: updatedFlat,
+prop,
+archived,
+isNewAssignment: true,
+})
+);
+form.reset();
 state.headerModal = null;
 state.addRenterUniqueId = "";
 state.uniqueIdStatus = "idle";
 state.uniqueIdFeedback = "";
-commitWorkspace((prev) => ({
-...prev,
-flats: prev.flats.map((f) => (f.id === flatId ? updatedFlat : f)),
-renterHistory: archived ? [archived, ...prev.renterHistory] : prev.renterHistory,
-usedUniqueIds: Array.from(new Set([...(prev.usedUniqueIds || []), cleanedUid])),
-}));
-showToast(`Renter ${name} (Unique ID: ${cleanedUid}) assigned to ${targetFlat.flatName}.`);
+state.workspace = {
+...state.workspace,
+flats: state.workspace.flats.map((f) => (f.id === flatId ? updatedFlat : f)),
+renterHistory: archived ? [archived, ...state.workspace.renterHistory] : state.workspace.renterHistory,
+usedUniqueIds: Array.from(new Set([...(state.workspace.usedUniqueIds || []), cleanedUid])),
+};
+state.lastSheetSyncMs = Date.now();
+renderApp();
+showToast(`Renter ${name} (Unique ID: ${cleanedUid}) saved to Google Sheets.`);
+} catch (err) {
+showToast(err instanceof Error ? err.message : "Failed to save renter to Google Sheets.");
 } finally {
 state.submittingRenter = false;
 updateUniqueIdUI();
@@ -5921,26 +6340,42 @@ renderApp();
 }
 } catch {}
 });
+// Purge any legacy single-cell / localStorage workspace cache so deleted Sheet rows never return
+try {
+window.localStorage.removeItem("kirayahub_part_b_workspace_v3");
+} catch {}
 // Live Firebase Admins listener (shared with Site 1)
 subscribeFirebaseAdmins((liveAdmins) => {
 state.users = liveAdmins;
 });
-// Initial parallel sync from Firebase + Google Apps Script
-const [users, logs, bg, ws] = await Promise.all([
+// Initial parallel sync from Firebase + live Google Sheets rows
+const [users, logs, bg, wsRes] = await Promise.all([
 fetchFirebaseUsers(state.users),
 fetchFirebaseLoginLogs(state.loginLogs),
 fetchFirebaseBackground(state.backgroundConfig),
-fetchAppsScriptWorkspace(state.workspace),
+fetchAppsScriptWorkspace(),
 ]);
 state.users = users;
 state.loginLogs = logs;
 state.backgroundConfig = bg;
-state.workspace = ws;
-if (!state.selectedPropertyId && ws.properties.length > 0) {
-const sorted = sortPropertiesByName(ws.properties);
-state.selectedPropertyId = sorted[0].id;
+if (wsRes.ok) {
+state.lastSheetSyncMs = Date.now();
+applyLiveWorkspace(wsRes.data);
+} else {
+applyLiveWorkspace(EMPTY_WORKSPACE);
 }
 renderApp();
+// Re-sync directly from Google Sheets when returning to the tab so manual sheet deletions reflect immediately
+const syncOnFocus = () => {
+if (!state.session) return;
+if (state.headerModal || state.settingsOpen || state.calcDraft || state.profileDraft) return;
+if (Date.now() - state.lastSheetSyncMs < 5000) return;
+refreshWorkspaceFromSheets(true);
+};
+window.addEventListener("focus", syncOnFocus);
+document.addEventListener("visibilitychange", () => {
+if (document.visibilityState === "visible") syncOnFocus();
+});
 if (state.session) {
 startSessionMonitors();
 }
