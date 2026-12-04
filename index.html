@@ -22,7 +22,6 @@ rel="stylesheet"
 />
 <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
 <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js"></script>
 <style type="text/tailwindcss">
 @theme {
 --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
@@ -59,6 +58,16 @@ width: 0 !important;
 height: 0 !important;
 background: transparent !important;
 }
+/* Remove browser up/down spinner arrows from all number inputs globally */
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+-webkit-appearance: none;
+margin: 0;
+}
+input[type="number"] {
+-moz-appearance: textfield;
+appearance: textfield;
+}
 @media (prefers-reduced-motion: reduce) {
 html {
 scroll-behavior: auto;
@@ -71,28 +80,43 @@ COMPREHENSIVE WHITE MODE (LIGHT THEME) — Dynamic Contrast & Surface System
 color-scheme: light;
 color: #0f172a;
 }
-/* 1. Outer & Nested Dark Containers -> Crisp Frosted White / Snow Surfaces */
+/* 1. Outer & Nested Dark Containers -> Crisp Clean Translucent Surfaces (No Hazy Blur) */
 .kh-app-shell[data-theme="light"] [class*="bg-slate-950"],
 .kh-app-shell[data-theme="light"] [class*="bg-slate-900"],
 .kh-app-shell[data-theme="light"] [class*="bg-slate-600"] {
-background-color: rgba(255, 255, 255, 0.94) !important;
+background-color: rgba(255, 255, 255, 0.86) !important;
 color: #0f172a !important;
 }
 /* Subtle surface hierarchy for nested boxes inside cards/modals */
 .kh-app-shell[data-theme="light"] [role="dialog"] [class*="bg-slate-950"],
-.kh-app-shell[data-theme="light"] [data-testid="admin-profile-modal"] [class*="bg-slate-950"],
+.kh-app-shell[data-theme="light"] [data-testid="admin-profile-modal"] [class*="bg-slate-950"] {
+background-color: #f8fafc !important;
+color: #0f172a !important;
+}
 .kh-app-shell[data-theme="light"] main section [class*="bg-slate-950/7"],
 .kh-app-shell[data-theme="light"] main section [class*="bg-slate-950/8"],
 .kh-app-shell[data-theme="light"] main section [class*="bg-slate-950/6"],
 .kh-app-shell[data-theme="light"] main section [class*="bg-slate-950/5"],
 .kh-app-shell[data-theme="light"] main section [class*="bg-slate-950/4"] {
-background-color: #f8fafc !important;
+background-color: rgba(255, 255, 255, 0.82) !important;
 color: #0f172a !important;
 }
 .kh-app-shell[data-theme="light"] header {
-background-color: rgba(255, 255, 255, 0.9) !important;
+background-color: rgba(255, 255, 255, 0.86) !important;
 border-color: rgba(15, 23, 42, 0.12) !important;
 box-shadow: 0 4px 20px rgba(15, 23, 42, 0.06);
+}
+/* Keep main background wallpaper 100% crisp with zero blur filters */
+#kh-dashboard-bg {
+filter: none !important;
+-webkit-filter: none !important;
+backdrop-filter: none !important;
+-webkit-backdrop-filter: none !important;
+}
+.kh-flat-card,
+[data-select-property] {
+backdrop-filter: none !important;
+-webkit-backdrop-filter: none !important;
 }
 /* Modal backdrop stays softly dimmed dark glass so white modals pop cleanly */
 .kh-app-shell[data-theme="light"] .fixed.inset-0[class*="bg-slate-950"],
@@ -311,29 +335,29 @@ color: #ffffff !important;
 .kh-app-shell[data-theme="light"] .bg-amber-500 {
 color: #0f172a !important;
 }
-/* 10. Dynamic 5-State Flat Cards (Vacant/White, No Bill/Yellow, Due/Red, Paid/Green, Overpaid/Golden) */
+/* 10. Dynamic 5-State Flat Cards (Slightly Translucent so Crisp Background Shows Through) */
 .kh-app-shell[data-theme="light"] .kh-flat-card[data-flat-status="vacant"] {
-background-color: #ffffff !important;
+background-color: rgba(255, 255, 255, 0.80) !important;
 border-color: #cbd5e1 !important;
 color: #0f172a !important;
 }
 .kh-app-shell[data-theme="light"] .kh-flat-card[data-flat-status="occupied_no_bill"] {
-background-color: #fef08a !important;
+background-color: rgba(254, 240, 138, 0.82) !important;
 border-color: #eab308 !important;
 color: #422006 !important;
 }
 .kh-app-shell[data-theme="light"] .kh-flat-card[data-flat-status="due"] {
-background-color: #fecaca !important;
+background-color: rgba(254, 202, 202, 0.82) !important;
 border-color: #ef4444 !important;
 color: #450a0a !important;
 }
 .kh-app-shell[data-theme="light"] .kh-flat-card[data-flat-status="paid"] {
-background-color: #bbf7d0 !important;
+background-color: rgba(187, 247, 208, 0.82) !important;
 border-color: #22c55e !important;
 color: #052e16 !important;
 }
 .kh-app-shell[data-theme="light"] .kh-flat-card[data-flat-status="overpaid"] {
-background-image: linear-gradient(135deg, #fef3c7 0%, #fde68a 46%, #eab308 100%) !important;
+background-image: linear-gradient(135deg, rgba(254, 243, 199, 0.84) 0%, rgba(253, 230, 138, 0.82) 46%, rgba(234, 179, 8, 0.84) 100%) !important;
 border-color: #b45309 !important;
 color: #451a03 !important;
 }
@@ -441,6 +465,251 @@ color: #ffffff !important;
 .kh-app-shell[data-theme="light"] .kh-profile-logout-btn:hover * {
 color: #ffffff !important;
 }
+/* 12. Redesigned Print-Ready Rent Receipt Voucher (Consistent in Dark & Light Mode) */
+.kh-receipt-sheet,
+.kh-app-shell[data-theme="light"] .kh-receipt-sheet {
+background-color: #ffffff !important;
+color: #0f172a !important;
+border: 1px solid #cbd5e1 !important;
+}
+.kh-receipt-masthead,
+.kh-app-shell[data-theme="light"] .kh-receipt-masthead {
+background-color: #0f172a !important;
+color: #ffffff !important;
+border-bottom: 1px solid #1e293b !important;
+}
+.kh-receipt-masthead .kh-rm-title,
+.kh-app-shell[data-theme="light"] .kh-receipt-masthead .kh-rm-title {
+color: #ffffff !important;
+}
+.kh-receipt-masthead .kh-rm-muted,
+.kh-app-shell[data-theme="light"] .kh-receipt-masthead .kh-rm-muted {
+color: #cbd5e1 !important;
+}
+.kh-receipt-masthead .kh-rm-close,
+.kh-app-shell[data-theme="light"] .kh-receipt-masthead .kh-rm-close {
+background-color: rgba(255, 255, 255, 0.12) !important;
+color: #ffffff !important;
+border-color: rgba(255, 255, 255, 0.18) !important;
+}
+.kh-receipt-masthead .kh-rm-close:hover,
+.kh-app-shell[data-theme="light"] .kh-receipt-masthead .kh-rm-close:hover {
+background-color: rgba(255, 255, 255, 0.22) !important;
+}
+.kh-receipt-masthead .kh-rm-close *,
+.kh-app-shell[data-theme="light"] .kh-receipt-masthead .kh-rm-close * {
+color: #ffffff !important;
+}
+.kh-receipt-sheet .kh-receipt-strip,
+.kh-app-shell[data-theme="light"] .kh-receipt-sheet .kh-receipt-strip {
+background-color: #f8fafc !important;
+border-bottom: 1px solid #e2e8f0 !important;
+}
+.kh-receipt-sheet .kh-receipt-footer,
+.kh-app-shell[data-theme="light"] .kh-receipt-sheet .kh-receipt-footer {
+background-color: #f8fafc !important;
+border-top: 1px solid #e2e8f0 !important;
+}
+.kh-receipt-sheet .kh-receipt-btn-primary,
+.kh-app-shell[data-theme="light"] .kh-receipt-sheet .kh-receipt-btn-primary {
+background-color: #0f172a !important;
+color: #ffffff !important;
+}
+.kh-receipt-sheet .kh-receipt-btn-primary:hover,
+.kh-app-shell[data-theme="light"] .kh-receipt-sheet .kh-receipt-btn-primary:hover {
+background-color: #1e293b !important;
+}
+.kh-receipt-sheet .kh-receipt-btn-primary *,
+.kh-app-shell[data-theme="light"] .kh-receipt-sheet .kh-receipt-btn-primary * {
+color: #ffffff !important;
+}
+@media print {
+body * {
+visibility: hidden;
+}
+[data-testid="receipt-modal"],
+[data-testid="receipt-modal"] * {
+visibility: visible;
+}
+[data-testid="receipt-modal"] {
+position: fixed !important;
+inset: 0 !important;
+background: #ffffff !important;
+padding: 0 !important;
+display: block !important;
+overflow: visible !important;
+}
+.kh-receipt-sheet {
+max-width: 100% !important;
+box-shadow: none !important;
+border: none !important;
+border-radius: 0 !important;
+}
+.kh-receipt-no-print {
+display: none !important;
+}
+}
+/* 13. Full-Screen Solid White Flat Details & Calculation Page (Consistent in Dark & Light Mode) */
+.kh-flat-fullscreen-page {
+background-color: #ffffff !important;
+color: #0f172a !important;
+min-height: 100vh;
+width: 100%;
+}
+.kh-flat-fullscreen-page .kh-flat-sticky-header {
+background-color: #ffffff !important;
+border-bottom: 1px solid #e2e8f0 !important;
+color: #0f172a !important;
+box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+}
+.kh-flat-fullscreen-page [class*="bg-slate-950"],
+.kh-flat-fullscreen-page [class*="bg-slate-900"],
+.kh-flat-fullscreen-page [class*="bg-slate-800"],
+.kh-flat-fullscreen-page [class*="bg-slate-600"],
+.kh-flat-fullscreen-page [class*="from-slate-950"] {
+background-color: #ffffff !important;
+background-image: none !important;
+color: #0f172a !important;
+backdrop-filter: none !important;
+-webkit-backdrop-filter: none !important;
+}
+.kh-flat-fullscreen-page .kh-calc-grand-card {
+background-color: #f8fafc !important;
+background-image: none !important;
+border: 1px solid #cbd5e1 !important;
+color: #0f172a !important;
+}
+.kh-flat-fullscreen-page [class*="bg-white/5"],
+.kh-flat-fullscreen-page [class*="bg-white/10"],
+.kh-flat-fullscreen-page [class*="bg-white/15"],
+.kh-flat-fullscreen-page [class*="bg-white/20"] {
+background-color: #f8fafc !important;
+color: #0f172a !important;
+}
+.kh-flat-fullscreen-page [class*="border-white/"] {
+border-color: #e2e8f0 !important;
+}
+.kh-flat-fullscreen-page [class*="divide-white/"] > :not([hidden]) ~ :not([hidden]) {
+border-color: #e2e8f0 !important;
+}
+.kh-flat-fullscreen-page input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]),
+.kh-flat-fullscreen-page select,
+.kh-flat-fullscreen-page textarea {
+background-color: #ffffff !important;
+border-color: #cbd5e1 !important;
+color: #0f172a !important;
+}
+.kh-flat-fullscreen-page input[readonly],
+.kh-flat-fullscreen-page input:disabled {
+background-color: #f1f5f9 !important;
+border-color: #e2e8f0 !important;
+color: #64748b !important;
+cursor: not-allowed !important;
+}
+.kh-flat-fullscreen-page input::placeholder,
+.kh-flat-fullscreen-page textarea::placeholder {
+color: #64748b !important;
+opacity: 1 !important;
+}
+.kh-flat-fullscreen-page select option {
+background-color: #ffffff !important;
+color: #0f172a !important;
+}
+.kh-flat-fullscreen-page .text-white,
+.kh-flat-fullscreen-page [class*="text-white/9"],
+.kh-flat-fullscreen-page [class*="text-white/8"],
+.kh-flat-fullscreen-page .text-slate-100 {
+color: #0f172a !important;
+}
+.kh-flat-fullscreen-page .text-slate-200,
+.kh-flat-fullscreen-page .text-slate-300 {
+color: #334155 !important;
+}
+.kh-flat-fullscreen-page .text-slate-400 {
+color: #64748b !important;
+}
+.kh-flat-fullscreen-page .text-amber-300,
+.kh-flat-fullscreen-page .text-amber-200,
+.kh-flat-fullscreen-page .text-amber-100 {
+color: #b45309 !important;
+}
+.kh-flat-fullscreen-page .text-sky-300,
+.kh-flat-fullscreen-page .text-sky-200,
+.kh-flat-fullscreen-page .text-sky-100 {
+color: #0369a1 !important;
+}
+.kh-flat-fullscreen-page .text-emerald-300,
+.kh-flat-fullscreen-page .text-emerald-200,
+.kh-flat-fullscreen-page .text-emerald-400 {
+color: #15803d !important;
+}
+.kh-flat-fullscreen-page .text-rose-300,
+.kh-flat-fullscreen-page .text-rose-200,
+.kh-flat-fullscreen-page .text-rose-400 {
+color: #be123c !important;
+}
+.kh-flat-fullscreen-page .border-amber-400\/30,
+.kh-flat-fullscreen-page .border-amber-400\/40 {
+border-color: #fcd34d !important;
+}
+.kh-flat-fullscreen-page .border-orange-400\/30 {
+border-color: #fdba74 !important;
+}
+.kh-flat-fullscreen-page .border-sky-400\/30,
+.kh-flat-fullscreen-page .border-sky-400\/35,
+.kh-flat-fullscreen-page .border-sky-400\/40 {
+border-color: #7dd3fc !important;
+}
+.kh-flat-fullscreen-page .border-emerald-400\/40 {
+border-color: #86efac !important;
+}
+.kh-flat-fullscreen-page .border-rose-400\/40 {
+border-color: #fda4af !important;
+}
+.kh-flat-fullscreen-page .bg-sky-500\/20,
+.kh-flat-fullscreen-page .bg-sky-500\/15 {
+background-color: #e0f2fe !important;
+}
+.kh-flat-fullscreen-page .bg-emerald-500\/20,
+.kh-flat-fullscreen-page .bg-emerald-500\/15 {
+background-color: #dcfce7 !important;
+}
+.kh-flat-fullscreen-page .bg-amber-500\/20,
+.kh-flat-fullscreen-page .bg-amber-500\/15 {
+background-color: #fef3c7 !important;
+}
+.kh-flat-fullscreen-page .bg-rose-500\/20,
+.kh-flat-fullscreen-page .bg-rose-500\/15 {
+background-color: #ffe4e6 !important;
+}
+/* Keep primary saturated buttons crisp white ink inside full-screen white flat page */
+.kh-flat-fullscreen-page button[data-testid="save-generate-bill-btn"],
+.kh-flat-fullscreen-page button[data-testid="save-generate-bill-btn"] *,
+.kh-flat-fullscreen-page button[aria-selected="true"],
+.kh-flat-fullscreen-page button[aria-selected="true"] *,
+.kh-flat-fullscreen-page button.bg-\[\#007BFF\],
+.kh-flat-fullscreen-page button.bg-\[\#007BFF\] *,
+.kh-flat-fullscreen-page button.bg-blue-600,
+.kh-flat-fullscreen-page button.bg-blue-600 *,
+.kh-flat-fullscreen-page button.bg-sky-600,
+.kh-flat-fullscreen-page button.bg-sky-600 *,
+.kh-flat-fullscreen-page button.bg-emerald-600,
+.kh-flat-fullscreen-page button.bg-emerald-600 *,
+.kh-flat-fullscreen-page button.bg-rose-600,
+.kh-flat-fullscreen-page button.bg-rose-600 *,
+.kh-flat-fullscreen-page button.bg-amber-600,
+.kh-flat-fullscreen-page button.bg-amber-600 * {
+color: #ffffff !important;
+}
+/* Keep nested split modal dark backdrop clean when opened inside white flat page */
+.kh-flat-fullscreen-page .fixed.inset-0 {
+background-color: rgba(15, 23, 42, 0.56) !important;
+}
+.kh-flat-fullscreen-page .fixed.inset-0 > div {
+background-color: #ffffff !important;
+border: 1px solid #cbd5e1 !important;
+color: #0f172a !important;
+}
 </style>
 </head>
 <body class="bg-slate-950 text-white antialiased">
@@ -468,6 +737,8 @@ serverTimestamp,
 } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
 import {
 parseRequiredRentAmount,
+parseRequiredElectricityRate,
+parseOptionalRateAmount,
 buildAssignedFlatWithRent,
 hasDuplicateFlatName,
 } from "/src/utils/renterValidation.ts";
@@ -482,6 +753,31 @@ isBillLocked,
 markTenantLeftPreservingMeters,
 getResolvedFlatPrevReadings,
 } from "/src/utils/billingLogic.ts";
+import {
+getISTDateString,
+getISTMonthKey,
+getISTIsoTimestamp,
+formatISTMonthLabel,
+buildISTMonthOptions,
+formatISTDateTime,
+formatISTTime,
+parseISTDayOfMonth,
+resolveBillMonthKey,
+formatReceiptMonthYear,
+} from "/src/utils/istTime.ts";
+import {
+MAX_LOGIN_LOG_RECORDS,
+LOGIN_LOG_CLEANUP_BATCH_SIZE,
+resolveLogTimestampMs,
+planLoginLogsRetention,
+} from "/src/utils/loginLogsRetention.ts";
+import {
+normalizeRentSchedule,
+recordForwardRentChange,
+resolveRentForMonth,
+extractMonthKeyFromDate,
+} from "/src/utils/rentSchedule.ts";
+import QRCode from "qrcode";
 /* ============================================================================
 * KIRAYAHUB SITE 2 — SINGLE CONFIGURATION BLOCK (SYNCED WITH SITE 1)
 * ========================================================================== */
@@ -518,7 +814,28 @@ DRIVE_MONITOR_PREFS: "kirayahub_drive_monitor_prefs_v1",
 LOCAL_USERS: "kirayahub_part_a_users_cache_v3",
 LOCAL_LOGIN_LOGS: "kirayahub_part_a_login_logs_v3",
 LOCAL_BG_CONFIG: "kirayahub_part_a_bg_config_v2",
+RENT_SCHEDULES: "kirayahub_rent_schedules_v1",
 };
+function getRentScheduleKey(flat) {
+if (!flat) return "";
+const tenantTag = String(flat.uniqueId || flat.renterId || flat.renterName || "default").trim().toLowerCase();
+return `${flat.id || "flat"}__${tenantTag}`;
+}
+function getFlatRentSchedule(flat) {
+if (!flat) return [];
+const store = loadLocalFallback(STORAGE_KEYS.RENT_SCHEDULES, {});
+const saved = Array.isArray(store[getRentScheduleKey(flat)]) ? store[getRentScheduleKey(flat)] : [];
+return normalizeRentSchedule(flat, saved);
+}
+function saveFlatRentSchedule(flat, schedule) {
+if (!flat) return;
+const store = loadLocalFallback(STORAGE_KEYS.RENT_SCHEDULES, {});
+store[getRentScheduleKey(flat)] = schedule;
+saveLocalFallback(STORAGE_KEYS.RENT_SCHEDULES, store);
+}
+function getResolvedFlatRentForMonth(flat, monthKey, flatBills = []) {
+return resolveRentForMonth(flat, monthKey, flatBills, getFlatRentSchedule(flat));
+}
 const UNIQUE_ID_HELPER_NOTE =
 "A user can create only one account in a lifetime using a single Unique ID.";
 const UNIQUE_ID_TAKEN_MESSAGE =
@@ -534,14 +851,12 @@ const INVALID_CREDENTIALS_MESSAGE = "Invalid Credentials";
 const USERNAME_PATTERN = /^[a-zA-Z0-9._-]+$/;
 const VALID_ROLES = new Set(["admin", "renter", "manager", "viewer"]);
 const ROLE_PREFIX_MAP = { admin: "ADM", renter: "RNT", manager: "MGR", viewer: "VWR" };
-const MONTH_OPTIONS = [
-{ key: "2026-12", label: "December 2026" },
-{ key: "2026-11", label: "November 2026" },
-{ key: "2026-10", label: "October 2026" },
-{ key: "2026-09", label: "September 2026" },
-{ key: "2027-01", label: "January 2027" },
-{ key: "2027-02", label: "February 2027" },
-];
+const MONTH_OPTIONS = buildISTMonthOptions();
+function getMonthOptionsForBills(bills = [], extraMonthKey = "") {
+const extra = (bills || []).map((b) => b && b.billingMonthKey).filter(Boolean);
+if (extraMonthKey) extra.push(extraMonthKey);
+return buildISTMonthOptions(Date.now(), 6, 6, extra);
+}
 const ADMIN_THEMES = [
 { id: "dark", label: "Dark Mode" },
 { id: "light", label: "White Mode" },
@@ -575,10 +890,7 @@ const safe = Number.isFinite(Number(amount)) ? Number(amount) : 0;
 return new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 }).format(Math.round(safe));
 }
 function formatMonthLabel(monthKey) {
-if (!monthKey || !/^\d{4}-\d{2}$/.test(monthKey)) return monthKey || "";
-const [y, m] = monthKey.split("-").map(Number);
-const dt = new Date(y, m - 1, 1);
-return dt.toLocaleDateString("en-US", { month: "long", year: "numeric" });
+return formatISTMonthLabel(monthKey);
 }
 function formatAadhaarNumber(raw) {
 const digits = String(raw || "").replace(/\D/g, "").slice(0, 12);
@@ -627,6 +939,11 @@ if (histUnique && histUnique === target) return true;
 }
 return false;
 }
+function isFlatVacantForRenter(flat) {
+if (!flat) return false;
+const cleanRenterName = String(flat.renterName || "").trim();
+return !cleanRenterName || flat.renterStatus === "Left";
+}
 function canSubmitWithUniqueId({ uniqueId, status, hasFlats, isSubmitting }) {
 const normalized = normalizeUniqueId(uniqueId);
 if (!hasFlats || isSubmitting) return false;
@@ -634,9 +951,8 @@ if (!normalized) return false;
 return status === "available";
 }
 function calculateAutoLateFee(billingDateStr, dueDayOfMonth = 5, dailyFine = 100, baseRent = 15000) {
-const parsed = new Date(billingDateStr);
-if (Number.isNaN(parsed.getTime())) return { daysLate: 0, fee: 0 };
-const day = parsed.getDate();
+const day = parseISTDayOfMonth(billingDateStr);
+if (!day) return { daysLate: 0, fee: 0 };
 const daysLate = Math.max(0, day - dueDayOfMonth);
 const rawFee = daysLate * Math.max(0, dailyFine);
 const cap = baseRent > 0 ? Math.round(baseRent * 0.25) : rawFee;
@@ -742,7 +1058,8 @@ latestReceiptMonth: "No Receipt Yet",
 const resetCutoff = Math.max(Number(flat.assignedAtMs) || 0, Number(flat.balanceResetAtMs) || 0);
 const flatBills = (bills || []).filter((b) => b.flatId === flat.id);
 const currentRenterBills = flatBills.filter((b) => {
-if (resetCutoff > 0 && (Number(b.createdAtMs) || 0) <= resetCutoff) return false;
+const billCreatedMs = Number(b.createdAtMs) || 0;
+if (resetCutoff > 0 && billCreatedMs > 0 && billCreatedMs <= resetCutoff) return false;
 if (flat.renterId && b.renterId) return b.renterId === flat.renterId;
 if (b.renterName && cleanRenterName) {
 return String(b.renterName).trim().toLowerCase() === cleanRenterName.toLowerCase();
@@ -753,8 +1070,8 @@ const latest =
 currentRenterBills.length > 0
 ? [...currentRenterBills].sort(
 (a, b) =>
-String(b.billingMonthKey).localeCompare(String(a.billingMonthKey)) ||
-(b.createdAtMs || 0) - (a.createdAtMs || 0)
+resolveBillMonthKey(b).localeCompare(resolveBillMonthKey(a)) ||
+(Number(b.createdAtMs) || 0) - (Number(a.createdAtMs) || 0)
 )[0]
 : undefined;
 if (!latest) {
@@ -787,7 +1104,7 @@ overpaidAmount,
 isDue,
 isOccupied: true,
 visualStatus,
-latestReceiptMonth: latest.billingMonth,
+latestReceiptMonth: formatReceiptMonthYear(latest),
 };
 }
 function buildRenterFinancialSummary(renterId, bills, tenantStatus = "Active") {
@@ -963,6 +1280,79 @@ reader.onload = () => resolve(String(reader.result || ""));
 reader.onerror = () => reject(new Error("Failed to read file."));
 reader.readAsDataURL(file);
 });
+}
+async function fileToBase64Payload(file) {
+const rawDataUrl = await readFileAsDataUrl(file);
+let finalDataUrl = rawDataUrl;
+let finalMimeType = file.type || "image/jpeg";
+const rawName = String(file.name || "photo.jpg").trim() || "photo.jpg";
+let finalFileName = rawName;
+// Resize only oversized raster images (>1.2MB) to stay well within Apps Script POST limits
+if (file.size > 1200000 && /^image\/(jpeg|jpg|png|webp)$/i.test(finalMimeType)) {
+try {
+const img = await new Promise((resolve, reject) => {
+const el = new Image();
+el.onload = () => resolve(el);
+el.onerror = reject;
+el.src = rawDataUrl;
+});
+const maxDim = 1800;
+const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+const canvas = document.createElement("canvas");
+canvas.width = Math.max(1, Math.round((img.width || 1) * scale));
+canvas.height = Math.max(1, Math.round((img.height || 1) * scale));
+const ctx = canvas.getContext("2d");
+if (ctx) {
+ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+const compressed = canvas.toDataURL("image/jpeg", 0.84);
+if (compressed && compressed.length < rawDataUrl.length) {
+finalDataUrl = compressed;
+finalMimeType = "image/jpeg";
+finalFileName = rawName.replace(/\.[^.]+$/, "") + ".jpg";
+}
+}
+} catch {}
+}
+const commaIdx = finalDataUrl.indexOf(",");
+const fileBase64 = commaIdx >= 0 ? finalDataUrl.slice(commaIdx + 1) : finalDataUrl;
+if (!fileBase64) throw new Error("Unable to encode image to Base64.");
+return { fileBase64, mimeType: finalMimeType, fileName: finalFileName };
+}
+async function uploadPhotoToGoogleDrive({ file, category = "general", label = "" }) {
+const encoded = await fileToBase64Payload(file);
+const safeLabel = String(label || category || "photo")
+.trim()
+.replace(/[^a-zA-Z0-9_-]+/g, "_")
+.replace(/^_+|_+$/g, "")
+.slice(0, 60);
+const extMatch = /\.([a-zA-Z0-9]+)$/.exec(encoded.fileName);
+const ext = extMatch ? extMatch[1].toLowerCase() : "jpg";
+const stampedName = `${safeLabel || "photo"}_${getISTDateString()}_${Date.now()}.${ext}`;
+const res = await callAppsScript("upload_drive_file", {
+folderId: GOOGLE_DRIVE_FOLDER_ID,
+fileBase64: encoded.fileBase64,
+fileName: stampedName,
+mimeType: encoded.mimeType,
+category,
+label: label || stampedName,
+});
+if (!res.ok) {
+return { ok: false, error: res.error || "Google Drive upload failed via Apps Script." };
+}
+const data = res.data || {};
+const fileId = String(data.fileId || "").trim();
+const fileUrl = String(data.fileUrl || (fileId ? `https://drive.google.com/file/d/${fileId}/view?usp=sharing` : "")).trim();
+const directUrl = String(data.directUrl || (fileId ? `https://lh3.googleusercontent.com/d/${fileId}` : fileUrl)).trim();
+if (!directUrl && !fileUrl) {
+return { ok: false, error: "Google Apps Script did not return a Google Drive link." };
+}
+return {
+ok: true,
+fileId,
+fileUrl: fileUrl || directUrl,
+directUrl: directUrl || fileUrl,
+fileName: String(data.fileName || stampedName),
+};
 }
 /* ============================================================================
 * REAL-TIME GOOGLE DRIVE MONITOR -> FIRESTORE RULES
@@ -1369,6 +1759,53 @@ try {
 await deleteDoc(doc(db, FIREBASE_COLLECTIONS.PRIMARY_USERS, id));
 } catch {}
 }
+function parseFirebaseLoginLogDoc(docSnap) {
+const data = docSnap.data() || {};
+return {
+id: docSnap.id,
+userId: String(data.userId || ""),
+name: String(data.name || ""),
+username: String(data.username || ""),
+role: resolveAccountRole(data.role),
+timestampMs: resolveLogTimestampMs(data),
+deviceInfo: String(data.deviceInfo || "Web Browser"),
+status: data.status === "blocked" ? "blocked" : "success",
+};
+}
+let loginLogPrunePromise = null;
+async function pruneFirebaseLoginLogs(db, preloadedList) {
+if (!db) {
+const fallback = Array.isArray(preloadedList) ? preloadedList : [];
+return planLoginLogsRetention(fallback, MAX_LOGIN_LOG_RECORDS, LOGIN_LOG_CLEANUP_BATCH_SIZE).kept;
+}
+const runCleanup = async () => {
+let list = Array.isArray(preloadedList) ? preloadedList : null;
+if (!list) {
+const snap = await getDocs(collection(db, FIREBASE_COLLECTIONS.LOGIN_LOGS));
+list = [];
+snap.forEach((d) => {
+list.push(parseFirebaseLoginLogDoc(d));
+});
+}
+const { toDelete, kept } = planLoginLogsRetention(
+list,
+MAX_LOGIN_LOG_RECORDS,
+LOGIN_LOG_CLEANUP_BATCH_SIZE
+);
+if (toDelete.length > 0) {
+await Promise.allSettled(
+toDelete.map((rec) =>
+deleteDoc(doc(db, FIREBASE_COLLECTIONS.LOGIN_LOGS, rec.id))
+)
+);
+}
+return kept;
+};
+// Serialize cleanup runs so rapid consecutive logins never race while pruning oldest records
+const chained = (loginLogPrunePromise || Promise.resolve()).then(runCleanup, runCleanup);
+loginLogPrunePromise = chained.catch(() => {});
+return chained;
+}
 async function appendFirebaseLoginLog(entry) {
 const db = getFirebaseDb();
 if (db) {
@@ -1377,34 +1814,46 @@ const ref = await addDoc(collection(db, FIREBASE_COLLECTIONS.LOGIN_LOGS), {
 ...entry,
 createdAt: serverTimestamp(),
 });
-return { ...entry, id: ref.id };
+const saved = { ...entry, id: ref.id };
+try {
+const keptLogs = await pruneFirebaseLoginLogs(db);
+const hasSaved = keptLogs.some((item) => item.id === saved.id);
+const syncedLogs = hasSaved
+? keptLogs
+: planLoginLogsRetention([saved, ...keptLogs], MAX_LOGIN_LOG_RECORDS, LOGIN_LOG_CLEANUP_BATCH_SIZE).kept;
+return { entry: saved, logs: syncedLogs };
+} catch {
+return { entry: saved, logs: null };
+}
 } catch {}
 }
-return { ...entry, id: `log_${Date.now()}_${Math.random().toString(36).slice(2, 6)}` };
+const localEntry = { ...entry, id: `log_${Date.now()}_${Math.random().toString(36).slice(2, 6)}` };
+return { entry: localEntry, logs: null };
 }
 async function fetchFirebaseLoginLogs(fallbackLogs) {
 const db = getFirebaseDb();
-if (!db) return loadLocalFallback(STORAGE_KEYS.LOCAL_LOGIN_LOGS, fallbackLogs);
+if (!db) {
+const local = loadLocalFallback(STORAGE_KEYS.LOCAL_LOGIN_LOGS, fallbackLogs);
+return planLoginLogsRetention(local, MAX_LOGIN_LOG_RECORDS, LOGIN_LOG_CLEANUP_BATCH_SIZE).kept;
+}
 try {
 const snap = await getDocs(collection(db, FIREBASE_COLLECTIONS.LOGIN_LOGS));
 const list = [];
 snap.forEach((d) => {
-const data = d.data();
-list.push({
-id: d.id,
-userId: String(data.userId || ""),
-name: String(data.name || ""),
-username: String(data.username || ""),
-role: resolveAccountRole(data.role),
-timestampMs: typeof data.timestampMs === "number" ? data.timestampMs : Date.now(),
-deviceInfo: String(data.deviceInfo || "Web Browser"),
-status: data.status === "blocked" ? "blocked" : "success",
+list.push(parseFirebaseLoginLogDoc(d));
 });
-});
-if (list.length > 0) return list.sort((a, b) => b.timestampMs - a.timestampMs);
-return loadLocalFallback(STORAGE_KEYS.LOCAL_LOGIN_LOGS, fallbackLogs);
+if (list.length > 0) {
+const kept = list.length > MAX_LOGIN_LOG_RECORDS
+? await pruneFirebaseLoginLogs(db, list)
+: planLoginLogsRetention(list, MAX_LOGIN_LOG_RECORDS, LOGIN_LOG_CLEANUP_BATCH_SIZE).kept;
+saveLocalFallback(STORAGE_KEYS.LOCAL_LOGIN_LOGS, kept);
+return kept;
+}
+const local = loadLocalFallback(STORAGE_KEYS.LOCAL_LOGIN_LOGS, fallbackLogs);
+return planLoginLogsRetention(local, MAX_LOGIN_LOG_RECORDS, LOGIN_LOG_CLEANUP_BATCH_SIZE).kept;
 } catch {
-return loadLocalFallback(STORAGE_KEYS.LOCAL_LOGIN_LOGS, fallbackLogs);
+const local = loadLocalFallback(STORAGE_KEYS.LOCAL_LOGIN_LOGS, fallbackLogs);
+return planLoginLogsRetention(local, MAX_LOGIN_LOG_RECORDS, LOGIN_LOG_CLEANUP_BATCH_SIZE).kept;
 }
 }
 async function fetchFirebaseBackground(fallbackBg) {
@@ -1704,7 +2153,16 @@ isNonEmptyRecord(f, ["id", "flatName"])
 ),
 bills: (Array.isArray(src.bills) ? src.bills : [])
 .filter((b) => isNonEmptyRecord(b, ["id", "flatId"]))
-.map((b) => createImmutableBillSnapshot({ ...b, locked: true })),
+.map((b) => {
+const normalizedKey = resolveBillMonthKey(b) || String(b.billingMonthKey || "");
+const normalizedLabel = formatReceiptMonthYear(b);
+return createImmutableBillSnapshot({
+...b,
+billingMonthKey: normalizedKey,
+billingMonth: normalizedLabel !== "No Receipt Yet" ? normalizedLabel : String(b.billingMonth || ""),
+locked: true,
+});
+}),
 renterHistory: (Array.isArray(src.renterHistory) ? src.renterHistory : []).filter((h) =>
 isNonEmptyRecord(h, ["id", "renterName"])
 ),
@@ -1777,7 +2235,7 @@ appendFormField(fd, "address", prop.address || "");
 appendFormField(fd, "upiId", prop.upiId || "");
 appendFormField(fd, "upiDisplayName", prop.upiDisplayName || prop.name || "");
 appendFormField(fd, "ownerPhone", prop.ownerPhone || "");
-appendFormField(fd, "createdAt", prop.createdAt || new Date().toISOString().slice(0, 10));
+appendFormField(fd, "createdAt", prop.createdAt || getISTDateString());
 appendFormField(fd, "createdAtMs", prop.createdAtMs || Date.now());
 return fd;
 }
@@ -1871,6 +2329,9 @@ appendFormField(fd, "rentPaymentMode", flat.rentPaymentMode || "Advance");
 appendFormField(fd, "totalFamilyMembers", Number(flat.totalFamilyMembers) || 1);
 appendFormField(fd, "renterStatus", flat.renterStatus || "Active");
 appendFormField(fd, "rentAmount", Number(flat.rentAmount) || 0);
+appendFormField(fd, "electricityFixedRate", Number(flat.electricityFixedRate) || 0);
+appendFormField(fd, "pngFixedRate", Number(flat.pngFixedRate) || 0);
+appendFormField(fd, "waterFixedRate", Number(flat.waterFixedRate) || 0);
 appendFormField(fd, "electricityMeterNumber", flat.electricityMeterNumber || "");
 appendFormField(fd, "pngMeterNumber", flat.pngMeterNumber || "");
 appendFormField(fd, "waterMeterNumber", flat.waterMeterNumber || "");
@@ -1896,7 +2357,7 @@ appendFormField(fd, "archivedAltMobileNumber", archived.altMobileNumber || "");
 appendFormField(fd, "archivedAadhaarNumber", archived.aadhaarNumber || "");
 appendFormField(fd, "archivedAddress", archived.address || "");
 appendFormField(fd, "archivedJoinDate", archived.joinDate || "");
-appendFormField(fd, "archivedEndDate", archived.endDate || new Date().toISOString().slice(0, 10));
+appendFormField(fd, "archivedEndDate", archived.endDate || getISTDateString());
 appendFormField(fd, "archivedRentPaymentMode", archived.rentPaymentMode || "Advance");
 appendFormField(fd, "archivedTotalFamilyMembers", Number(archived.totalFamilyMembers) || 1);
 appendFormField(fd, "archivedRentAmount", Number(archived.rentAmount) || 0);
@@ -1904,9 +2365,6 @@ appendFormField(fd, "archivedRenterPhotoUrl", safeRemoteUrl(archived.renterPhoto
 appendFormField(fd, "archivedAadhaarFrontUrl", safeRemoteUrl(archived.aadhaarFrontUrl));
 appendFormField(fd, "archivedAadhaarBackUrl", safeRemoteUrl(archived.aadhaarBackUrl));
 }
-appendFormFileBlob(fd, "renterPhoto", files.renterPhoto);
-appendFormFileBlob(fd, "aadhaarFront", files.aadhaarFront);
-appendFormFileBlob(fd, "aadhaarBack", files.aadhaarBack);
 return fd;
 }
 function buildBillFormData({ bill, files = {} }) {
@@ -1932,6 +2390,7 @@ appendFormField(fd, "elecRate", Number(elec.ratePerUnit) || 0);
 appendFormField(fd, "elecAdd", Number(elec.additionalCharge) || 0);
 appendFormField(fd, "elecCharge", Number(elec.charge) || 0);
 appendFormField(fd, "elecPhotoUrl", safeRemoteUrl(elec.photoUrl));
+appendFormField(fd, "elecPhotoDriveLink", safeRemoteUrl(elec.driveLink || elec.photoUrl));
 const png = bill.pngGas || {};
 appendFormField(fd, "pngPrev", Number(png.prevReading) || 0);
 appendFormField(fd, "pngCurr", Number(png.currentReading) || 0);
@@ -1940,6 +2399,7 @@ appendFormField(fd, "pngRate", Number(png.ratePerUnit) || 0);
 appendFormField(fd, "pngAdd", Number(png.additionalCharge) || 0);
 appendFormField(fd, "pngCharge", Number(png.charge) || 0);
 appendFormField(fd, "pngPhotoUrl", safeRemoteUrl(png.photoUrl));
+appendFormField(fd, "pngPhotoDriveLink", safeRemoteUrl(png.driveLink || png.photoUrl));
 const water = bill.water || {};
 appendFormField(fd, "waterPrev", Number(water.prevReading) || 0);
 appendFormField(fd, "waterCurr", Number(water.currentReading) || 0);
@@ -1948,6 +2408,9 @@ appendFormField(fd, "waterRate", Number(water.ratePerUnit) || 0);
 appendFormField(fd, "waterAdd", Number(water.additionalCharge) || 0);
 appendFormField(fd, "waterCharge", Number(water.charge) || 0);
 appendFormField(fd, "waterPhotoUrl", safeRemoteUrl(water.photoUrl));
+appendFormField(fd, "waterPhotoDriveLink", safeRemoteUrl(water.driveLink || water.photoUrl));
+appendFormField(fd, "paymentProofUrl", safeRemoteUrl(bill.paymentProofUrl));
+appendFormField(fd, "paymentProofDriveLink", safeRemoteUrl(bill.paymentProofDriveLink || bill.paymentProofUrl));
 appendFormField(fd, "customChargeName", bill.customChargeName || "");
 appendFormField(fd, "customChargeType", bill.customChargeType || "add");
 appendFormField(fd, "customChargeAmount", Number(bill.customChargeAmount) || 0);
@@ -1976,9 +2439,6 @@ appendFormField(fd, `installment_${idx}_mode`, inst.mode || "UPI");
 appendFormField(fd, `installment_${idx}_date`, inst.date || "");
 appendFormField(fd, `installment_${idx}_note`, inst.note || "");
 });
-appendFormFileBlob(fd, "elecPhoto", files.elecPhoto);
-appendFormFileBlob(fd, "pngPhoto", files.pngPhoto);
-appendFormFileBlob(fd, "waterPhoto", files.waterPhoto);
 return fd;
 }
 async function listDriveFolderFiles(sinceMs = 0) {
@@ -2014,7 +2474,7 @@ const docId = buildRenterDocFirestoreId(update);
 const db = getFirebaseDb();
 if (!db) return { firestoreSynced: false, docId, updatedUserDocs: 0 };
 const nowMs = Date.now();
-const nowIso = new Date(nowMs).toISOString();
+const nowIso = getISTIsoTimestamp(nowMs);
 const payload = {
 id: docId,
 flatId: update.flatId,
@@ -2179,6 +2639,8 @@ flatActiveTab: "calculation",
 editingBill: null,
 receiptBill: null,
 receiptQrUrl: "",
+receiptWhatsAppMenuOpen: false,
+receiptWhatsAppSelected: {},
 headerModal: null,
 profilePanel: null,
 profileFormError: null,
@@ -2201,6 +2663,8 @@ calcEditingBaseRent: false,
 calcElecPrevEditable: false,
 calcPngPrevEditable: false,
 calcWaterPrevEditable: false,
+calcPendingPrev: { elec: 0, png: 0, water: 0 },
+monthPrevOverrides: {},
 // Profile ephemeral state
 profileDraft: null,
 profileFamilyModalOpen: false,
@@ -2492,7 +2956,7 @@ const attempted = liveUsers.find(
 (u) => String(u.username || "").trim().toLowerCase() === trimmedUser.toLowerCase()
 );
 if (attempted) {
-const log = await appendFirebaseLoginLog({
+const logResult = await appendFirebaseLoginLog({
 userId: attempted.userId,
 name: attempted.name,
 username: attempted.username,
@@ -2501,7 +2965,9 @@ timestampMs: Date.now(),
 deviceInfo: navigator.userAgent.slice(0, 75),
 status: "blocked",
 });
-state.loginLogs = [log, ...state.loginLogs];
+state.loginLogs = Array.isArray(logResult.logs)
+? logResult.logs
+: planLoginLogsRetention([logResult.entry, ...state.loginLogs], MAX_LOGIN_LOG_RECORDS, LOGIN_LOG_CLEANUP_BATCH_SIZE).kept;
 saveLocalFallback(STORAGE_KEYS.LOCAL_LOGIN_LOGS, state.loginLogs);
 }
 return { ok: false, error: INVALID_CREDENTIALS_MESSAGE };
@@ -2522,7 +2988,7 @@ deviceId,
 state.sessionConflict = null;
 state.session = newSession;
 persistSession(newSession);
-const log = await appendFirebaseLoginLog({
+const logResult = await appendFirebaseLoginLog({
 userId: acc.userId,
 name: acc.name,
 username: acc.username,
@@ -2531,7 +2997,9 @@ timestampMs: Date.now(),
 deviceInfo: navigator.userAgent.slice(0, 75),
 status: "success",
 });
-state.loginLogs = [log, ...state.loginLogs];
+state.loginLogs = Array.isArray(logResult.logs)
+? logResult.logs
+: planLoginLogsRetention([logResult.entry, ...state.loginLogs], MAX_LOGIN_LOG_RECORDS, LOGIN_LOG_CLEANUP_BATCH_SIZE).kept;
 saveLocalFallback(STORAGE_KEYS.LOCAL_LOGIN_LOGS, state.loginLogs);
 state.loginUsername = "";
 state.loginPassword = "";
@@ -2649,9 +3117,10 @@ ${state.loginVerifying ? `${iconHtml("loader-2", "h-5 w-5 animate-spin")}<span>V
 function renderTopHeader(pnl) {
 const unreadMsgs = state.workspace.messages.filter((m) => m.unread).length;
 const unreadNotifs = state.workspace.notifications.filter((n) => !n.read).length;
+const isFlatFullScreen = Boolean(state.selectedFlatId);
 return `
 <header class="sticky top-0 z-30 w-full border-b border-white/15 bg-slate-950/75 backdrop-blur-xl">
-<div class="mx-auto max-w-[1440px] px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+<div class="${isFlatFullScreen ? "w-full max-w-none px-4 sm:px-6 lg:px-8" : "mx-auto max-w-[1440px] px-4 sm:px-6"} py-3 flex flex-wrap items-center justify-between gap-3">
 <button type="button" data-action="brand-home" class="flex items-center gap-2.5 cursor-pointer group focus:outline-none" title="Return to Properties & Flats">
 <span class="text-2xl sm:text-[26px] font-extrabold tracking-tight leading-none">
 <span style="color:#007BFF">Kiraya</span><span style="color:#FFC107">Hub</span>
@@ -2734,49 +3203,49 @@ ${iconHtml("user-circle-2", "h-4.5 w-4.5")}
 }
 const FLAT_CARD_THEME = {
 vacant: {
-card: "bg-white/95 border-slate-200 hover:border-slate-400 text-slate-900 shadow-[0_14px_34px_rgba(15,23,42,0.22)]",
+card: "bg-white/80 border-slate-200 hover:border-slate-400 text-slate-900 shadow-[0_14px_34px_rgba(15,23,42,0.22)]",
 title: "text-slate-900",
-subtext: "text-slate-600",
-icon: "text-slate-500",
-divider: "border-slate-200/90",
-badge: "bg-slate-100 text-slate-700 border-slate-300",
-statusText: "text-slate-600",
+subtext: "text-slate-700",
+icon: "text-slate-600",
+divider: "border-slate-300/80",
+badge: "bg-slate-100/90 text-slate-800 border-slate-300",
+statusText: "text-slate-700",
 label: "Vacant Flat",
 },
 occupied_no_bill: {
-card: "bg-[#fef08a]/95 border-[#eab308] hover:border-[#ca8a04] text-amber-950 shadow-[0_14px_34px_rgba(234,179,8,0.28)]",
+card: "bg-[#fef08a]/82 border-[#eab308] hover:border-[#ca8a04] text-amber-950 shadow-[0_14px_34px_rgba(234,179,8,0.28)]",
 title: "text-amber-950",
-subtext: "text-amber-900/85",
+subtext: "text-amber-950/90",
 icon: "text-amber-800",
-divider: "border-amber-900/15",
-badge: "bg-amber-950/10 text-amber-950 border-amber-700/35",
-statusText: "text-amber-900",
+divider: "border-amber-900/20",
+badge: "bg-amber-950/12 text-amber-950 border-amber-700/40",
+statusText: "text-amber-950",
 label: "No Bill Generated",
 },
 due: {
-card: "bg-[#fecaca]/95 border-[#ef4444] hover:border-[#dc2626] text-red-950 shadow-[0_14px_34px_rgba(239,68,68,0.28)]",
+card: "bg-[#fecaca]/82 border-[#ef4444] hover:border-[#dc2626] text-red-950 shadow-[0_14px_34px_rgba(239,68,68,0.28)]",
 title: "text-red-950",
-subtext: "text-red-900/85",
+subtext: "text-red-950/90",
 icon: "text-red-700",
-divider: "border-red-900/15",
+divider: "border-red-900/20",
 badge: "bg-red-600 text-white border-red-700",
-statusText: "text-red-800",
+statusText: "text-red-900",
 label: "Due Pending",
 },
 paid: {
-card: "bg-[#bbf7d0]/95 border-[#22c55e] hover:border-[#16a34a] text-emerald-950 shadow-[0_14px_34px_rgba(34,197,94,0.26)]",
+card: "bg-[#bbf7d0]/82 border-[#22c55e] hover:border-[#16a34a] text-emerald-950 shadow-[0_14px_34px_rgba(34,197,94,0.26)]",
 title: "text-emerald-950",
-subtext: "text-emerald-900/85",
+subtext: "text-emerald-950/90",
 icon: "text-emerald-700",
-divider: "border-emerald-900/15",
+divider: "border-emerald-900/20",
 badge: "bg-emerald-600 text-white border-emerald-700",
-statusText: "text-emerald-900",
+statusText: "text-emerald-950",
 label: "Fully Paid",
 },
 overpaid: {
-card: "bg-[linear-gradient(135deg,#fef3c7_0%,#fde68a_46%,#eab308_100%)] border-[#b45309] hover:border-[#92400e] text-amber-950 shadow-[0_16px_38px_rgba(217,119,6,0.38)]",
+card: "bg-[linear-gradient(135deg,rgba(254,243,199,0.84)_0%,rgba(253,230,138,0.82)_46%,rgba(234,179,8,0.84)_100%)] border-[#b45309] hover:border-[#92400e] text-amber-950 shadow-[0_16px_38px_rgba(217,119,6,0.38)]",
 title: "text-amber-950",
-subtext: "text-amber-950/85",
+subtext: "text-amber-950/90",
 icon: "text-amber-900",
 divider: "border-amber-950/20",
 badge: "bg-amber-950 text-amber-200 border-amber-900",
@@ -2837,10 +3306,10 @@ const propDueCount = propFlats.filter(
 ).length;
 const isSelected = activeProp?.id === prop.id;
 return `
-<button type="button" data-select-property="${esc(prop.id)}" data-testid="property-card-${esc(prop.id)}" class="snap-start shrink-0 w-[265px] sm:w-[290px] text-left rounded-2xl border p-4 backdrop-blur-xl transition duration-200 cursor-pointer ${
+<button type="button" data-select-property="${esc(prop.id)}" data-testid="property-card-${esc(prop.id)}" class="snap-start shrink-0 w-[265px] sm:w-[290px] text-left rounded-2xl border p-4 transition duration-200 cursor-pointer ${
 isSelected
-? "border-[#007BFF] bg-slate-950/75 shadow-[0_12px_32px_rgba(0,123,255,0.35)] ring-1 ring-[#007BFF]/60"
-: "border-white/20 bg-slate-950/55 hover:bg-slate-950/70 hover:border-white/35"
+? "border-[#007BFF] bg-slate-950/80 shadow-[0_12px_32px_rgba(0,123,255,0.35)] ring-1 ring-[#007BFF]/60"
+: "border-white/25 bg-slate-950/65 hover:bg-slate-950/75 hover:border-white/40"
 }">
 <div class="flex items-start justify-between gap-2">
 <div class="min-w-0">
@@ -2863,7 +3332,7 @@ ${propDueCount > 0 ? `${propDueCount} Due` : "All Clear"}
 </button>`;
 })
 .join("") ||
-`<div class="w-full rounded-2xl border border-white/20 bg-slate-950/60 backdrop-blur-xl p-6 text-center text-sm text-slate-200">
+`<div class="w-full rounded-2xl border border-white/20 bg-slate-950/70 p-6 text-center text-sm text-slate-200">
 ${
 state.workspace.properties.length === 0
 ? "No properties yet. Click the + button in the top bar and choose Add Property to create your first building."
@@ -2882,7 +3351,7 @@ const summary = getFlatStatusSummary(flat, state.workspace.bills);
 const parentProp = state.workspace.properties.find((p) => p.id === flat.propertyId);
 const theme = FLAT_CARD_THEME[summary.visualStatus];
 return `
-<button type="button" data-select-flat="${esc(flat.id)}" data-testid="flat-card-${esc(flat.id)}" data-flat-status="${summary.visualStatus}" class="kh-flat-card group text-left rounded-2xl border-2 p-4 backdrop-blur-md transition duration-200 hover:-translate-y-0.5 cursor-pointer ${theme.card}">
+<button type="button" data-select-flat="${esc(flat.id)}" data-testid="flat-card-${esc(flat.id)}" data-flat-status="${summary.visualStatus}" class="kh-flat-card group text-left rounded-2xl border-2 p-4 transition duration-200 hover:-translate-y-0.5 cursor-pointer ${theme.card}">
 <div class="flex items-start justify-between gap-2">
 <div class="min-w-0">
 <div class="text-lg font-extrabold tracking-tight flex items-center gap-1.5 ${theme.title}">
@@ -2926,7 +3395,7 @@ ${q && parentProp ? `<span class="text-[11px] font-medium truncate max-w-[110px]
 </button>`;
 })
 .join("") ||
-`<div class="col-span-full rounded-2xl border border-white/20 bg-slate-950/60 backdrop-blur-xl p-8 text-center text-sm text-slate-200">
+`<div class="col-span-full rounded-2xl border border-white/20 bg-slate-950/60 p-8 text-center text-sm text-slate-200">
 ${
 state.workspace.flats.length === 0
 ? "No flats added yet. Click the + button in the top bar and choose Add Flat to add units to your property."
@@ -2940,39 +3409,48 @@ state.workspace.flats.length === 0
 }
 function initCalcDraft(flat, editingBill) {
 const flatBills = state.workspace.bills.filter((b) => b.flatId === flat.id);
-if (editingBill && !isBillLocked(editingBill)) {
+if (editingBill) {
+const elec = editingBill.electricity || {};
+const png = editingBill.pngGas || {};
+const water = editingBill.water || {};
 state.calcDraft = {
 flatId: flat.id,
 editingBillId: editingBill.id,
 billingMonthKey: editingBill.billingMonthKey,
 billingMonth: editingBill.billingMonth || formatMonthLabel(editingBill.billingMonthKey),
 billingDate: editingBill.billingDate,
-baseRent: editingBill.baseRent,
-elecPrev: editingBill.electricity.prevReading,
-elecCurr: editingBill.electricity.currentReading,
-elecRate: editingBill.electricity.ratePerUnit,
-elecAdd: editingBill.electricity.additionalCharge,
-elecPhoto: editingBill.electricity.photoUrl || "",
+baseRent: Number(editingBill.baseRent) || 0,
+elecPrev: Number(elec.prevReading) || 0,
+elecCurr: Number(elec.currentReading) || 0,
+elecRate: Number(elec.ratePerUnit) || 0,
+elecAdd: Number(elec.additionalCharge) || 0,
+elecPhoto: elec.photoUrl || "",
+elecPhotoDriveLink: elec.driveLink || elec.photoUrl || "",
 elecPhotoFile: null,
-pngPrev: editingBill.pngGas.prevReading,
-pngCurr: editingBill.pngGas.currentReading,
-pngRate: editingBill.pngGas.ratePerUnit,
-pngAdd: editingBill.pngGas.additionalCharge,
-pngPhoto: editingBill.pngGas.photoUrl || "",
+pngPrev: Number(png.prevReading) || 0,
+pngCurr: Number(png.currentReading) || 0,
+pngRate: Number(png.ratePerUnit) || 0,
+pngAdd: Number(png.additionalCharge) || 0,
+pngPhoto: png.photoUrl || "",
+pngPhotoDriveLink: png.driveLink || png.photoUrl || "",
 pngPhotoFile: null,
-waterPrev: editingBill.water.prevReading,
-waterCurr: editingBill.water.currentReading,
-waterRate: editingBill.water.ratePerUnit,
-waterAdd: editingBill.water.additionalCharge,
-waterPhoto: editingBill.water.photoUrl || "",
+waterPrev: Number(water.prevReading) || 0,
+waterCurr: Number(water.currentReading) || 0,
+waterRate: Number(water.ratePerUnit) || 0,
+waterAdd: Number(water.additionalCharge) || 0,
+waterPhoto: water.photoUrl || "",
+waterPhotoDriveLink: water.driveLink || water.photoUrl || "",
 waterPhotoFile: null,
+paymentProofUrl: editingBill.paymentProofUrl || "",
+paymentProofDriveLink: editingBill.paymentProofDriveLink || editingBill.paymentProofUrl || "",
+uploadingSlot: "",
 customChargeName: editingBill.customChargeName || "",
 customChargeType: editingBill.customChargeType || "add",
-customChargeAmount: editingBill.customChargeAmount || 0,
-lateFeeAmount: editingBill.lateFeeAmount || 0,
+customChargeAmount: Number(editingBill.customChargeAmount) || 0,
+lateFeeAmount: Number(editingBill.lateFeeAmount) || 0,
 carryType: editingBill.carryForwardType || "pending_due",
-carryAmount: editingBill.carryForwardAmount || 0,
-totalPaid: editingBill.totalAmountPaid || 0,
+carryAmount: Number(editingBill.carryForwardAmount) || 0,
+totalPaid: Number(editingBill.totalAmountPaid) || 0,
 paymentDate: editingBill.paymentDate || editingBill.billingDate,
 paymentMode: editingBill.paymentMode || "UPI",
 installments: [...(editingBill.installments || [])],
@@ -2980,34 +3458,43 @@ notes: editingBill.notes || "",
 };
 } else {
 state.editingBill = null;
-const targetMonthKey = getNextUnbilledMonthKey(flat, flatBills, MONTH_OPTIONS, "2026-12");
+const istToday = getISTDateString();
+const istMonthKey = getISTMonthKey();
+const monthOptions = getMonthOptionsForBills(flatBills);
+const targetMonthKey = getNextUnbilledMonthKey(flat, flatBills, monthOptions, istMonthKey);
 const carryInfo = getPreviousCarryForwardForFlat(flat, flatBills, targetMonthKey);
-const resolvedPrev = getResolvedFlatPrevReadings(flat, flatBills);
+const resolvedRentInfo = getResolvedFlatRentForMonth(flat, targetMonthKey, flatBills);
 state.calcDraft = {
 flatId: flat.id,
 editingBillId: null,
 billingMonthKey: targetMonthKey,
 billingMonth: formatMonthLabel(targetMonthKey),
-billingDate: new Date().toISOString().slice(0, 10),
-baseRent: flat.rentAmount || 0,
-elecPrev: resolvedPrev.elec,
-elecCurr: resolvedPrev.elec + 125,
-elecRate: flat.electricityFixedRate || 10,
+billingDate: istToday,
+baseRent: resolvedRentInfo.amount,
+elecPrev: 0,
+elecCurr: 0,
+elecRate: Number(flat.electricityFixedRate ?? flat.Elec_Rate ?? flat.elecRate) || 0,
 elecAdd: 0,
 elecPhoto: "",
+elecPhotoDriveLink: "",
 elecPhotoFile: null,
-pngPrev: resolvedPrev.png,
-pngCurr: resolvedPrev.png + 12,
-pngRate: flat.pngFixedRate || 50,
+pngPrev: 0,
+pngCurr: 0,
+pngRate: Number(flat.pngFixedRate ?? flat.PNG_Rate ?? flat.pngRate) || 0,
 pngAdd: 0,
 pngPhoto: "",
+pngPhotoDriveLink: "",
 pngPhotoFile: null,
-waterPrev: resolvedPrev.water,
-waterCurr: resolvedPrev.water + 10,
-waterRate: flat.waterFixedRate || 30,
+waterPrev: 0,
+waterCurr: 0,
+waterRate: Number(flat.waterFixedRate ?? flat.Water_Rate ?? flat.waterRate) || 0,
 waterAdd: 0,
 waterPhoto: "",
+waterPhotoDriveLink: "",
 waterPhotoFile: null,
+paymentProofUrl: "",
+paymentProofDriveLink: "",
+uploadingSlot: "",
 customChargeName: "",
 customChargeType: "add",
 customChargeAmount: 0,
@@ -3015,16 +3502,28 @@ lateFeeAmount: 0,
 carryType: carryInfo.carryType,
 carryAmount: carryInfo.carryAmount,
 totalPaid: 0,
-paymentDate: new Date().toISOString().slice(0, 10),
+paymentDate: istToday,
 paymentMode: "UPI",
 installments: [],
 notes: "",
 };
 }
+const initMonthKey = state.calcDraft.billingMonthKey;
+const savedOverride = state.monthPrevOverrides[`${flat.id}__${initMonthKey}`];
+if (savedOverride) {
+if (savedOverride.elec !== undefined) state.calcDraft.elecPrev = savedOverride.elec;
+if (savedOverride.png !== undefined) state.calcDraft.pngPrev = savedOverride.png;
+if (savedOverride.water !== undefined) state.calcDraft.waterPrev = savedOverride.water;
+}
 state.calcEditingBaseRent = false;
 state.calcElecPrevEditable = false;
 state.calcPngPrevEditable = false;
 state.calcWaterPrevEditable = false;
+state.calcPendingPrev = {
+elec: state.calcDraft.elecPrev,
+png: state.calcDraft.pngPrev,
+water: state.calcDraft.waterPrev,
+};
 }
 function initProfileDraft(flat, property) {
 state.profileDraft = {
@@ -3046,16 +3545,21 @@ aadhaarBackUrl: flat.aadhaarBackUrl || "",
 renterPhotoFile: null,
 aadhaarFrontFile: null,
 aadhaarBackFile: null,
-rentAmount: flat.rentAmount || 0,
+rentAmount: Number(flat.rentAmount) || 0,
+rentEffectiveDate: (() => {
+const todayStr = getISTDateString();
+const joinStr = String(flat.joinDate || "").trim();
+return joinStr && joinStr > todayStr ? joinStr : todayStr;
+})(),
 flatName: flat.flatName || "",
 pngNumber: flat.pngNumber || "",
 pngMeterNumber: flat.pngMeterNumber || "",
-pngFixedRate: flat.pngFixedRate || 50,
+pngFixedRate: Number(flat.pngFixedRate) || 0,
 waterNumber: flat.waterNumber || "",
 waterMeterNumber: flat.waterMeterNumber || "",
-waterFixedRate: flat.waterFixedRate || 30,
+waterFixedRate: Number(flat.waterFixedRate) || 0,
 electricityMeterNumber: flat.electricityMeterNumber || "",
-electricityFixedRate: flat.electricityFixedRate || 10,
+electricityFixedRate: Number(flat.electricityFixedRate) || 0,
 propAddress: property.address || "",
 propUpiId: property.upiId || "",
 propUpiName: property.upiDisplayName || "",
@@ -3090,17 +3594,18 @@ else if (state.flatActiveTab === "profile") panelHtml = renderTabProfile(propert
 else if (state.flatActiveTab === "renterHistory") panelHtml = renderTabRenterHistory(property, flat);
 else if (state.flatActiveTab === "graph") panelHtml = renderTabGraph(flatBills);
 return `
-<div class="mx-auto max-w-[1440px] px-4 sm:px-6 py-5 space-y-5" data-testid="inside-flat-view">
-<div class="rounded-2xl border border-white/20 bg-slate-950/70 backdrop-blur-xl px-5 py-4 flex flex-wrap items-center justify-between gap-3">
-<div>
-<h2 class="text-xl sm:text-2xl font-extrabold text-white tracking-tight">${esc(property.name)} – ${esc(flat.flatName)}</h2>
-<p class="text-xs sm:text-sm text-amber-300 font-medium mt-0.5">${esc(property.name)} - ${esc(flat.renterName || "Vacant Unit")}</p>
+<div class="kh-flat-fullscreen-page w-full min-h-screen max-w-none bg-white text-slate-900 flex flex-col" data-testid="inside-flat-view">
+<div class="kh-flat-sticky-header sticky top-0 z-30 w-full bg-white border-b border-slate-200 px-5 sm:px-8 py-4 flex flex-wrap items-center justify-between gap-3" data-testid="flat-sticky-header">
+<div class="min-w-0">
+<h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight truncate">${esc(property.name)} – ${esc(flat.flatName)}</h2>
+<p class="text-xs sm:text-sm font-semibold mt-0.5 truncate" style="color:#b45309">${esc(property.name)} - ${esc(flat.renterName || "Vacant Unit")}</p>
 </div>
-<button type="button" data-action="back-to-flats" data-testid="back-to-flats-btn" class="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/10 hover:bg-white/20 px-4 py-2 text-sm font-bold text-white transition cursor-pointer">
+<button type="button" data-action="back-to-flats" data-testid="back-to-flats-btn" class="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-slate-100 hover:bg-slate-200 px-4 py-2 text-sm font-bold text-slate-900 transition cursor-pointer shrink-0">
 ${iconHtml("arrow-left", "h-4 w-4")}
 <span>Back to Flats</span>
 </button>
 </div>
+<div class="w-full flex-1 bg-white px-5 sm:px-8 pt-5 pb-12 space-y-5">
 <div role="tablist" aria-label="Flat Management Sections" class="flex items-center gap-2 overflow-x-auto pb-1">
 ${tabs
 .map((t) => {
@@ -3108,8 +3613,8 @@ const active = state.flatActiveTab === t.key;
 return `
 <button type="button" role="tab" aria-selected="${active}" data-flat-tab="${t.key}" data-testid="flat-tab-${t.key}" class="shrink-0 inline-flex items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-bold transition cursor-pointer ${
 active
-? "border-[#007BFF] bg-[#007BFF] text-white shadow-lg shadow-blue-600/30"
-: "border-white/20 bg-slate-950/60 text-slate-200 hover:bg-white/15 backdrop-blur-md"
+? "border-[#007BFF] bg-[#007BFF] text-white shadow-sm"
+: "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 hover:text-slate-950"
 }">
 ${iconHtml(t.icon, "h-4 w-4")}
 <span>${t.label}</span>
@@ -3118,6 +3623,7 @@ ${iconHtml(t.icon, "h-4 w-4")}
 .join("")}
 </div>
 <div>${panelHtml}</div>
+</div>
 </div>`;
 }
 function computeDraftTotals(d) {
@@ -3148,6 +3654,8 @@ if (!state.calcDraft || state.calcDraft.flatId !== flat.id) {
 initCalcDraft(flat, state.editingBill);
 }
 const d = state.calcDraft;
+const monthOptions = getMonthOptionsForBills(flatBills, d.billingMonthKey);
+const resolvedPrev = getResolvedFlatPrevReadings(flat, flatBills);
 const carryInfo = getPreviousCarryForwardForFlat(flat, flatBills, d.billingMonthKey);
 const totals = computeDraftTotals(d);
 const paidVal = Math.max(0, Number(d.totalPaid) || 0);
@@ -3165,7 +3673,10 @@ curr: d.elecCurr,
 rate: d.elecRate,
 add: d.elecAdd,
 photo: d.elecPhoto,
+driveLink: d.elecPhotoDriveLink || d.elecPhoto,
+lastRecorded: resolvedPrev.elec,
 editable: state.calcElecPrevEditable,
+pendingPrev: state.calcPendingPrev.elec,
 calc: totals.electricity,
 },
 {
@@ -3179,7 +3690,10 @@ curr: d.pngCurr,
 rate: d.pngRate,
 add: d.pngAdd,
 photo: d.pngPhoto,
+driveLink: d.pngPhotoDriveLink || d.pngPhoto,
+lastRecorded: resolvedPrev.png,
 editable: state.calcPngPrevEditable,
+pendingPrev: state.calcPendingPrev.png,
 calc: totals.pngGas,
 },
 {
@@ -3193,7 +3707,10 @@ curr: d.waterCurr,
 rate: d.waterRate,
 add: d.waterAdd,
 photo: d.waterPhoto,
+driveLink: d.waterPhotoDriveLink || d.waterPhoto,
+lastRecorded: resolvedPrev.water,
 editable: state.calcWaterPrevEditable,
+pendingPrev: state.calcPendingPrev.water,
 calc: totals.water,
 },
 ];
@@ -3219,24 +3736,62 @@ New Month Calculation ₹${formatINR(totals.grandTotalBilled)}
 </div>
 <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
 <div>
-<label class="block text-xs font-semibold text-slate-300 mb-1.5">Billing Month</label>
-<select data-calc-field="billingMonthKey" class="w-full h-11 rounded-xl border border-white/20 bg-slate-900/80 px-3.5 text-sm text-white outline-none focus:border-[#007BFF]">
-${MONTH_OPTIONS.map((m) => `<option value="${m.key}" ${d.billingMonthKey === m.key ? "selected" : ""} class="bg-slate-900 text-white">${m.label}</option>`).join("")}
+<label class="block text-xs font-semibold text-slate-300 mb-1.5">Billing Month &amp; Year</label>
+${(() => {
+const [istNowY, istNowM] = getISTMonthKey().split("-");
+const [rawY, rawM] = String(d.billingMonthKey || `${istNowY}-${istNowM}`).split("-");
+const selYear = /^\d{4}$/.test(rawY || "") ? Number(rawY) : Number(istNowY);
+const selMonth = /^(0[1-9]|1[0-2])$/.test(rawM || "") ? rawM : istNowM;
+const lifetimeMonths = [
+{ val: "01", label: "January" },
+{ val: "02", label: "February" },
+{ val: "03", label: "March" },
+{ val: "04", label: "April" },
+{ val: "05", label: "May" },
+{ val: "06", label: "June" },
+{ val: "07", label: "July" },
+{ val: "08", label: "August" },
+{ val: "09", label: "September" },
+{ val: "10", label: "October" },
+{ val: "11", label: "November" },
+{ val: "12", label: "December" },
+];
+const minYr = Math.min(1950, selYear);
+const maxYr = Math.max(2150, selYear);
+const yearOpts = [];
+for (let yr = minYr; yr <= maxYr; yr++) {
+yearOpts.push(`<option value="${yr}" ${selYear === yr ? "selected" : ""} class="bg-slate-900 text-white">${yr}</option>`);
+}
+return `<div class="grid grid-cols-12 gap-2">
+<select data-calc-month-part="month" data-testid="calc-billing-month-select" aria-label="Billing Month" class="col-span-7 h-11 rounded-xl border border-white/20 bg-slate-900/80 px-3 text-sm text-white outline-none focus:border-[#007BFF]">
+${lifetimeMonths.map((m) => `<option value="${m.val}" ${selMonth === m.val ? "selected" : ""} class="bg-slate-900 text-white">${m.label}</option>`).join("")}
 </select>
+<select data-calc-month-part="year" data-testid="calc-billing-year-select" aria-label="Billing Year" class="col-span-5 h-11 rounded-xl border border-white/20 bg-slate-900/80 px-3 text-sm font-mono text-white outline-none focus:border-[#007BFF]">
+${yearOpts.join("")}
+</select>
+</div>`;
+})()}
 </div>
 <div>
-<label class="block text-xs font-semibold text-slate-300 mb-1.5">Billing Date</label>
+<label class="block text-xs font-semibold text-slate-300 mb-1.5">Billing Date (IST)</label>
 <input type="date" data-calc-field="billingDate" value="${esc(d.billingDate)}" class="w-full h-11 rounded-xl border border-white/20 bg-slate-900/80 px-3.5 text-sm text-white font-mono outline-none focus:border-[#007BFF]" />
 </div>
 <div>
+${(() => {
+const targetMk = extractMonthKeyFromDate(d.billingMonthKey);
+const existingReceipt = flatBills.find((b) => extractMonthKeyFromDate(b.billingMonthKey) === targetMk);
+const isPastReceiptLocked = Boolean(existingReceipt);
+return `
 <div class="flex items-center justify-between mb-1.5">
-<label class="text-xs font-semibold text-slate-300">Base Rent (₹) (This Month Only)</label>
-<button type="button" data-action="toggle-edit-rent" class="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-300 hover:text-amber-200 cursor-pointer">
-${iconHtml("pencil", "h-3 w-3")}
-<span>${state.calcEditingBaseRent ? "Lock" : "Edit"}</span>
-</button>
+<label class="text-xs font-semibold text-slate-300">Base Rent (₹) ${isPastReceiptLocked ? "(Locked — Past Receipt)" : "(Effective Forward)"}</label>
+${
+isPastReceiptLocked
+? `<span data-testid="base-rent-locked-badge" class="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-400" title="Generated past receipts stay locked">${iconHtml("lock", "h-3 w-3")}<span>Locked</span></span>`
+: `<button type="button" data-action="toggle-edit-rent" data-testid="toggle-edit-rent-btn" class="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-300 hover:text-amber-200 cursor-pointer">${iconHtml("pencil", "h-3 w-3")}<span>${state.calcEditingBaseRent ? "Lock" : "Edit"}</span></button>`
+}
 </div>
-<input type="number" min="0" data-calc-field="baseRent" value="${d.baseRent}" ${state.calcEditingBaseRent ? "" : "readonly"} class="w-full h-11 rounded-xl border px-3.5 text-sm font-mono tabular-nums outline-none ${state.calcEditingBaseRent ? "border-amber-400/60 bg-slate-900 text-white" : "border-white/15 bg-white/5 text-white/90"}" />
+<input type="number" min="0" data-calc-field="baseRent" data-testid="calc-base-rent-input" value="${d.baseRent}" ${!isPastReceiptLocked && state.calcEditingBaseRent ? "" : "disabled readonly"} class="w-full h-11 rounded-xl border px-3.5 text-sm font-mono tabular-nums outline-none ${!isPastReceiptLocked && state.calcEditingBaseRent ? "border-amber-400/60 bg-slate-900 text-white" : "border-white/15 bg-white/5 text-white/90 cursor-not-allowed"}" />`;
+})()}
 </div>
 </div>
 </div>
@@ -3259,9 +3814,12 @@ ${iconHtml(m.icon, `h-4.5 w-4.5 ${m.iconCls}`)}
 <div>
 <div class="flex items-center justify-between mb-1">
 <label class="text-[11px] text-slate-300">Prev Reading</label>
-<button type="button" data-toggle-prev="${m.key}" class="text-[11px] text-amber-300 hover:text-amber-200 inline-flex items-center gap-0.5 cursor-pointer" title="Override Previous Reading">${iconHtml("pencil", "h-3 w-3")}</button>
+<button type="button" data-toggle-prev="${m.key}" data-testid="edit-prev-btn-${m.key}" class="text-[11px] text-amber-300 hover:text-amber-200 inline-flex items-center gap-0.5 cursor-pointer" title="${m.editable ? "Cancel editing Previous Reading" : "Edit Previous Reading (Selected Month Only)"}">${iconHtml("pencil", "h-3 w-3")}</button>
 </div>
-<input type="number" data-calc-field="${m.key}Prev" value="${m.prev}" ${m.editable ? "" : "readonly"} class="w-full h-9 rounded-lg border px-2.5 text-sm font-mono tabular-nums outline-none ${m.editable ? "border-amber-400/60 bg-slate-900 text-white" : "border-white/15 bg-white/5 text-white/85"}" />
+<div class="relative flex items-center">
+<input type="number" data-prev-input="${m.key}" data-testid="prev-reading-input-${m.key}" value="${m.editable ? m.pendingPrev : m.prev}" ${m.editable ? "" : "disabled readonly"} class="w-full h-9 rounded-lg border pl-2.5 pr-14 text-sm font-mono tabular-nums outline-none transition ${m.editable ? "border-amber-500 bg-white text-slate-900 ring-1 ring-amber-400/50" : "border-white/15 bg-white/5 text-white/85 cursor-not-allowed"}" />
+<button type="button" data-save-prev="${m.key}" data-testid="save-prev-btn-${m.key}" ${m.editable ? "" : "disabled"} class="absolute right-1 top-1 bottom-1 inline-flex items-center justify-center rounded-md px-2 text-[11px] font-bold transition ${m.editable ? "bg-[#007BFF] hover:bg-blue-600 text-white cursor-pointer" : "bg-slate-200 text-slate-400 cursor-not-allowed"}">Save</button>
+</div>
 </div>
 <div>
 <label class="block text-[11px] text-slate-300 mb-1">Current Reading</label>
@@ -3278,15 +3836,22 @@ ${iconHtml(m.icon, `h-4.5 w-4.5 ${m.iconCls}`)}
 </div>
 <div class="flex items-center gap-1.5 text-[11px] font-medium text-emerald-300">
 ${iconHtml("check-circle-2", "h-3.5 w-3.5 shrink-0")}
-<span>Permanent flat meter reading from ${esc(flat.lastReadingMonth || "Previous Month")}</span>
+<span>${m.lastRecorded > 0 ? `Last recorded flat meter: ${m.lastRecorded} (${esc(flat.lastReadingMonth || "Saved")})` : `Flat meter reading record (${esc(flat.lastReadingMonth || "New")})`}</span>
 </div>
 <div class="pt-1 flex items-center justify-between gap-2">
 <label class="inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-white/10 hover:bg-white/20 px-3 py-1.5 text-xs font-semibold text-white cursor-pointer transition">
-${iconHtml("camera", "h-3.5 w-3.5")}
-<span>Sub-Meter Photo/Proof</span>
-<input type="file" accept="image/*" class="hidden" data-meter-upload="${m.key}" />
+${iconHtml(d.uploadingSlot === m.key ? "loader-2" : "camera", `h-3.5 w-3.5 ${d.uploadingSlot === m.key ? "animate-spin" : ""}`)}
+<span>${d.uploadingSlot === m.key ? "Uploading to Drive..." : "Sub-Meter Photo/Proof"}</span>
+<input type="file" accept="image/*" class="hidden" data-meter-upload="${m.key}" ${d.uploadingSlot === m.key ? "disabled" : ""} />
 </label>
-${m.photo ? `<img src="${esc(m.photo)}" alt="${m.title} meter proof" class="h-9 w-12 rounded-md object-cover border border-white/30" />` : ""}
+${
+m.photo
+? `<div class="flex items-center gap-2">
+<a href="${esc(m.driveLink || m.photo)}" target="_blank" rel="noopener noreferrer" data-testid="meter-drive-link-${m.key}" class="text-[11px] font-semibold text-emerald-300 hover:underline">Drive</a>
+<img src="${esc(m.photo)}" alt="${m.title} meter proof" data-testid="meter-photo-preview-${m.key}" class="h-9 w-12 rounded-md object-cover border border-white/30" />
+</div>`
+: ""
+}
 </div>
 </div>`
 )
@@ -3371,7 +3936,7 @@ ${iconHtml("split", "h-3.5 w-3.5")}
 <input type="number" min="0" data-calc-field="totalPaid" value="${d.totalPaid}" class="w-full h-10 rounded-xl border border-white/20 bg-slate-900/80 px-3 text-sm font-mono tabular-nums text-white outline-none focus:border-[#007BFF]" />
 </div>
 <div>
-<label class="block text-[11px] text-slate-300 mb-1">Payment Date</label>
+<label class="block text-[11px] text-slate-300 mb-1">Payment Date (IST)</label>
 <input type="date" data-calc-field="paymentDate" value="${esc(d.paymentDate)}" class="w-full h-10 rounded-xl border border-white/20 bg-slate-900/80 px-3 text-sm font-mono text-white outline-none focus:border-[#007BFF]" />
 </div>
 <div>
@@ -3380,6 +3945,21 @@ ${iconHtml("split", "h-3.5 w-3.5")}
 ${["UPI", "Cash", "Bank", "Split"].map((m) => `<option value="${m}" ${d.paymentMode === m ? "selected" : ""} class="bg-slate-900">${m}</option>`).join("")}
 </select>
 </div>
+</div>
+<div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/15 bg-white/5 px-3.5 py-2.5">
+<label class="inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-white/10 hover:bg-white/20 px-3 py-1.5 text-xs font-semibold text-white cursor-pointer transition">
+${iconHtml(d.uploadingSlot === "paymentProof" ? "loader-2" : "upload", `h-3.5 w-3.5 ${d.uploadingSlot === "paymentProof" ? "animate-spin" : ""}`)}
+<span>${d.uploadingSlot === "paymentProof" ? "Uploading Payment Proof to Drive..." : "Upload Payment Proof (Google Drive)"}</span>
+<input type="file" accept="image/*" class="hidden" data-payment-proof-upload="true" data-testid="payment-proof-upload-input" ${d.uploadingSlot === "paymentProof" ? "disabled" : ""} />
+</label>
+${
+d.paymentProofUrl
+? `<div class="flex items-center gap-2.5">
+<a href="${esc(d.paymentProofDriveLink || d.paymentProofUrl)}" target="_blank" rel="noopener noreferrer" data-testid="payment-proof-drive-link" class="inline-flex items-center gap-1 text-xs font-semibold text-emerald-300 hover:underline">${iconHtml("external-link", "h-3 w-3")}<span>Saved on Drive</span></a>
+<img src="${esc(d.paymentProofUrl)}" alt="Payment proof" data-testid="payment-proof-preview" class="h-9 w-12 rounded-md object-cover border border-white/30" />
+</div>`
+: `<span class="text-[11px] text-slate-400">Uploaded strictly to Google Drive</span>`
+}
 </div>
 <div id="calc-closing-box" class="rounded-xl border px-4 py-2.5 flex items-center justify-between text-sm font-bold font-mono tabular-nums ${
 showCurrentAdvanceDue
@@ -3408,19 +3988,19 @@ showCurrentAdvanceDue
 }</span>
 </div>
 </div>
-<div class="rounded-2xl border border-sky-400/35 bg-gradient-to-br from-slate-950/80 to-blue-950/60 backdrop-blur-xl p-5 flex flex-col justify-between gap-4">
+<div class="kh-calc-grand-card rounded-2xl border border-slate-200 bg-slate-50 p-5 flex flex-col justify-between gap-4">
 <div class="flex items-start justify-between gap-3">
 <div>
-<div class="text-xs font-bold uppercase tracking-wider text-sky-300">Grand Total Billed (Includes Carry-Forward)</div>
-<div id="calc-grand-total" class="mt-1 text-3xl sm:text-4xl font-extrabold font-mono tabular-nums text-white" data-testid="grand-total-billed">₹${formatINR(totals.grandTotalBilled)}</div>
+<div class="text-xs font-bold uppercase tracking-wider text-sky-700">Grand Total Billed (Includes Carry-Forward)</div>
+<div id="calc-grand-total" class="mt-1 text-3xl sm:text-4xl font-extrabold font-mono tabular-nums text-slate-900" data-testid="grand-total-billed">₹${formatINR(totals.grandTotalBilled)}</div>
 </div>
-${iconHtml("receipt", "h-8 w-8 text-amber-400 shrink-0")}
+${iconHtml("receipt", "h-8 w-8 text-amber-600 shrink-0")}
 </div>
 <div>
-<label class="block text-[11px] font-semibold text-slate-300 mb-1">Important Notes</label>
-<textarea rows="2" data-calc-field="notes" placeholder="Add billing remarks, meter notes, or payment promises..." class="w-full rounded-xl border border-white/20 bg-slate-900/75 px-3 py-2 text-sm text-white placeholder:text-slate-400 outline-none focus:border-[#007BFF]">${esc(d.notes)}</textarea>
+<label class="block text-[11px] font-semibold text-slate-700 mb-1">Important Notes</label>
+<textarea rows="2" data-calc-field="notes" placeholder="Add billing remarks, meter notes, or payment promises..." class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 outline-none focus:border-[#007BFF]">${esc(d.notes)}</textarea>
 </div>
-<button type="submit" data-testid="save-generate-bill-btn" class="w-full h-12 rounded-xl font-bold text-sm text-white shadow-lg shadow-blue-600/30 hover:brightness-110 transition flex items-center justify-center gap-2 cursor-pointer" style="background:linear-gradient(90deg,#007BFF,#3b82f6)">
+<button type="submit" data-testid="save-generate-bill-btn" class="w-full h-12 rounded-xl font-bold text-sm text-white shadow-sm hover:brightness-105 transition flex items-center justify-center gap-2 cursor-pointer" style="background:linear-gradient(90deg,#007BFF,#2563eb)">
 ${iconHtml("save", "h-4.5 w-4.5")}
 <span>${state.editingBill ? "Update & Regenerate Bill" : "Save & Generate Bill"}</span>
 </button>
@@ -3478,7 +4058,7 @@ return `
 <div class="flex flex-wrap items-center justify-between gap-2 px-5 py-4 border-b border-white/15">
 <div>
 <h3 class="text-base font-bold text-white flex items-center gap-2">${iconHtml("file-text", "h-4.5 w-4.5 text-amber-400")}<span>Billed History Ledger (Newest First)</span></h3>
-<p class="text-xs text-slate-300 mt-0.5">Click any billing row to open the UPI QR Receipt Modal.</p>
+<p class="text-xs text-slate-300 mt-0.5">Use the Receipt button in the Action column to open the UPI QR Receipt Modal.</p>
 </div>
 <span class="text-xs font-mono text-slate-300">${sorted.length} ${sorted.length === 1 ? "Record" : "Records"}</span>
 </div>
@@ -3495,6 +4075,7 @@ return `
 <th class="px-4 py-3 text-right">Total</th>
 <th class="px-4 py-3 text-right">Paid</th>
 <th class="px-4 py-3 text-center">Status</th>
+<th class="px-4 py-3 text-center">Action</th>
 </tr>
 </thead>
 <tbody class="divide-y divide-white/10 font-mono tabular-nums">
@@ -3505,7 +4086,7 @@ const bal = Number(bill.closingBalance) || 0;
 const isDue = bal > 0;
 const isAdv = bal < 0;
 return `
-<tr data-open-receipt="${esc(bill.id)}" data-testid="history-row-${esc(bill.id)}" class="hover:bg-sky-500/15 transition cursor-pointer group">
+<tr data-testid="history-row-${esc(bill.id)}" class="hover:bg-sky-500/15 transition group">
 <td class="px-4 py-3.5 font-sans font-bold text-white flex items-center gap-2">${iconHtml("qr-code", "h-4 w-4 text-sky-400 opacity-80 group-hover:opacity-100")}<span>${esc(bill.billingMonth)}</span></td>
 <td class="px-4 py-3.5 font-sans text-slate-200">${esc(bill.renterName)}</td>
 <td class="px-4 py-3.5 text-right text-slate-100">₹${formatINR(bill.baseRent)}</td>
@@ -3519,10 +4100,17 @@ return `
 ${isDue ? `${iconHtml("clock", "h-3.5 w-3.5")}<span>Due ₹${formatINR(bal)}</span>` : isAdv ? `${iconHtml("sparkles", "h-3.5 w-3.5")}<span>Advance ₹${formatINR(Math.abs(bal))}</span>` : `${iconHtml("check-circle-2", "h-3.5 w-3.5")}<span>Paid</span>`}
 </span>
 </td>
+<td class="px-4 py-3.5 text-center font-sans">
+<div class="inline-flex items-center justify-center gap-1.5">
+<button type="button" data-open-receipt="${esc(bill.id)}" data-testid="history-receipt-btn-${esc(bill.id)}" title="View Receipt" class="inline-flex items-center gap-1 rounded-lg bg-[#007BFF] hover:bg-blue-600 px-2.5 py-1.5 text-xs font-bold text-white transition cursor-pointer">${iconHtml("receipt", "h-3.5 w-3.5")}<span>Receipt</span></button>
+<button type="button" data-history-edit-bill="${esc(bill.id)}" data-testid="history-edit-btn-${esc(bill.id)}" title="Edit Bill" class="inline-flex items-center gap-1 rounded-lg bg-amber-600 hover:bg-amber-700 px-2.5 py-1.5 text-xs font-bold text-white transition cursor-pointer">${iconHtml("pencil", "h-3.5 w-3.5")}<span>Edit</span></button>
+<button type="button" data-delete-bill="${esc(bill.id)}" data-testid="history-delete-btn-${esc(bill.id)}" title="Delete Bill" class="inline-flex items-center gap-1 rounded-lg bg-rose-600 hover:bg-rose-700 px-2.5 py-1.5 text-xs font-bold text-white transition cursor-pointer">${iconHtml("trash-2", "h-3.5 w-3.5")}<span>Delete</span></button>
+</div>
+</td>
 </tr>`;
 })
 .join("") ||
-`<tr><td colspan="9" class="px-6 py-10 text-center font-sans text-slate-300">No bills generated yet for this flat. Use the Calculation tab to create the first monthly bill.</td></tr>`
+`<tr><td colspan="10" class="px-6 py-10 text-center font-sans text-slate-300">No bills generated yet for this flat. Use the Calculation tab to create the first monthly bill.</td></tr>`
 }
 </tbody>
 </table>
@@ -3609,6 +4197,30 @@ ${p.familyMembers.length > 0 ? `<p class="mt-1 text-[11px] text-sky-300">${p.fam
 <label class="block text-[11px] text-slate-300 mb-1">End Date</label>
 <input type="date" data-prof-field="endDate" value="${esc(p.endDate)}" class="w-full h-9 rounded-lg border border-white/20 bg-slate-900/80 px-2 font-mono text-[11px] text-white" />
 </div>
+</div>
+<div class="rounded-xl border border-sky-400/30 bg-sky-500/10 p-3 space-y-2" data-testid="profile-rent-schedule-box">
+<div class="flex items-center justify-between gap-2">
+<span class="text-[11px] font-bold uppercase tracking-wider text-sky-300">Monthly Rent (Forward-Only)</span>
+<span class="text-[10px] font-semibold text-slate-400">Past receipts stay locked</span>
+</div>
+<div class="grid grid-cols-2 gap-2">
+<div>
+<label class="block text-[11px] text-slate-300 mb-1">Monthly Rent (₹)</label>
+<input type="number" min="0" data-prof-field="rentAmount" data-testid="profile-rent-amount-input" value="${p.rentAmount}" class="w-full h-9 rounded-lg border border-white/20 bg-slate-900/80 px-2.5 font-mono text-xs text-white outline-none focus:border-[#007BFF]" />
+</div>
+<div>
+<label class="block text-[11px] text-slate-300 mb-1">Effective From Date</label>
+<input type="date" data-prof-field="rentEffectiveDate" data-testid="profile-rent-effective-date" value="${esc(p.rentEffectiveDate)}" class="w-full h-9 rounded-lg border border-white/20 bg-slate-900/80 px-2 font-mono text-[11px] text-white outline-none focus:border-[#007BFF]" />
+</div>
+</div>
+${(() => {
+const sched = getFlatRentSchedule(flat);
+if (!sched.length) return "";
+return `<div class="flex flex-wrap items-center gap-1.5 pt-0.5" data-testid="profile-rent-timeline">
+${sched.map((s) => `<span class="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-mono font-semibold text-slate-700">${esc(s.effectiveMonthKey === "0000-01" ? "Initial" : formatMonthLabel(s.effectiveMonthKey))}: ₹${formatINR(s.amount)}</span>`).join(`<span class="text-[10px] text-slate-400">→</span>`)}
+</div>`;
+})()}
+<p class="text-[10px] text-slate-400 leading-snug">Carries forward automatically to every upcoming month from the effective date until updated again or tenant leaves. Previously generated receipts are never altered.</p>
 </div>
 <div class="pt-2 flex flex-wrap gap-2">
 <button type="button" data-action="save-renter-profile" class="flex-1 h-10 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white flex items-center justify-center gap-1.5 cursor-pointer transition">${iconHtml("save", "h-4 w-4")}<span>Save Renter Record</span></button>
@@ -4178,7 +4790,7 @@ ${flats.map((f) => `<option value="${esc(f.id)}">${esc(f.flatName)} — ${esc(f.
 </form>
 </div>`;
 } else if (m === "expenses") {
-const today = new Date().toISOString().slice(0, 10);
+const today = getISTDateString();
 body = `
 <div class="w-full max-w-2xl rounded-3xl border border-white/20 bg-slate-900/95 text-white shadow-2xl overflow-hidden my-auto">
 <div class="flex items-center justify-between border-b border-white/15 bg-slate-950/80 px-5 py-4">
@@ -4269,11 +4881,12 @@ body = `
 </form>
 </div>`;
 } else if (m === "addRenter") {
-const today = new Date().toISOString().slice(0, 10);
+const today = getISTDateString();
+const vacantFlats = flats.filter((f) => isFlatVacantForRenter(f));
 const canSub = canSubmitWithUniqueId({
 uniqueId: state.addRenterUniqueId,
 status: state.uniqueIdStatus,
-hasFlats: flats.length > 0,
+hasFlats: vacantFlats.length > 0,
 isSubmitting: state.submittingRenter,
 });
 body = `
@@ -4286,12 +4899,16 @@ body = `
 <div>
 <label class="block text-xs text-slate-300 mb-1">Assign to Property &amp; Flat *</label>
 <select id="kh-renter-flat" class="w-full h-10 rounded-xl border border-white/20 bg-slate-950 px-3 text-white">
-${flats
+${
+vacantFlats.length > 0
+? vacantFlats
 .map((f) => {
 const p = properties.find((pr) => pr.id === f.propertyId);
-return `<option value="${esc(f.id)}">${p ? `${esc(p.name)} — ` : ""}${esc(f.flatName)} (${f.renterName ? `Current: ${esc(f.renterName)}` : "Vacant"})</option>`;
+return `<option value="${esc(f.id)}">${p ? `${esc(p.name)} — ` : ""}${esc(f.flatName)} (Vacant)</option>`;
 })
-.join("")}
+.join("")
+: `<option value="" disabled selected>No vacant properties or flats available</option>`
+}
 </select>
 </div>
 <div class="grid grid-cols-2 gap-3">
@@ -4319,6 +4936,11 @@ return `<option value="${esc(f.id)}">${p ? `${esc(p.name)} — ` : ""}${esc(f.fl
 <div class="space-y-1.5">
 <div id="kh-uid-feedback-slot"></div>
 <p data-testid="unique-id-helper-note" class="text-[11px] leading-relaxed text-slate-400">${esc(UNIQUE_ID_HELPER_NOTE)}</p>
+</div>
+<div class="grid grid-cols-1 sm:grid-cols-3 gap-3" data-testid="add-renter-utility-rates">
+<div><label for="kh-renter-elec-rate" class="block text-xs text-slate-300 mb-1">Electricity Rate / Unit (₹) *</label><input id="kh-renter-elec-rate" name="electricityFixedRate" type="number" min="0.01" step="any" inputmode="decimal" required placeholder="e.g. 10" data-testid="add-renter-elec-rate-input" class="w-full h-10 rounded-xl border border-white/20 bg-slate-950 px-3 font-mono text-white" /></div>
+<div><label for="kh-renter-png-rate" class="block text-xs text-slate-300 mb-1">PNG Rate / Unit (₹)</label><input id="kh-renter-png-rate" name="pngFixedRate" type="number" min="0" step="any" inputmode="decimal" placeholder="e.g. 50" data-testid="add-renter-png-rate-input" class="w-full h-10 rounded-xl border border-white/20 bg-slate-950 px-3 font-mono text-white" /></div>
+<div><label for="kh-renter-water-rate" class="block text-xs text-slate-300 mb-1">Water Rate / Unit (₹)</label><input id="kh-renter-water-rate" name="waterFixedRate" type="number" min="0" step="any" inputmode="decimal" placeholder="e.g. 30" data-testid="add-renter-water-rate-input" class="w-full h-10 rounded-xl border border-white/20 bg-slate-950 px-3 font-mono text-white" /></div>
 </div>
 <div><label class="block text-xs text-slate-300 mb-1">Permanent Address</label><input id="kh-renter-addr" type="text" placeholder="Home city / permanent address" class="w-full h-10 rounded-xl border border-white/20 bg-slate-950 px-3 text-white" /></div>
 <button id="kh-add-renter-submit" type="submit" data-testid="add-renter-submit-btn" ${canSub ? "" : "disabled"} class="w-full h-11 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-45 disabled:cursor-not-allowed font-bold text-white cursor-pointer mt-2 transition-opacity">${state.submittingRenter ? "Saving to Google Sheets..." : "Save Renter to Flat"}</button>
@@ -4414,10 +5036,8 @@ body = `
 <div class="px-6 pb-5 space-y-5">
 <div data-testid="profile-details-card" class="kh-profile-ledger rounded-2xl border border-white/10 bg-white/[0.03] overflow-hidden">
 <div class="kh-profile-ledger-grid grid grid-cols-2 divide-x divide-white/10">
-<div class="px-4 py-3.5 min-w-0 border-b border-white/10"><div class="kh-profile-field-label text-[11px] font-medium text-slate-400">Email Address</div><div class="kh-profile-field-value mt-1 text-[13px] font-semibold text-slate-100 truncate">${esc(ap.details?.email || "Not set")}</div></div>
-<div class="px-4 py-3.5 min-w-0 border-b border-white/10"><div class="kh-profile-field-label text-[11px] font-medium text-slate-400">Mobile Number</div><div class="kh-profile-field-value mt-1 text-[13px] font-mono tabular-nums font-semibold text-slate-100 truncate">${esc(ap.details?.mobile || "Not set")}</div></div>
-<div class="px-4 py-3.5 min-w-0"><div class="kh-profile-field-label text-[11px] font-medium text-slate-400">Assigned Scope</div><div class="kh-profile-field-value mt-1 text-[13px] font-semibold text-slate-100 truncate">${esc(ap.details?.assignedProperty || "All Properties")}</div></div>
-<div class="px-4 py-3.5 min-w-0"><div class="kh-profile-field-label text-[11px] font-medium text-slate-400">Portfolio Access</div><div class="kh-profile-field-value mt-1 text-[13px] font-semibold text-slate-100 truncate"><span class="font-mono tabular-nums">${properties.length}</span> ${properties.length === 1 ? "Property" : "Properties"} <span aria-hidden="true" class="opacity-45">·</span> <span class="font-mono tabular-nums">${flats.length}</span> ${flats.length === 1 ? "Flat" : "Flats"}</div></div>
+<div class="px-4 py-3.5 min-w-0"><div class="kh-profile-field-label text-[11px] font-medium text-slate-400">Email Address</div><div class="kh-profile-field-value mt-1 text-[13px] font-semibold text-slate-100 truncate">${esc(ap.details?.email || "Not set")}</div></div>
+<div class="px-4 py-3.5 min-w-0"><div class="kh-profile-field-label text-[11px] font-medium text-slate-400">Mobile Number</div><div class="kh-profile-field-value mt-1 text-[13px] font-mono tabular-nums font-semibold text-slate-100 truncate">${esc(ap.details?.mobile || "Not set")}</div></div>
 </div>
 </div>
 <div class="space-y-2.5">
@@ -4515,8 +5135,6 @@ content = `
 <div><label class="block text-xs text-slate-300 mb-1">Username *</label><input id="kh-cu-user" type="text" required placeholder="e.g. amit.301" class="w-full h-10 rounded-xl border border-white/20 bg-slate-950 px-3 font-mono text-white outline-none focus:border-[#007BFF]" /></div>
 <div><label class="block text-xs text-slate-300 mb-1">Set Password *</label><input id="kh-cu-pass" type="text" required placeholder="Plain-text password (min 6 chars)" class="w-full h-10 rounded-xl border border-white/20 bg-slate-950 px-3 font-mono text-white outline-none focus:border-[#007BFF]" /></div>
 <div><label class="block text-xs text-slate-300 mb-1">Assign Role *</label><select id="kh-cu-role" class="w-full h-10 rounded-xl border border-white/20 bg-slate-950 px-3 text-white outline-none focus:border-[#007BFF]"><option value="admin">Admin</option><option value="renter" selected>Renter</option><option value="viewer">Viewer</option><option value="manager">Manager</option></select></div>
-<div><label class="block text-xs text-slate-300 mb-1">Email (Optional)</label><input id="kh-cu-email" type="email" placeholder="user@domain.com" class="w-full h-10 rounded-xl border border-white/20 bg-slate-950 px-3 text-white outline-none focus:border-[#007BFF]" /></div>
-<div><label class="block text-xs text-slate-300 mb-1">Mobile Number</label><input id="kh-cu-mobile" type="text" placeholder="+91 98XXXXXXXX" class="w-full h-10 rounded-xl border border-white/20 bg-slate-950 px-3 font-mono text-white outline-none focus:border-[#007BFF]" /></div>
 <div><label class="block text-xs text-slate-300 mb-1">Aadhaar Number</label><input id="kh-cu-aadhaar" type="text" placeholder="XXXX-XXXX-XXXX" class="w-full h-10 rounded-xl border border-white/20 bg-slate-950 px-3 font-mono text-white outline-none focus:border-[#007BFF]" /></div>
 <div class="grid grid-cols-2 gap-2">
 <div><label class="block text-xs text-slate-300 mb-1">Property Scope</label><input id="kh-cu-prop" type="text" placeholder="Building" class="w-full h-10 rounded-xl border border-white/20 bg-slate-950 px-2.5 text-xs text-white" /></div>
@@ -4599,7 +5217,7 @@ content = `
 } else if (tab === "lastLogin") {
 content = `
 <div class="space-y-3">
-<div class="flex items-center justify-between"><h3 class="text-base font-bold text-white flex items-center gap-2">${iconHtml("shield-check", "h-4.5 w-4.5 text-emerald-400")}<span>Firebase Admin Login History Logs</span></h3><span class="text-xs font-mono text-slate-300">${state.loginLogs.length} entries</span></div>
+<div class="flex items-center justify-between"><h3 class="text-base font-bold text-white flex items-center gap-2">${iconHtml("shield-check", "h-4.5 w-4.5 text-emerald-400")}<span>Firebase Admin Login History Logs</span></h3><span class="text-xs font-mono text-slate-300" data-testid="login-logs-count">${state.loginLogs.length} / ${MAX_LOGIN_LOG_RECORDS} entries</span></div>
 <div class="divide-y divide-white/10 rounded-2xl border border-white/15 bg-slate-950/75 overflow-hidden">
 ${
 state.loginLogs
@@ -4607,7 +5225,7 @@ state.loginLogs
 (l) => `
 <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs">
 <div><div class="font-bold text-white">${esc(l.name)} <span class="font-mono text-sky-300">@${esc(l.username)}</span> <span class="text-slate-400">(${esc(String(l.role).toUpperCase())})</span></div><div class="text-slate-400 mt-0.5">${esc(l.deviceInfo)}</div></div>
-<div class="text-right font-mono"><span class="inline-block rounded-md px-2 py-0.5 text-[10px] font-bold uppercase ${l.status === "blocked" ? "bg-rose-500/25 text-rose-200" : "bg-emerald-500/25 text-emerald-200"}">${l.status === "blocked" ? "Blocked Gate" : "Verified"}</span><div class="text-slate-300 mt-1">${new Date(l.timestampMs).toLocaleString("en-IN")}</div></div>
+<div class="text-right font-mono"><span class="inline-block rounded-md px-2 py-0.5 text-[10px] font-bold uppercase ${l.status === "blocked" ? "bg-rose-500/25 text-rose-200" : "bg-emerald-500/25 text-emerald-200"}">${l.status === "blocked" ? "Blocked Gate" : "Verified"}</span><div class="text-slate-300 mt-1">${formatISTDateTime(l.timestampMs)}</div></div>
 </div>`
 )
 .join("") || `<p class="p-6 text-center text-xs text-slate-400">No login logs recorded yet.</p>`
@@ -4675,7 +5293,7 @@ ${[15, 30, 60].map((s) => `<button type="button" data-drive-interval="${s}" data
 <div class="rounded-2xl border border-white/15 bg-white/5 p-4 flex flex-col justify-between space-y-3">
 <div class="space-y-1.5 text-xs">
 <div class="flex items-center justify-between"><span class="text-slate-400">Linked Drive Folder ID</span><span class="font-mono text-[11px] text-sky-300 truncate max-w-[190px]">${esc(GOOGLE_DRIVE_FOLDER_ID)}</span></div>
-<div class="flex items-center justify-between"><span class="text-slate-400">Last Scan</span><span class="font-mono text-white" data-testid="drive-last-scan-label">${state.driveMonitorLastScanMs ? new Date(state.driveMonitorLastScanMs).toLocaleTimeString() : "Pending"}</span></div>
+<div class="flex items-center justify-between"><span class="text-slate-400">Last Scan</span><span class="font-mono text-white" data-testid="drive-last-scan-label">${state.driveMonitorLastScanMs ? formatISTTime(state.driveMonitorLastScanMs, true) : "Pending"}</span></div>
 <div class="flex items-center justify-between"><span class="text-slate-400">Documents Synced</span><span class="font-mono font-bold text-emerald-300" data-testid="drive-synced-count">${state.driveMonitorSyncedCount}</span></div>
 </div>
 <button type="button" ${state.driveMonitorScanning ? "disabled" : ""} data-action="sync-drive-now" data-testid="settings-scan-drive-btn" class="w-full h-10 rounded-xl bg-[#007BFF] hover:bg-blue-500 disabled:opacity-50 text-xs font-bold text-white flex items-center justify-center gap-2 transition cursor-pointer">${iconHtml("refresh-cw", `h-4 w-4 ${state.driveMonitorScanning ? "animate-spin" : ""}`)}<span>${state.driveMonitorScanning ? "Scanning Drive Folder..." : "Scan Drive Folder Now"}</span></button>
@@ -4746,61 +5364,419 @@ ${tabs.map(([k, lbl, ic]) => `<button type="button" data-settings-tab="${k}" dat
 </div>
 </div>`;
 }
+function buildReceiptWhatsAppItems(b) {
+const statusText =
+b.closingBalance > 0
+? `Pending ₹${formatINR(b.closingBalance)}`
+: b.closingBalance < 0
+? `Advance ₹${formatINR(Math.abs(b.closingBalance))}`
+: "Fully Paid (₹0 Due)";
+const items = [
+{
+key: "header",
+label: "Receipt Header & Month",
+preview: b.billingMonth || "",
+line: `*KirayaHub Rent Receipt — ${b.billingMonth}*`,
+},
+{
+key: "billingDate",
+label: "Billing Date",
+preview: b.billingDate || "—",
+line: `Issued Date: ${b.billingDate || "—"}`,
+},
+{
+key: "propertyFlat",
+label: "Property & Flat",
+preview: `${b.propertyName} · ${b.flatName}`,
+line: `Property: ${b.propertyName} (${b.flatName})`,
+},
+{
+key: "tenant",
+label: "Tenant Name",
+preview: b.renterName || "—",
+line: `Tenant: ${b.renterName}`,
+},
+{
+key: "baseRent",
+label: "Base Monthly Rent",
+preview: `₹${formatINR(b.baseRent)}`,
+line: `Base Rent: ₹${formatINR(b.baseRent)}`,
+},
+{
+key: "electricity",
+label: "Electricity",
+preview: `₹${formatINR(b.electricity?.charge)} (${b.electricity?.units || 0} u)`,
+line: `Electricity: ₹${formatINR(b.electricity?.charge)} (${b.electricity?.prevReading || 0} → ${b.electricity?.currentReading || 0}, ${b.electricity?.units || 0} u × ₹${formatINR(b.electricity?.ratePerUnit || 0)})`,
+},
+{
+key: "pngGas",
+label: "PNG Gas",
+preview: `₹${formatINR(b.pngGas?.charge)} (${b.pngGas?.units || 0} u)`,
+line: `PNG Gas: ₹${formatINR(b.pngGas?.charge)} (${b.pngGas?.prevReading || 0} → ${b.pngGas?.currentReading || 0}, ${b.pngGas?.units || 0} u × ₹${formatINR(b.pngGas?.ratePerUnit || 0)})`,
+},
+{
+key: "water",
+label: "Water",
+preview: `₹${formatINR(b.water?.charge)} (${b.water?.units || 0} u)`,
+line: `Water: ₹${formatINR(b.water?.charge)} (${b.water?.prevReading || 0} → ${b.water?.currentReading || 0}, ${b.water?.units || 0} u × ₹${formatINR(b.water?.ratePerUnit || 0)})`,
+},
+];
+if (Number(b.netAdditional)) {
+const addSign = b.netAdditional >= 0 ? "" : "-";
+items.push({
+key: "additional",
+label: b.customChargeName || "Additional / Late Fee",
+preview: `${addSign}₹${formatINR(Math.abs(b.netAdditional))}`,
+line: `${b.customChargeName || "Additional / Late Fee"}: ${addSign}₹${formatINR(Math.abs(b.netAdditional))}`,
+});
+}
+if (Number(b.carryForwardAmount)) {
+const cfSign = b.carryForwardType === "advance" ? "-" : "+";
+const cfLabel = `Previous ${b.carryForwardType === "advance" ? "Advance" : "Pending Due"}`;
+items.push({
+key: "carryForward",
+label: cfLabel,
+preview: `${cfSign}₹${formatINR(b.carryForwardAmount)}`,
+line: `${cfLabel}: ${cfSign}₹${formatINR(b.carryForwardAmount)}`,
+});
+}
+items.push(
+{
+key: "grandTotal",
+label: "Grand Total Billed",
+preview: `₹${formatINR(b.grandTotalBilled)}`,
+line: `Grand Total: ₹${formatINR(b.grandTotalBilled)}`,
+},
+{
+key: "amountPaid",
+label: "Amount Paid & Mode",
+preview: `₹${formatINR(b.totalAmountPaid)} (${b.paymentMode || "UPI"})`,
+line: `Paid: ₹${formatINR(b.totalAmountPaid)} (${b.paymentMode || "UPI"})`,
+},
+{
+key: "closingBalance",
+label: "Closing Balance / Status",
+preview: statusText,
+line: `Status: ${statusText}`,
+},
+{
+key: "upiDetails",
+label: "UPI ID & Payee Name",
+preview: b.upiId || "Not configured",
+line: `Pay via UPI: ${b.upiId || "—"} (${b.upiDisplayName || b.propertyName})`,
+}
+);
+if (String(b.ownerPhone || "").trim()) {
+items.push({
+key: "ownerPhone",
+label: "Owner Contact",
+preview: b.ownerPhone,
+line: `Contact: ${b.ownerPhone}`,
+});
+}
+if (String(b.notes || "").trim()) {
+items.push({
+key: "notes",
+label: "Important Notes",
+preview: b.notes,
+line: `Notes: ${b.notes}`,
+});
+}
+return items;
+}
+function buildSelectedWhatsAppMessage(b, selectedMap) {
+const items = buildReceiptWhatsAppItems(b);
+return items
+.filter((item) => selectedMap[item.key] !== false)
+.map((item) => item.line)
+.join("\n");
+}
 function renderReceiptModal() {
 const rawBill = state.receiptBill;
 if (!rawBill) return "";
 const bill = getImmutableReceiptData(rawBill);
 const payable = bill.closingBalance > 0 ? bill.closingBalance : bill.grandTotalBilled;
+const receiptRef = String(bill.id || "KH")
+.replace(/[^a-zA-Z0-9]/g, "")
+.slice(-8)
+.toUpperCase();
+const statusMeta =
+bill.closingBalance > 0
+? {
+label: `Pending Due · ₹${formatINR(bill.closingBalance)}`,
+short: "Balance Due",
+textColor: "#b91c1c",
+rowBg: "#fef2f2",
+rowBorder: "#fecaca",
+}
+: bill.closingBalance < 0
+? {
+label: `Advance Credit · ₹${formatINR(Math.abs(bill.closingBalance))}`,
+short: "Advance Paid",
+textColor: "#0369a1",
+rowBg: "#f0f9ff",
+rowBorder: "#bae6fd",
+}
+: {
+label: "Paid in Full (₹0 Due)",
+short: "Paid in Full",
+textColor: "#15803d",
+rowBg: "#f0fdf4",
+rowBorder: "#bbf7d0",
+};
+const formatMeterDetail = (m) => {
+const prev = Number(m?.prevReading) || 0;
+const curr = Number(m?.currentReading) || 0;
+const units = Number(m?.units) || 0;
+const rate = Number(m?.ratePerUnit) || 0;
+const add = Number(m?.additionalCharge) || 0;
+const readingPart = prev > 0 || curr > 0 ? `${prev} → ${curr}` : "—";
+const unitPart = `${units} u × ₹${formatINR(rate)}`;
+return add > 0 ? `${readingPart} · ${unitPart} + ₹${formatINR(add)}` : `${readingPart} · ${unitPart}`;
+};
+const proofUrl = bill.paymentProofDriveLink || bill.paymentProofUrl || "";
 return `
-<div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-md p-4 overflow-y-auto" role="dialog" aria-modal="true" aria-label="UPI QR Rent Receipt" data-testid="receipt-modal">
-<div class="relative w-full max-w-2xl rounded-3xl border border-white/20 bg-slate-900/95 text-white shadow-2xl overflow-hidden my-auto">
-<div class="flex items-center justify-between border-b border-white/15 px-6 py-4 bg-slate-950/70">
+<div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 backdrop-blur-sm p-3 sm:p-5 overflow-y-auto" role="dialog" aria-modal="true" aria-label="UPI QR Rent Receipt" data-testid="receipt-modal">
+<div class="kh-receipt-sheet relative w-full max-w-3xl rounded-2xl shadow-[0_24px_70px_rgba(15,23,42,0.45)] overflow-hidden my-auto">
+<div class="kh-receipt-masthead px-6 py-5 flex flex-wrap items-start justify-between gap-4">
+<div class="space-y-1">
+<div class="flex items-center gap-2.5 text-xl font-extrabold tracking-tight leading-none">
+<span><span style="color:#38bdf8">Kiraya</span><span style="color:#fbbf24">Hub</span></span>
+<span class="kh-rm-muted font-medium text-xs tracking-normal pl-2.5 border-l border-slate-700">Monthly Rent Statement</span>
+</div>
+<div class="kh-rm-muted flex flex-wrap items-center gap-2 text-xs font-mono tabular-nums pt-0.5">
+<span>Receipt #${esc(receiptRef)}</span>
+<span aria-hidden="true">·</span>
+<span data-testid="receipt-locked-badge" class="inline-flex items-center gap-1" style="color:#6ee7b7">${iconHtml("lock", "h-3 w-3")}<span>Immutable Snapshot</span></span>
+</div>
+</div>
+<div class="flex items-start gap-3">
+<div class="text-right">
+<div class="kh-rm-title text-base font-bold leading-tight">${esc(bill.billingMonth)}</div>
+<div class="kh-rm-muted text-xs font-mono tabular-nums mt-0.5">Issued ${esc(bill.billingDate)}</div>
+</div>
+<button type="button" data-action="close-receipt" aria-label="Close receipt" class="kh-rm-close kh-receipt-no-print h-8 w-8 rounded-lg border flex items-center justify-center cursor-pointer transition shrink-0">${iconHtml("x", "h-4 w-4")}</button>
+</div>
+</div>
+
+<div class="kh-receipt-strip px-6 py-3.5 grid grid-cols-2 sm:grid-cols-12 gap-x-5 gap-y-2.5 text-xs">
+<div class="sm:col-span-3 min-w-0">
+<div class="text-[11px] font-medium" style="color:#64748b">Tenant</div>
+<div class="font-bold text-sm truncate mt-0.5" style="color:#0f172a" data-testid="receipt-tenant-name">${esc(bill.renterName)}</div>
+</div>
+<div class="sm:col-span-4 min-w-0">
+<div class="text-[11px] font-medium" style="color:#64748b">Property &amp; Unit</div>
+<div class="font-semibold text-sm truncate mt-0.5" style="color:#0f172a">${esc(bill.propertyName)} · ${esc(bill.flatName)}</div>
+</div>
+<div class="sm:col-span-2 min-w-0">
+<div class="text-[11px] font-medium" style="color:#64748b">Payment Mode</div>
+<div class="font-semibold text-sm truncate mt-0.5" style="color:#0f172a">${esc(bill.paymentMode || "UPI")}</div>
+</div>
+<div class="sm:col-span-3 min-w-0 sm:text-right">
+<div class="text-[11px] font-medium" style="color:#64748b">Account Status</div>
+<div class="font-bold text-sm mt-0.5" style="color:${statusMeta.textColor}">${esc(statusMeta.short)}</div>
+</div>
+</div>
+
+<div class="max-h-[68vh] overflow-y-auto">
+<div class="grid grid-cols-1 md:grid-cols-12">
+<div class="md:col-span-7 p-6 flex flex-col justify-between gap-5">
 <div>
-<div class="flex items-center gap-2 text-lg font-extrabold tracking-tight"><span style="color:#007BFF">Kiraya</span><span style="color:#FFC107">Hub</span> <span class="text-white/90 font-semibold text-base">Receipt</span><span data-testid="receipt-locked-badge" class="inline-flex items-center gap-1 rounded-md border border-emerald-400/40 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-200">${iconHtml("lock", "h-3 w-3")}Locked</span></div>
-<p class="text-xs text-slate-300">${esc(bill.propertyName)} — ${esc(bill.flatName)} · ${esc(bill.billingMonth)}</p>
+<div class="text-xs font-semibold mb-3" style="color:#475569">Itemized Charges</div>
+<table class="w-full text-sm border-collapse">
+<thead>
+<tr style="border-bottom:1px solid #cbd5e1;color:#64748b" class="text-[11px] font-semibold">
+<th class="text-left pb-2 font-semibold">Description</th>
+<th class="text-right pb-2 font-semibold">Amount (₹)</th>
+</tr>
+</thead>
+<tbody class="font-mono tabular-nums">
+<tr style="border-bottom:1px solid #f1f5f9">
+<td class="py-2.5 pr-3 font-sans">
+<div class="font-semibold" style="color:#0f172a">Base Monthly Rent</div>
+<div class="text-[11px]" style="color:#64748b">Fixed flat rent for ${esc(bill.billingMonth)}</div>
+</td>
+<td class="py-2.5 text-right font-semibold align-top whitespace-nowrap" style="color:#0f172a" data-testid="receipt-base-rent">₹${formatINR(bill.baseRent)}</td>
+</tr>
+<tr style="border-bottom:1px solid #f1f5f9">
+<td class="py-2.5 pr-3 font-sans">
+<div class="font-semibold" style="color:#0f172a">Electricity</div>
+<div class="text-[11px] font-mono" style="color:#64748b">${esc(formatMeterDetail(bill.electricity))}</div>
+</td>
+<td class="py-2.5 text-right font-semibold align-top whitespace-nowrap" style="color:#0f172a">₹${formatINR(bill.electricity?.charge)}</td>
+</tr>
+<tr style="border-bottom:1px solid #f1f5f9">
+<td class="py-2.5 pr-3 font-sans">
+<div class="font-semibold" style="color:#0f172a">PNG Gas</div>
+<div class="text-[11px] font-mono" style="color:#64748b">${esc(formatMeterDetail(bill.pngGas))}</div>
+</td>
+<td class="py-2.5 text-right font-semibold align-top whitespace-nowrap" style="color:#0f172a">₹${formatINR(bill.pngGas?.charge)}</td>
+</tr>
+<tr style="border-bottom:1px solid #f1f5f9">
+<td class="py-2.5 pr-3 font-sans">
+<div class="font-semibold" style="color:#0f172a">Water</div>
+<div class="text-[11px] font-mono" style="color:#64748b">${esc(formatMeterDetail(bill.water))}</div>
+</td>
+<td class="py-2.5 text-right font-semibold align-top whitespace-nowrap" style="color:#0f172a">₹${formatINR(bill.water?.charge)}</td>
+</tr>
+${
+bill.netAdditional
+? `<tr style="border-bottom:1px solid #f1f5f9">
+<td class="py-2.5 pr-3 font-sans">
+<div class="font-semibold" style="color:#0f172a">${esc(bill.customChargeName || "Additional / Late Fee")}</div>
+<div class="text-[11px]" style="color:#64748b">Monthly adjustment</div>
+</td>
+<td class="py-2.5 text-right font-semibold align-top whitespace-nowrap" style="color:#0f172a">${bill.netAdditional >= 0 ? "" : "-"}₹${formatINR(Math.abs(bill.netAdditional))}</td>
+</tr>`
+: ""
+}
+${
+bill.carryForwardAmount
+? `<tr style="border-bottom:1px solid #f1f5f9">
+<td class="py-2.5 pr-3 font-sans">
+<div class="font-semibold" style="color:#0f172a">Previous ${bill.carryForwardType === "advance" ? "Advance" : "Pending Due"}</div>
+<div class="text-[11px]" style="color:#64748b">Carried forward from prior month</div>
+</td>
+<td class="py-2.5 text-right font-semibold align-top whitespace-nowrap" style="color:${bill.carryForwardType === "advance" ? "#0369a1" : "#b91c1c"}">${bill.carryForwardType === "advance" ? "-" : "+"}₹${formatINR(bill.carryForwardAmount)}</td>
+</tr>`
+: ""
+}
+</tbody>
+</table>
 </div>
-<button type="button" data-action="close-receipt" aria-label="Close receipt" class="h-9 w-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer transition">${iconHtml("x", "h-4.5 w-4.5")}</button>
+
+<div class="space-y-2.5 pt-3" style="border-top:2px solid #0f172a">
+<div class="flex items-baseline justify-between text-base font-extrabold">
+<span style="color:#0f172a">Grand Total Billed</span>
+<span class="font-mono tabular-nums" style="color:#0f172a" data-testid="receipt-grand-total">₹${formatINR(bill.grandTotalBilled)}</span>
 </div>
-<div class="p-6 max-h-[75vh] overflow-y-auto space-y-5">
-<div class="grid grid-cols-1 md:grid-cols-2 gap-5">
-<div class="rounded-2xl border border-white/15 bg-white/5 p-4 space-y-2.5 text-sm">
-<div class="flex justify-between text-slate-300"><span>Tenant</span><span class="font-bold text-white" data-testid="receipt-tenant-name">${esc(bill.renterName)}</span></div>
-<div class="flex justify-between text-slate-300"><span>Billing Date</span><span class="font-mono text-white">${esc(bill.billingDate)}</span></div>
-<div class="border-t border-white/10 pt-2 space-y-1.5 font-mono tabular-nums">
-<div class="flex justify-between"><span class="font-sans text-slate-300">Base Rent</span><span data-testid="receipt-base-rent">₹${formatINR(bill.baseRent)}</span></div>
-<div class="flex justify-between"><span class="font-sans text-slate-300">Electricity (${bill.electricity?.units || 0} u)</span><span>₹${formatINR(bill.electricity?.charge)}</span></div>
-<div class="flex justify-between"><span class="font-sans text-slate-300">PNG Gas (${bill.pngGas?.units || 0} u)</span><span>₹${formatINR(bill.pngGas?.charge)}</span></div>
-<div class="flex justify-between"><span class="font-sans text-slate-300">Water (${bill.water?.units || 0} u)</span><span>₹${formatINR(bill.water?.charge)}</span></div>
-${bill.netAdditional ? `<div class="flex justify-between"><span class="font-sans text-slate-300">${esc(bill.customChargeName || "Additional / Late Fee")}</span><span>₹${formatINR(bill.netAdditional)}</span></div>` : ""}
-${bill.carryForwardAmount ? `<div class="flex justify-between"><span class="font-sans text-slate-300">Carry Forward (${bill.carryForwardType === "advance" ? "Advance -" : "Due +"})</span><span>${bill.carryForwardType === "advance" ? "-" : "+"}₹${formatINR(bill.carryForwardAmount)}</span></div>` : ""}
+<div class="flex items-baseline justify-between text-sm font-semibold">
+<span style="color:#475569">Amount Paid (${esc(bill.paymentMode || "UPI")})</span>
+<span class="font-mono tabular-nums" style="color:#15803d">₹${formatINR(bill.totalAmountPaid)}</span>
 </div>
-<div class="border-t border-white/15 pt-2.5 space-y-1 font-mono tabular-nums">
-<div class="flex justify-between text-base font-bold text-white"><span class="font-sans">Grand Total</span><span data-testid="receipt-grand-total">₹${formatINR(bill.grandTotalBilled)}</span></div>
-<div class="flex justify-between text-emerald-300"><span class="font-sans">Paid (${esc(bill.paymentMode)})</span><span>₹${formatINR(bill.totalAmountPaid)}</span></div>
-<div class="flex justify-between font-bold ${bill.closingBalance > 0 ? "text-amber-300" : bill.closingBalance < 0 ? "text-sky-300" : "text-emerald-400"}"><span class="font-sans">Balance</span><span data-testid="receipt-balance">${bill.closingBalance > 0 ? `Due ₹${formatINR(bill.closingBalance)}` : bill.closingBalance < 0 ? `Advance ₹${formatINR(Math.abs(bill.closingBalance))}` : "Fully Paid (₹0 Due)"}</span></div>
+<div class="rounded-xl px-3.5 py-2.5 flex items-center justify-between text-sm font-bold" style="background-color:${statusMeta.rowBg};border:1px solid ${statusMeta.rowBorder};color:${statusMeta.textColor}">
+<span>Closing Balance</span>
+<span class="font-mono tabular-nums" data-testid="receipt-balance">${esc(statusMeta.label)}</span>
 </div>
-</div>
-<div class="rounded-2xl border border-white/15 bg-white/5 p-4 flex flex-col items-center justify-between text-center">
-<div class="w-full space-y-1 text-xs text-left mb-3">
-<div class="flex justify-between gap-2"><span class="text-slate-400">Pay UPI Name</span><span class="font-semibold text-white truncate">${esc(bill.upiDisplayName)}</span></div>
-<div class="flex justify-between gap-2"><span class="text-slate-400">Contact Phone Number</span><span class="font-mono text-white">${esc(bill.ownerPhone)}</span></div>
-<div class="flex justify-between gap-2"><span class="text-slate-400">Pay via UPI</span><span class="font-mono text-amber-300 truncate">${esc(bill.upiId)}</span></div>
-</div>
-<div class="text-xs font-bold uppercase tracking-wider text-sky-300 mb-2">Scan QR Code to Pay via UPI</div>
-<div class="rounded-2xl bg-white p-3 shadow-lg" id="kh-receipt-qr-box">
-${state.receiptQrUrl ? `<img src="${state.receiptQrUrl}" alt="UPI QR Code" class="h-44 w-44 object-contain" data-testid="receipt-qr-img" />` : `<div class="h-44 w-44 flex items-center justify-center text-slate-600 text-xs">Generating QR...</div>`}
-</div>
-<p class="mt-2.5 text-xs font-mono text-slate-200">${esc(bill.upiId)} · Payable: <strong class="text-amber-300">₹${formatINR(payable)}</strong></p>
+${
+proofUrl
+? `<div class="pt-1 flex items-center justify-between text-xs">
+<span style="color:#64748b">Payment Proof</span>
+<a href="${esc(proofUrl)}" target="_blank" rel="noopener noreferrer" class="font-semibold hover:underline" style="color:#0284c7">View on Google Drive ↗</a>
+</div>`
+: ""
+}
+${
+bill.notes
+? `<div class="pt-1 text-xs" style="color:#475569"><span class="font-semibold" style="color:#0f172a">Note:</span> ${esc(bill.notes)}</div>`
+: ""
+}
 </div>
 </div>
-<p class="rounded-xl border border-amber-400/25 bg-amber-500/10 px-4 py-2.5 text-center text-xs text-amber-100/90">This receipt is for personal use only and is not valid for government or official purposes.</p>
+
+<div class="md:col-span-5 p-6 flex flex-col items-center justify-between text-center gap-4 border-t md:border-t-0 md:border-l" style="border-color:#e2e8f0;background-color:#fafbfc">
+<div class="w-full space-y-1">
+<div class="text-xs font-semibold" style="color:#475569">Scan to Pay via UPI</div>
+<div class="text-[11px]" style="color:#64748b">Works with GPay, PhonePe, Paytm &amp; BHIM</div>
 </div>
-<div class="flex flex-wrap items-center justify-end gap-2.5 border-t border-white/15 bg-slate-950/75 px-6 py-4">
-<button type="button" data-action="close-receipt" class="rounded-xl border border-white/20 bg-white/10 hover:bg-white/20 px-4 py-2 text-sm font-semibold text-white transition cursor-pointer">Close</button>
-<button type="button" data-action="receipt-whatsapp" class="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 px-4 py-2 text-sm font-semibold text-white transition cursor-pointer">${iconHtml("share-2", "h-4 w-4")}<span>Share to WhatsApp</span></button>
-<button type="button" data-action="receipt-download" class="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 px-4 py-2 text-sm font-semibold text-white transition cursor-pointer">${iconHtml("download", "h-4 w-4")}<span>Download</span></button>
-<button type="button" data-action="receipt-print" class="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 px-4 py-2 text-sm font-bold text-slate-950 transition cursor-pointer">${iconHtml("printer", "h-4 w-4")}<span>Print / Save</span></button>
+
+<div class="rounded-xl p-3 bg-white" style="border:1px solid #cbd5e1" id="kh-receipt-qr-box">
+${
+state.receiptQrUrl
+? `<img src="${state.receiptQrUrl}" alt="UPI QR Code" class="h-44 w-44 object-contain" data-testid="receipt-qr-img" />`
+: `<div class="h-44 w-44 flex items-center justify-center text-xs" style="color:#64748b">Generating QR...</div>`
+}
 </div>
+
+<div class="w-full">
+<div class="text-[11px] font-medium" style="color:#64748b">${bill.closingBalance > 0 ? "Amount Payable Now" : "Billed Statement Total"}</div>
+<div class="text-2xl font-extrabold font-mono tabular-nums tracking-tight mt-0.5" style="color:#0f172a">₹${formatINR(payable)}</div>
+</div>
+
+<div class="w-full text-left text-xs space-y-2 pt-3" style="border-top:1px solid #e2e8f0">
+<div class="flex items-center justify-between gap-2">
+<span style="color:#64748b">UPI ID</span>
+<span class="font-mono font-semibold truncate" style="color:#0369a1">${esc(bill.upiId || "Not configured")}</span>
+</div>
+<div class="flex items-center justify-between gap-2">
+<span style="color:#64748b">Payee Name</span>
+<span class="font-semibold truncate" style="color:#0f172a">${esc(bill.upiDisplayName || bill.propertyName)}</span>
+</div>
+<div class="flex items-center justify-between gap-2">
+<span style="color:#64748b">Contact</span>
+<span class="font-mono font-medium" style="color:#0f172a">${esc(bill.ownerPhone || "—")}</span>
+</div>
+</div>
+</div>
+</div>
+
+<div class="px-6 py-3 text-center text-[11px]" style="border-top:1px solid #e2e8f0;color:#64748b">
+This receipt is for personal use only and is not valid for government or official purposes.
+</div>
+</div>
+
+<div class="kh-receipt-footer kh-receipt-no-print flex flex-wrap items-center justify-between gap-2.5 px-6 py-3.5">
+<button type="button" data-action="close-receipt" class="rounded-lg border px-4 py-2 text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0" style="border-color:#cbd5e1;background-color:#ffffff;color:#334155">Close</button>
+<div class="flex flex-wrap items-center gap-2">
+<button type="button" data-action="receipt-whatsapp" data-testid="receipt-whatsapp-btn" class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 px-4 py-2 text-xs font-semibold text-white transition cursor-pointer whitespace-nowrap shrink-0">${iconHtml("share-2", "h-3.5 w-3.5")}<span>WhatsApp</span></button>
+<button type="button" data-action="receipt-download" class="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 px-4 py-2 text-xs font-semibold text-white transition cursor-pointer whitespace-nowrap shrink-0">${iconHtml("download", "h-3.5 w-3.5")}<span>Download</span></button>
+<button type="button" data-action="receipt-print" class="kh-receipt-btn-primary inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0">${iconHtml("printer", "h-3.5 w-3.5")}<span>Print / Save</span></button>
+</div>
+</div>
+${
+state.receiptWhatsAppMenuOpen
+? (() => {
+const waItems = buildReceiptWhatsAppItems(bill);
+const selectedCount = waItems.filter((it) => state.receiptWhatsAppSelected[it.key] !== false).length;
+const previewMsg = buildSelectedWhatsAppMessage(bill, state.receiptWhatsAppSelected);
+const waUrl = `https://wa.me/?text=${encodeURIComponent(previewMsg)}`;
+return `
+<div class="kh-receipt-no-print fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/70 backdrop-blur-xs p-3 sm:p-5" data-testid="whatsapp-share-menu">
+<div class="w-full max-w-xl rounded-2xl bg-white shadow-2xl overflow-hidden flex flex-col max-h-[90vh]" style="border:1px solid #cbd5e1;color:#0f172a">
+<div class="flex items-center justify-between gap-3 px-5 py-4" style="background-color:#0f172a;color:#ffffff">
+<div>
+<h3 class="text-sm font-bold flex items-center gap-2">${iconHtml("share-2", "h-4 w-4 text-emerald-400")}<span>Select Receipt Details for WhatsApp</span></h3>
+<p class="text-[11px] mt-0.5" style="color:#cbd5e1">Tick only the items you want included in the WhatsApp message (${selectedCount}/${waItems.length} selected).</p>
+</div>
+<button type="button" data-action="close-whatsapp-menu" aria-label="Close WhatsApp selector" class="h-8 w-8 rounded-lg flex items-center justify-center cursor-pointer transition shrink-0" style="background-color:rgba(255,255,255,0.12);color:#ffffff">${iconHtml("x", "h-4 w-4")}</button>
+</div>
+<div class="px-5 py-3 flex items-center justify-between gap-2" style="background-color:#f8fafc;border-bottom:1px solid #e2e8f0">
+<span class="text-xs font-semibold" style="color:#475569">Receipt Items &amp; Details</span>
+<div class="flex items-center gap-2">
+<button type="button" data-action="wa-select-all" data-testid="wa-select-all-btn" class="rounded-md px-2.5 py-1 text-[11px] font-bold cursor-pointer transition" style="background-color:#e0f2fe;color:#0369a1;border:1px solid #bae6fd">Select All</button>
+<button type="button" data-action="wa-clear-all" data-testid="wa-clear-all-btn" class="rounded-md px-2.5 py-1 text-[11px] font-bold cursor-pointer transition" style="background-color:#f1f5f9;color:#475569;border:1px solid #cbd5e1">Clear All</button>
+</div>
+</div>
+<div class="p-4 sm:p-5 overflow-y-auto space-y-4">
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+${waItems
+.map((item) => {
+const checked = state.receiptWhatsAppSelected[item.key] !== false;
+return `
+<label class="flex items-start gap-2.5 rounded-xl p-2.5 cursor-pointer transition select-none" style="border:1px solid ${checked ? "#10b981" : "#e2e8f0"};background-color:${checked ? "#ecfdf5" : "#ffffff"}">
+<input type="checkbox" data-wa-field="${esc(item.key)}" data-testid="wa-check-${esc(item.key)}" ${checked ? "checked" : ""} class="mt-0.5 h-4 w-4 rounded accent-emerald-600 cursor-pointer shrink-0" />
+<span class="min-w-0 flex-1">
+<span class="block text-xs font-bold leading-tight" style="color:#0f172a">${esc(item.label)}</span>
+<span class="block text-[11px] font-mono truncate mt-0.5" style="color:#475569">${esc(item.preview)}</span>
+</span>
+</label>`;
+})
+.join("")}
+</div>
+<div class="rounded-xl p-3 space-y-1.5" style="background-color:#f8fafc;border:1px solid #e2e8f0">
+<div class="text-[11px] font-bold uppercase tracking-wider" style="color:#475569">Formatted WhatsApp Message Preview</div>
+<pre data-testid="whatsapp-message-preview" class="whitespace-pre-wrap font-mono text-[11px] leading-relaxed m-0 max-h-36 overflow-y-auto" style="color:#0f172a">${esc(previewMsg || "No items selected. Tick at least one detail above.")}</pre>
+</div>
+</div>
+<div class="flex items-center justify-between gap-2 px-5 py-3.5" style="background-color:#f8fafc;border-top:1px solid #e2e8f0">
+<button type="button" data-action="close-whatsapp-menu" class="rounded-lg border px-4 py-2 text-xs font-semibold cursor-pointer transition" style="border-color:#cbd5e1;background-color:#ffffff;color:#334155">Cancel</button>
+<button type="button" data-action="confirm-receipt-whatsapp" data-testid="whatsapp-send-btn" data-wa-url="${esc(waUrl)}" ${selectedCount === 0 ? "disabled" : ""} class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-45 disabled:cursor-not-allowed px-4 py-2 text-xs font-bold text-white cursor-pointer transition">${iconHtml("send", "h-3.5 w-3.5")}<span>Send via WhatsApp (${selectedCount})</span></button>
+</div>
+</div>
+</div>`;
+})()
+: ""
+}
 </div>
 </div>`;
 }
@@ -4827,6 +5803,8 @@ async function openReceiptModal(rawBill) {
 const bill = getImmutableReceiptData(rawBill);
 state.receiptBill = bill;
 state.receiptQrUrl = "";
+state.receiptWhatsAppMenuOpen = false;
+state.receiptWhatsAppSelected = {};
 renderApp();
 const payable = bill.closingBalance > 0 ? bill.closingBalance : bill.grandTotalBilled;
 const uri = buildUpiPaymentUri({
@@ -4835,9 +5813,10 @@ upiName: bill.upiDisplayName || bill.propertyName,
 amount: payable,
 note: `${bill.flatName} ${bill.billingMonth} Rent`,
 });
-if (window.QRCode && typeof window.QRCode.toDataURL === "function") {
+const qrLib = (QRCode && typeof QRCode.toDataURL === "function") ? QRCode : window.QRCode;
+if (qrLib && typeof qrLib.toDataURL === "function") {
 try {
-const url = await window.QRCode.toDataURL(uri, {
+const url = await qrLib.toDataURL(uri, {
 width: 240,
 margin: 2,
 color: { dark: "#0f172a", light: "#ffffff" },
@@ -4894,7 +5873,7 @@ fb.innerHTML = "";
 btn.disabled = !canSubmitWithUniqueId({
 uniqueId: state.addRenterUniqueId,
 status: state.uniqueIdStatus,
-hasFlats: state.workspace.flats.length > 0,
+hasFlats: state.workspace.flats.some((f) => isFlatVacantForRenter(f)),
 isSubmitting: state.submittingRenter,
 });
 }
@@ -4961,16 +5940,20 @@ const activeFlat = state.selectedFlatId
 const activeProp = activeFlat
 ? state.workspace.properties.find((p) => p.id === activeFlat.propertyId) || null
 : null;
-const mainHtml =
-activeFlat && activeProp
+const isFlatFullScreen = Boolean(activeFlat && activeProp);
+document.body.style.backgroundColor = isFlatFullScreen ? "#ffffff" : "#020617";
+const mainHtml = isFlatFullScreen
 ? renderInsideFlatView(activeProp, activeFlat)
 : renderPropertyAndFlatView();
 root.innerHTML = `
-<div class="kh-app-shell relative min-h-screen w-full overflow-x-hidden ${resolvedTheme === "light" ? "theme-light text-slate-900" : "theme-dark text-white"}" data-theme="${resolvedTheme}" data-theme-preference="${state.activeTheme}">
-<div class="fixed inset-0 -z-20 bg-cover bg-center bg-no-repeat" style="background-image:url('${esc(bgUrl)}')" aria-hidden="true"></div>
-<div class="fixed inset-0 -z-10 ${resolvedTheme === "light" ? "bg-gradient-to-b from-white/75 via-slate-100/70 to-slate-200/80" : "bg-gradient-to-b from-slate-950/65 via-slate-950/55 to-slate-950/80"}" aria-hidden="true"></div>
-${renderTopHeader(pnl)}
-<main id="kh-main-content" class="mx-auto max-w-[1440px] px-4 sm:px-6 pt-5 pb-14">${mainHtml}</main>
+<div class="kh-app-shell relative min-h-screen w-full ${isFlatFullScreen ? "overflow-x-clip bg-white text-slate-900" : `overflow-x-hidden ${resolvedTheme === "light" ? "theme-light text-slate-900" : "theme-dark text-white"}`}" data-theme="${resolvedTheme}" data-theme-preference="${state.activeTheme}">
+${
+isFlatFullScreen
+? ""
+: `<div id="kh-dashboard-bg" data-testid="dashboard-background-image" class="fixed inset-0 -z-20 bg-cover bg-center bg-no-repeat" style="background-image:url('${esc(bgUrl)}');filter:none;backdrop-filter:none;-webkit-backdrop-filter:none" aria-hidden="true"></div>
+${renderTopHeader(pnl)}`
+}
+<main id="kh-main-content" class="${isFlatFullScreen ? "w-full max-w-none min-h-screen p-0 m-0 bg-white" : "mx-auto max-w-[1440px] px-4 sm:px-6 pt-5 pb-14"}">${mainHtml}</main>
 ${renderHeaderModals()}
 ${renderSettingsModal()}
 ${renderReceiptModal()}
@@ -5123,6 +6106,30 @@ state.uniqueIdFeedback = "";
 renderApp();
 return;
 }
+// History row Edit bill (must run before row-level data-open-receipt)
+const histEditBtn = target.closest("[data-history-edit-bill]");
+if (histEditBtn) {
+const bid = histEditBtn.getAttribute("data-history-edit-bill");
+const bill = state.workspace.bills.find((b) => b.id === bid);
+if (bill) {
+state.selectedPropertyId = bill.propertyId;
+state.selectedFlatId = bill.flatId;
+state.flatActiveTab = "calculation";
+state.editingBill = bill;
+state.calcDraft = null;
+renderApp();
+showToast(`Editing ${bill.billingMonth} bill. Update details and click Update & Regenerate Bill.`);
+}
+return;
+}
+// Delete bill (must run before row-level data-open-receipt so row click does not hijack Delete)
+const rowDelBillBtn = target.closest("[data-delete-bill]");
+if (rowDelBillBtn) {
+const bid = rowDelBillBtn.getAttribute("data-delete-bill");
+commitWorkspace((prev) => ({ ...prev, bills: prev.bills.filter((b) => b.id !== bid) }), "delete_bill", { billId: bid });
+showToast("Bill deleted from Apps Script ledger.");
+return;
+}
 // Open receipt
 const recBtn = target.closest("[data-open-receipt]");
 if (recBtn) {
@@ -5131,14 +6138,101 @@ const bill = state.workspace.bills.find((b) => b.id === bid);
 if (bill) openReceiptModal(bill);
 return;
 }
-// Toggle meter prev editable
+// Toggle meter prev editable via pencil icon (read-only/disabled by default)
 const prevBtn = target.closest("[data-toggle-prev]");
-if (prevBtn) {
+if (prevBtn && state.calcDraft) {
 const which = prevBtn.getAttribute("data-toggle-prev");
-if (which === "elec") state.calcElecPrevEditable = !state.calcElecPrevEditable;
-if (which === "png") state.calcPngPrevEditable = !state.calcPngPrevEditable;
-if (which === "water") state.calcWaterPrevEditable = !state.calcWaterPrevEditable;
+const flagKey = which === "elec" ? "calcElecPrevEditable" : which === "png" ? "calcPngPrevEditable" : which === "water" ? "calcWaterPrevEditable" : null;
+if (flagKey) {
+const nextEditable = !state[flagKey];
+state[flagKey] = nextEditable;
+if (nextEditable) {
+state.calcPendingPrev[which] = state.calcDraft[`${which}Prev`];
+}
 renderApp();
+if (nextEditable) {
+const inp = document.querySelector(`[data-prev-input="${which}"]`);
+if (inp instanceof HTMLInputElement) {
+inp.focus();
+inp.select();
+}
+}
+}
+return;
+}
+// Save meter prev reading for ONLY the currently selected month (previous & upcoming months stay untouched)
+const savePrevBtn = target.closest("[data-save-prev]");
+if (savePrevBtn && state.calcDraft) {
+const which = savePrevBtn.getAttribute("data-save-prev");
+const flagKey = which === "elec" ? "calcElecPrevEditable" : which === "png" ? "calcPngPrevEditable" : which === "water" ? "calcWaterPrevEditable" : null;
+if (!flagKey || !state[flagKey]) return;
+const inputEl = document.querySelector(`[data-prev-input="${which}"]`);
+const rawVal = inputEl instanceof HTMLInputElement ? inputEl.value : state.calcPendingPrev[which];
+const parsedPrev = Math.max(0, Number(rawVal) || 0);
+const targetFlatId = state.calcDraft.flatId;
+const targetMonthKey = state.calcDraft.billingMonthKey;
+const monthLabel = state.calcDraft.billingMonth || formatMonthLabel(targetMonthKey);
+const overrideKey = `${targetFlatId}__${targetMonthKey}`;
+state.calcDraft[`${which}Prev`] = parsedPrev;
+state.calcPendingPrev[which] = parsedPrev;
+state.monthPrevOverrides[overrideKey] = {
+...(state.monthPrevOverrides[overrideKey] || {}),
+[which]: parsedPrev,
+};
+state[flagKey] = false;
+// If a saved bill already exists for THIS EXACT selected month, recalculate ONLY that single month's bill
+const existingBill =
+(state.editingBill && state.editingBill.flatId === targetFlatId && state.editingBill.billingMonthKey === targetMonthKey ? state.editingBill : null) ||
+state.workspace.bills.find((b) => b.flatId === targetFlatId && b.billingMonthKey === targetMonthKey);
+if (existingBill) {
+const elec = { ...(existingBill.electricity || {}) };
+const png = { ...(existingBill.pngGas || {}) };
+const water = { ...(existingBill.water || {}) };
+if (which === "elec") elec.prevReading = parsedPrev;
+if (which === "png") png.prevReading = parsedPrev;
+if (which === "water") water.prevReading = parsedPrev;
+const recalc = computeBillTotals({
+baseRent: existingBill.baseRent,
+electricityPrev: elec.prevReading,
+electricityCurrent: elec.currentReading,
+electricityRate: elec.ratePerUnit,
+electricityAdditional: elec.additionalCharge,
+pngPrev: png.prevReading,
+pngCurrent: png.currentReading,
+pngRate: png.ratePerUnit,
+pngAdditional: png.additionalCharge,
+waterPrev: water.prevReading,
+waterCurrent: water.currentReading,
+waterRate: water.ratePerUnit,
+waterAdditional: water.additionalCharge,
+customChargeType: existingBill.customChargeType || "add",
+customChargeAmount: existingBill.customChargeAmount || 0,
+lateFeeAmount: existingBill.lateFeeAmount || 0,
+carryForwardType: existingBill.carryForwardType || "pending_due",
+carryForwardAmount: existingBill.carryForwardAmount || 0,
+totalAmountPaid: existingBill.totalAmountPaid || 0,
+});
+const updatedBill = createImmutableBillSnapshot({
+...existingBill,
+electricity: { ...elec, units: recalc.electricity.units, charge: recalc.electricity.charge },
+pngGas: { ...png, units: recalc.pngGas.units, charge: recalc.pngGas.charge },
+water: { ...water, units: recalc.water.units, charge: recalc.water.charge },
+grandTotalBilled: recalc.grandTotalBilled,
+closingBalance: recalc.closingBalance,
+status: recalc.status,
+});
+state.workspace = {
+...state.workspace,
+bills: state.workspace.bills.map((b) => (b.id === existingBill.id ? updatedBill : b)),
+};
+if (state.editingBill && state.editingBill.id === existingBill.id) {
+state.editingBill = updatedBill;
+}
+submitFormDataToAppsScript(buildBillFormData({ bill: updatedBill })).catch(() => {});
+}
+renderApp();
+const meterName = which === "elec" ? "Electricity" : which === "png" ? "PNG Gas" : "Water";
+showToast(`${meterName} Prev Reading saved for ${monthLabel} only. Previous & upcoming months unchanged.`);
 return;
 }
 // Remove split installment
@@ -5248,6 +6342,13 @@ state.settingsTab = stBtn.getAttribute("data-settings-tab");
 if (state.settingsTab === "backgroundPhoto") {
 state.draftBgUrl = state.backgroundConfig.imageUrl;
 state.draftBgName = state.backgroundConfig.fileName;
+} else if (state.settingsTab === "lastLogin") {
+fetchFirebaseLoginLogs(state.loginLogs).then((logs) => {
+state.loginLogs = logs;
+if (state.settingsOpen && state.settingsTab === "lastLogin") {
+renderApp();
+}
+});
 }
 renderApp();
 return;
@@ -5372,6 +6473,7 @@ state.headerModal = null;
 renderApp();
 } else if (action === "close-receipt") {
 state.receiptBill = null;
+state.receiptWhatsAppMenuOpen = false;
 renderApp();
 } else if (action === "logout") {
 await handleLogout();
@@ -5402,7 +6504,7 @@ state.calcDraft.installments.push({
 id: `inst_${Date.now()}`,
 amount: amt,
 mode: document.getElementById("kh-inst-mode")?.value || "UPI",
-date: document.getElementById("kh-inst-date")?.value || new Date().toISOString().slice(0, 10),
+date: document.getElementById("kh-inst-date")?.value || getISTDateString(),
 note: (document.getElementById("kh-inst-note")?.value || "").trim(),
 });
 state.calcDraft.totalPaid = sumSplitInstallments(state.calcDraft.installments);
@@ -5467,7 +6569,7 @@ lastElectricityReading: Number(dst.lastElectricityReading) || 0,
 lastPngReading: Number(dst.lastPngReading) || 0,
 lastWaterReading: Number(dst.lastWaterReading) || 0,
 };
-const vacatedBase = markTenantLeftPreservingMeters(src, new Date(nowShiftMs).toISOString().slice(0, 10), nowShiftMs);
+const vacatedBase = markTenantLeftPreservingMeters(src, getISTDateString(nowShiftMs), nowShiftMs);
 const vacatedSrc = {
 ...vacatedBase,
 renterName: "",
@@ -5542,10 +6644,21 @@ lastReadingMonth: flat.lastReadingMonth || "",
 assignedAtMs: isReactivating ? nowSaveMs : Number(flat.assignedAtMs) || 0,
 balanceResetAtMs: isMarkingLeft || isReactivating ? nowSaveMs : Number(flat.balanceResetAtMs) || 0,
 };
-const updatedFlat =
+const prevSchedule = getFlatRentSchedule(flat);
+const nextRentVal = Math.max(0, Number(d.rentAmount) || 0);
+const prevRentVal = Math.max(0, Number(flat.rentAmount) || 0);
+const rentEffDate = String(d.rentEffectiveDate || d.joinDate || getISTDateString(nowSaveMs)).trim();
+const nextRentSchedule =
+nextRentVal !== prevRentVal || prevSchedule.length === 0
+? recordForwardRentChange(prevSchedule, flat, nextRentVal, nextRentVal !== prevRentVal ? rentEffDate : (d.joinDate || rentEffDate), nowSaveMs)
+: prevSchedule;
+const updatedFlatBase =
 d.renterStatus === "Left"
-? markTenantLeftPreservingMeters(baseUpdatedFlat, d.endDate || flat.endDate || new Date(nowSaveMs).toISOString().slice(0, 10), Number(baseUpdatedFlat.balanceResetAtMs) || nowSaveMs)
+? markTenantLeftPreservingMeters(baseUpdatedFlat, d.endDate || flat.endDate || getISTDateString(nowSaveMs), Number(baseUpdatedFlat.balanceResetAtMs) || nowSaveMs)
 : baseUpdatedFlat;
+const updatedFlat = { ...updatedFlatBase, rentHistory: nextRentSchedule };
+saveFlatRentSchedule(updatedFlat, nextRentSchedule);
+state.calcDraft = null;
 const updatedProp = prop ? { ...prop, address: d.propAddress, upiId: d.propUpiId, upiDisplayName: d.propUpiName, ownerPhone: d.propPhone } : null;
 const hasFiles = Boolean(d.renterPhotoFile || d.aadhaarFrontFile || d.aadhaarBackFile);
 actionEl.disabled = true;
@@ -5742,28 +6855,51 @@ showToast(res.ok ? "Google Sheet cleared & all clean KirayaHub tables rebuilt." 
 renderApp();
 } else if (action === "receipt-whatsapp" && state.receiptBill) {
 const b = getImmutableReceiptData(state.receiptBill);
-const lines = [
-`*KirayaHub Rent Receipt — ${b.billingMonth}*`,
-`Property: ${b.propertyName} (${b.flatName})`,
-`Tenant: ${b.renterName}`,
-`Base Rent: ₹${formatINR(b.baseRent)}`,
-`Electricity: ₹${formatINR(b.electricity?.charge)} (${b.electricity?.units || 0} u)`,
-`PNG Gas: ₹${formatINR(b.pngGas?.charge)} (${b.pngGas?.units || 0} u)`,
-`Water: ₹${formatINR(b.water?.charge)} (${b.water?.units || 0} u)`,
-`Grand Total: ₹${formatINR(b.grandTotalBilled)}`,
-`Paid: ₹${formatINR(b.totalAmountPaid)}`,
-`Status: ${b.closingBalance > 0 ? `Pending ₹${formatINR(b.closingBalance)}` : b.closingBalance < 0 ? `Advance ₹${formatINR(Math.abs(b.closingBalance))}` : "Fully Paid (₹0 Due)"}`,
-`Pay via UPI: ${b.upiId} (${b.upiDisplayName})`,
-];
+const waItems = buildReceiptWhatsAppItems(b);
+const nextMap = {};
+for (const item of waItems) {
+nextMap[item.key] = state.receiptWhatsAppSelected[item.key] !== false;
+}
+state.receiptWhatsAppSelected = nextMap;
+state.receiptWhatsAppMenuOpen = true;
+renderApp();
+} else if (action === "close-whatsapp-menu") {
+state.receiptWhatsAppMenuOpen = false;
+renderApp();
+} else if (action === "wa-select-all" && state.receiptBill) {
+const b = getImmutableReceiptData(state.receiptBill);
+const nextMap = {};
+for (const item of buildReceiptWhatsAppItems(b)) nextMap[item.key] = true;
+state.receiptWhatsAppSelected = nextMap;
+renderApp();
+} else if (action === "wa-clear-all" && state.receiptBill) {
+const b = getImmutableReceiptData(state.receiptBill);
+const nextMap = {};
+for (const item of buildReceiptWhatsAppItems(b)) nextMap[item.key] = false;
+state.receiptWhatsAppSelected = nextMap;
+renderApp();
+} else if (action === "confirm-receipt-whatsapp" && state.receiptBill) {
+const b = getImmutableReceiptData(state.receiptBill);
+const msg = buildSelectedWhatsAppMessage(b, state.receiptWhatsAppSelected);
+if (!msg.trim()) {
+showToast("Please select at least one receipt item to share on WhatsApp.");
+return;
+}
 const a = document.createElement("a");
-a.href = `https://wa.me/?text=${encodeURIComponent(lines.join("\n"))}`;
+a.href = `https://wa.me/?text=${encodeURIComponent(msg)}`;
 a.target = "_blank";
 a.rel = "noopener noreferrer";
 a.click();
+state.receiptWhatsAppMenuOpen = false;
+renderApp();
 } else if (action === "receipt-download" && state.receiptBill) {
 const b = getImmutableReceiptData(state.receiptBill);
 const payable = b.closingBalance > 0 ? b.closingBalance : b.grandTotalBilled;
-const html = `<!doctype html><html><head><meta charset="utf-8"><title>KirayaHub Receipt - ${esc(b.flatName)} ${esc(b.billingMonth)}</title><style>body{font-family:system-ui,sans-serif;padding:28px;color:#0f172a;max-width:680px;margin:auto}table{width:100%;border-collapse:collapse;margin:16px 0}th,td{border:1px solid #cbd5e1;padding:8px 10px;text-align:left}.right{text-align:right}.qr{text-align:center;margin:20px 0}.disc{font-size:12px;color:#475569;margin-top:16px;text-align:center}</style></head><body><h2>KirayaHub — Monthly Rent & Utility Receipt</h2><p><strong>${esc(b.propertyName)}</strong> · ${esc(b.flatName)} · ${esc(b.billingMonth)}</p><p>Tenant: <strong>${esc(b.renterName)}</strong> | Billing Date: ${esc(b.billingDate)}</p><table><tr><th>Item</th><th class="right">Amount (₹)</th></tr><tr><td>Base Rent</td><td class="right">₹${formatINR(b.baseRent)}</td></tr><tr><td>Electricity (${b.electricity?.units || 0} units @ ₹${b.electricity?.ratePerUnit || 0})</td><td class="right">₹${formatINR(b.electricity?.charge)}</td></tr><tr><td>PNG Gas (${b.pngGas?.units || 0} units @ ₹${b.pngGas?.ratePerUnit || 0})</td><td class="right">₹${formatINR(b.pngGas?.charge)}</td></tr><tr><td>Water (${b.water?.units || 0} units @ ₹${b.water?.ratePerUnit || 0})</td><td class="right">₹${formatINR(b.water?.charge)}</td></tr><tr><th>Grand Total Billed</th><th class="right">₹${formatINR(b.grandTotalBilled)}</th></tr><tr><td>Total Paid (${esc(b.paymentMode)})</td><td class="right">₹${formatINR(b.totalAmountPaid)}</td></tr><tr><th>Balance Status</th><th class="right">${b.closingBalance > 0 ? `Due ₹${formatINR(b.closingBalance)}` : b.closingBalance < 0 ? `Advance ₹${formatINR(Math.abs(b.closingBalance))}` : "Fully Paid (₹0 Due)"}</th></tr></table><p>Pay UPI Name: <strong>${esc(b.upiDisplayName)}</strong> | Contact: ${esc(b.ownerPhone)} | Pay via UPI: <strong>${esc(b.upiId)}</strong></p>${state.receiptQrUrl ? `<div class="qr"><img src="${state.receiptQrUrl}" width="200" height="200"/><p>Scan QR Code to Pay via UPI — ${esc(b.upiId)} (₹${formatINR(payable)})</p></div>` : ""}<p class="disc">This receipt is for personal use only and is not valid for government or official purposes.</p></body></html>`;
+const receiptRef = String(b.id || "KH").replace(/[^a-zA-Z0-9]/g, "").slice(-8).toUpperCase();
+const statusText = b.closingBalance > 0 ? `Pending Due · ₹${formatINR(b.closingBalance)}` : b.closingBalance < 0 ? `Advance Credit · ₹${formatINR(Math.abs(b.closingBalance))}` : "Paid in Full (₹0 Due)";
+const statusColor = b.closingBalance > 0 ? "#b91c1c" : b.closingBalance < 0 ? "#0369a1" : "#15803d";
+const statusBg = b.closingBalance > 0 ? "#fef2f2" : b.closingBalance < 0 ? "#f0f9ff" : "#f0fdf4";
+const html = `<!doctype html><html><head><meta charset="utf-8"><title>KirayaHub Receipt - ${esc(b.flatName)} ${esc(b.billingMonth)}</title><style>*{box-sizing:border-box}body{font-family:"DM Sans",system-ui,-apple-system,sans-serif;background:#f1f5f9;padding:28px;color:#0f172a;margin:0}.sheet{max-width:740px;margin:auto;background:#fff;border:1px solid #cbd5e1;border-radius:16px;overflow:hidden}.head{background:#0f172a;color:#fff;padding:20px 24px;display:flex;justify-content:space-between;align-items:flex-start}.brand{font-size:20px;font-weight:800}.sub{color:#cbd5e1;font-size:12px;margin-top:4px}.strip{background:#f8fafc;border-bottom:1px solid #e2e8f0;padding:14px 24px;display:grid;grid-template-columns:repeat(4,1fr);gap:12px;font-size:12px}.lbl{color:#64748b;font-size:11px}.val{font-weight:700;margin-top:2px;font-size:13px}.grid{display:grid;grid-template-columns:7fr 5fr}.left{padding:24px}.right{padding:24px;border-left:1px solid #e2e8f0;background:#fafbfc;text-align:center}table{width:100%;border-collapse:collapse;font-size:13px}th{text-align:left;color:#64748b;font-size:11px;padding-bottom:8px;border-bottom:1px solid #cbd5e1}td{padding:9px 0;border-bottom:1px solid #f1f5f9}.r{text-align:right;font-family:ui-monospace,monospace;font-weight:600}.muted{font-size:11px;color:#64748b;font-family:ui-monospace,monospace}.tot{margin-top:16px;padding-top:12px;border-top:2px solid #0f172a;display:flex;flex-direction:column;gap:8px}.row{display:flex;justify-content:space-between;font-size:13px}.grand{font-size:16px;font-weight:800}.status{margin-top:6px;padding:10px 12px;border-radius:10px;background:${statusBg};color:${statusColor};font-weight:700;display:flex;justify-content:space-between;font-size:13px}.qr{display:inline-block;padding:10px;background:#fff;border:1px solid #cbd5e1;border-radius:12px;margin:14px 0}.pay{font-size:22px;font-weight:800;font-family:ui-monospace,monospace;margin:4px 0 14px}.meta{border-top:1px solid #e2e8f0;padding-top:12px;text-align:left;font-size:12px;display:flex;flex-direction:column;gap:6px}.disc{border-top:1px solid #e2e8f0;padding:12px 24px;text-align:center;font-size:11px;color:#64748b}@media print{body{background:#fff;padding:0}.sheet{border:none;border-radius:0}}</style></head><body><div class="sheet"><div class="head"><div><div class="brand"><span style="color:#38bdf8">Kiraya</span><span style="color:#fbbf24">Hub</span></div><div class="sub">Monthly Rent Statement · Receipt #${esc(receiptRef)}</div></div><div style="text-align:right"><div style="font-weight:700;font-size:15px">${esc(b.billingMonth)}</div><div class="sub">Issued ${esc(b.billingDate)}</div></div></div><div class="strip"><div><div class="lbl">Tenant</div><div class="val">${esc(b.renterName)}</div></div><div><div class="lbl">Property &amp; Unit</div><div class="val">${esc(b.propertyName)} · ${esc(b.flatName)}</div></div><div><div class="lbl">Payment Mode</div><div class="val">${esc(b.paymentMode || "UPI")}</div></div><div style="text-align:right"><div class="lbl">Status</div><div class="val" style="color:${statusColor}">${b.closingBalance > 0 ? "Balance Due" : b.closingBalance < 0 ? "Advance Paid" : "Paid in Full"}</div></div></div><div class="grid"><div class="left"><table><tr><th>Description</th><th class="r">Amount (₹)</th></tr><tr><td><strong>Base Monthly Rent</strong></td><td class="r">₹${formatINR(b.baseRent)}</td></tr><tr><td><strong>Electricity</strong><div class="muted">${b.electricity?.prevReading || 0} → ${b.electricity?.currentReading || 0} · ${b.electricity?.units || 0} u × ₹${formatINR(b.electricity?.ratePerUnit || 0)}</div></td><td class="r">₹${formatINR(b.electricity?.charge)}</td></tr><tr><td><strong>PNG Gas</strong><div class="muted">${b.pngGas?.prevReading || 0} → ${b.pngGas?.currentReading || 0} · ${b.pngGas?.units || 0} u × ₹${formatINR(b.pngGas?.ratePerUnit || 0)}</div></td><td class="r">₹${formatINR(b.pngGas?.charge)}</td></tr><tr><td><strong>Water</strong><div class="muted">${b.water?.prevReading || 0} → ${b.water?.currentReading || 0} · ${b.water?.units || 0} u × ₹${formatINR(b.water?.ratePerUnit || 0)}</div></td><td class="r">₹${formatINR(b.water?.charge)}</td></tr>${b.netAdditional ? `<tr><td><strong>${esc(b.customChargeName || "Additional / Late Fee")}</strong></td><td class="r">${b.netAdditional >= 0 ? "" : "-"}₹${formatINR(Math.abs(b.netAdditional))}</td></tr>` : ""}${b.carryForwardAmount ? `<tr><td><strong>Previous ${b.carryForwardType === "advance" ? "Advance" : "Pending Due"}</strong></td><td class="r">${b.carryForwardType === "advance" ? "-" : "+"}₹${formatINR(b.carryForwardAmount)}</td></tr>` : ""}</table><div class="tot"><div class="row grand"><span>Grand Total Billed</span><span class="r">₹${formatINR(b.grandTotalBilled)}</span></div><div class="row"><span>Amount Paid (${esc(b.paymentMode || "UPI")})</span><span class="r" style="color:#15803d">₹${formatINR(b.totalAmountPaid)}</span></div><div class="status"><span>Closing Balance</span><span style="font-family:ui-monospace,monospace">${esc(statusText)}</span></div></div></div><div class="right"><div style="font-size:12px;font-weight:700;color:#475569">Scan to Pay via UPI</div>${state.receiptQrUrl ? `<div class="qr"><img src="${state.receiptQrUrl}" width="176" height="176"/></div>` : ""}<div class="lbl">${b.closingBalance > 0 ? "Amount Payable Now" : "Billed Statement Total"}</div><div class="pay">₹${formatINR(payable)}</div><div class="meta"><div class="row"><span class="lbl">UPI ID</span><span style="font-family:ui-monospace,monospace;font-weight:600;color:#0369a1">${esc(b.upiId || "—")}</span></div><div class="row"><span class="lbl">Payee Name</span><strong>${esc(b.upiDisplayName || b.propertyName)}</strong></div><div class="row"><span class="lbl">Contact</span><span style="font-family:ui-monospace,monospace">${esc(b.ownerPhone || "—")}</span></div></div></div></div><div class="disc">This receipt is for personal use only and is not valid for government or official purposes.</div></div></body></html>`;
 const blob = new Blob([html], { type: "text/html;charset=utf-8" });
 const url = URL.createObjectURL(blob);
 const a = document.createElement("a");
@@ -5880,10 +7016,26 @@ el.setAttribute("aria-invalid", "false");
 }
 return;
 }
+// Clear error styling on Electricity Rate / Unit once valid
+if (el.id === "kh-renter-elec-rate") {
+const elecCheck = parseRequiredElectricityRate(el.value);
+if (elecCheck.valid) {
+el.classList.remove("border-red-500", "ring-1", "ring-red-500/40");
+el.classList.add("border-white/20");
+el.setAttribute("aria-invalid", "false");
+}
+return;
+}
 // Clear duplicate flat error while typing or changing property
 if (el.id === "kh-flat-name") {
 const errEl = document.getElementById("kh-add-flat-error");
 if (errEl) errEl.innerHTML = "";
+return;
+}
+// Pending Prev Reading edits (only stored as pending until user clicks the inline Save button)
+const prevInputKey = el.getAttribute("data-prev-input");
+if (prevInputKey && state.calcDraft) {
+state.calcPendingPrev[prevInputKey] = el.value;
 return;
 }
 // Calculation live fields (update draft without losing focus, re-render on change or targeted fields)
@@ -5951,9 +7103,52 @@ if (nextEl) { nextEl.focus(); nextEl.setSelectionRange(pos, pos); }
 document.addEventListener("change", async (e) => {
 const el = e.target;
 if (!(el instanceof HTMLInputElement || el instanceof HTMLSelectElement || el instanceof HTMLTextAreaElement)) return;
+if (el instanceof HTMLInputElement && el.hasAttribute("data-wa-field")) {
+const waKey = el.getAttribute("data-wa-field");
+if (waKey) {
+state.receiptWhatsAppSelected[waKey] = el.checked;
+renderApp();
+}
+return;
+}
 if (el.id === "kh-flat-prop") {
 const errEl = document.getElementById("kh-add-flat-error");
 if (errEl) errEl.innerHTML = "";
+return;
+}
+// Lifetime Month & Year selector for calculation billing month
+if (el.hasAttribute("data-calc-month-part") && state.calcDraft) {
+const part = el.getAttribute("data-calc-month-part");
+const [istNowY, istNowM] = getISTMonthKey().split("-");
+const [curY, curM] = String(state.calcDraft.billingMonthKey || `${istNowY}-${istNowM}`).split("-");
+const nextY = part === "year" ? String(el.value || istNowY).padStart(4, "0") : (/^\d{4}$/.test(curY || "") ? curY : istNowY);
+const nextM = part === "month" ? String(el.value || istNowM).padStart(2, "0") : (/^(0[1-9]|1[0-2])$/.test(curM || "") ? curM : istNowM);
+const nextKey = `${nextY}-${nextM}`;
+state.calcDraft.billingMonthKey = nextKey;
+state.calcDraft.billingMonth = formatMonthLabel(nextKey);
+const flat = state.workspace.flats.find((f) => f.id === state.calcDraft.flatId);
+const flatBills = flat ? state.workspace.bills.filter((b) => b.flatId === flat.id) : [];
+const carryInfo = getPreviousCarryForwardForFlat(flat, flatBills, nextKey);
+state.calcDraft.carryType = carryInfo.carryType;
+state.calcDraft.carryAmount = carryInfo.carryAmount;
+const nextRentInfo = getResolvedFlatRentForMonth(flat, nextKey, flatBills);
+state.calcDraft.baseRent = nextRentInfo.amount;
+state.calcEditingBaseRent = false;
+// Isolate Prev Readings strictly to the newly selected month (previous & upcoming months stay untouched)
+const nextMonthBill = flatBills.find((b) => b.billingMonthKey === nextKey);
+const nextOverride = state.monthPrevOverrides[`${state.calcDraft.flatId}__${nextKey}`];
+state.calcDraft.elecPrev = nextOverride?.elec !== undefined ? nextOverride.elec : (Number(nextMonthBill?.electricity?.prevReading) || 0);
+state.calcDraft.pngPrev = nextOverride?.png !== undefined ? nextOverride.png : (Number(nextMonthBill?.pngGas?.prevReading) || 0);
+state.calcDraft.waterPrev = nextOverride?.water !== undefined ? nextOverride.water : (Number(nextMonthBill?.water?.prevReading) || 0);
+state.calcElecPrevEditable = false;
+state.calcPngPrevEditable = false;
+state.calcWaterPrevEditable = false;
+state.calcPendingPrev = {
+elec: state.calcDraft.elecPrev,
+png: state.calcDraft.pngPrev,
+water: state.calcDraft.waterPrev,
+};
+renderApp();
 return;
 }
 // Recompute calculation totals cleanly when a calc field finishes changing without destroying focused numeric inputs
@@ -5996,37 +7191,99 @@ state.confirmDeleteType = null;
 renderApp();
 return;
 }
-// Background photo upload
+// Background photo upload -> strictly Base64 to Google Drive via Apps Script (never store Base64 in Firebase)
 if (el.id === "kh-bg-upload" && el.files?.[0]) {
 const f = el.files[0];
-state.draftBgUrl = await readFileAsDataUrl(f);
-state.draftBgName = f.name;
-renderApp();
+showToast("Uploading HD background to Google Drive...");
+try {
+const uploaded = await uploadPhotoToGoogleDrive({
+file: f,
+category: "home_background",
+label: f.name || "HD_Home_Background",
+});
+if (!uploaded.ok) {
+showToast(uploaded.error || "Failed to upload background photo to Google Drive.");
 return;
 }
-// Meter photo attach (raw File blob — uploaded via multipart FormData on bill submit, NO Base64)
+state.draftBgUrl = uploaded.directUrl || uploaded.fileUrl;
+state.draftBgName = uploaded.fileName || f.name;
+showToast("HD background uploaded to Google Drive. Click Save & Apply to lock it.");
+renderApp();
+} catch (err) {
+showToast(err instanceof Error ? err.message : "Background upload to Google Drive failed.");
+}
+return;
+}
+// Sub-Meter photo upload -> strictly Base64 JSON to Google Apps Script -> Google Drive
 const meterUpload = el.getAttribute("data-meter-upload");
 if (meterUpload && el.files?.[0] && state.calcDraft) {
 const file = el.files[0];
-const previewUrl = URL.createObjectURL(file);
-if (meterUpload === "elec" || meterUpload === "electricity") {
-if (state.calcDraft.elecPhoto?.startsWith("blob:")) URL.revokeObjectURL(state.calcDraft.elecPhoto);
-state.calcDraft.elecPhoto = previewUrl;
-state.calcDraft.elecPhotoFile = file;
-} else if (meterUpload === "png") {
-if (state.calcDraft.pngPhoto?.startsWith("blob:")) URL.revokeObjectURL(state.calcDraft.pngPhoto);
-state.calcDraft.pngPhoto = previewUrl;
-state.calcDraft.pngPhotoFile = file;
-} else if (meterUpload === "water") {
-if (state.calcDraft.waterPhoto?.startsWith("blob:")) URL.revokeObjectURL(state.calcDraft.waterPhoto);
-state.calcDraft.waterPhoto = previewUrl;
-state.calcDraft.waterPhotoFile = file;
-}
-showToast("Meter photo attached — will upload to Google Drive when bill is saved.");
+const flat = state.workspace.flats.find((f) => f.id === state.selectedFlatId);
+const slotKey = meterUpload === "elec" || meterUpload === "electricity" ? "elec" : meterUpload === "png" ? "png" : "water";
+state.calcDraft.uploadingSlot = slotKey;
 renderApp();
+showToast(`Uploading ${slotKey.toUpperCase()} meter photo to Google Drive...`);
+try {
+const uploaded = await uploadPhotoToGoogleDrive({
+file,
+category: `${slotKey}_meter_proof`,
+label: `${flat?.flatName || "Flat"}_${state.calcDraft.billingMonthKey || getISTMonthKey()}_${slotKey}_meter`,
+});
+if (!uploaded.ok) {
+showToast(uploaded.error || "Meter photo upload to Google Drive failed.");
 return;
 }
-// Profile KYC doc upload -> multipart FormData File blob directly to Apps Script (NO Base64)
+if (slotKey === "elec") {
+state.calcDraft.elecPhoto = uploaded.directUrl || uploaded.fileUrl;
+state.calcDraft.elecPhotoDriveLink = uploaded.fileUrl || uploaded.directUrl;
+state.calcDraft.elecPhotoFile = null;
+} else if (slotKey === "png") {
+state.calcDraft.pngPhoto = uploaded.directUrl || uploaded.fileUrl;
+state.calcDraft.pngPhotoDriveLink = uploaded.fileUrl || uploaded.directUrl;
+state.calcDraft.pngPhotoFile = null;
+} else {
+state.calcDraft.waterPhoto = uploaded.directUrl || uploaded.fileUrl;
+state.calcDraft.waterPhotoDriveLink = uploaded.fileUrl || uploaded.directUrl;
+state.calcDraft.waterPhotoFile = null;
+}
+showToast("Sub-Meter photo uploaded to Google Drive.");
+} catch (err) {
+showToast(err instanceof Error ? err.message : "Meter photo upload to Google Drive failed.");
+} finally {
+if (state.calcDraft) state.calcDraft.uploadingSlot = "";
+renderApp();
+}
+return;
+}
+// Payment Proof upload -> strictly Base64 JSON to Google Apps Script -> Google Drive
+if (el.getAttribute("data-payment-proof-upload") && el.files?.[0] && state.calcDraft) {
+const file = el.files[0];
+const flat = state.workspace.flats.find((f) => f.id === state.selectedFlatId);
+state.calcDraft.uploadingSlot = "paymentProof";
+renderApp();
+showToast("Uploading payment proof to Google Drive...");
+try {
+const uploaded = await uploadPhotoToGoogleDrive({
+file,
+category: "payment_proof",
+label: `${flat?.flatName || "Flat"}_${state.calcDraft.billingMonthKey || getISTMonthKey()}_payment_proof`,
+});
+if (!uploaded.ok) {
+showToast(uploaded.error || "Payment proof upload to Google Drive failed.");
+return;
+}
+state.calcDraft.paymentProofUrl = uploaded.directUrl || uploaded.fileUrl;
+state.calcDraft.paymentProofDriveLink = uploaded.fileUrl || uploaded.directUrl;
+showToast("Payment proof uploaded to Google Drive.");
+} catch (err) {
+showToast(err instanceof Error ? err.message : "Payment proof upload to Google Drive failed.");
+} finally {
+if (state.calcDraft) state.calcDraft.uploadingSlot = "";
+renderApp();
+}
+return;
+}
+// Profile KYC doc upload -> strictly Base64 JSON to Google Apps Script -> Google Drive (save ONLY Drive URL in Sheets & Firestore)
 const docUpload = el.getAttribute("data-doc-upload");
 if (docUpload && el.files?.[0] && state.profileDraft) {
 const file = el.files[0];
@@ -6035,14 +7292,23 @@ const prop = flat ? state.workspace.properties.find((p) => p.id === flat.propert
 const urlField = docUpload === "aadhaarFront" || docUpload === "aadhaarFrontUrl" ? "aadhaarFrontUrl" : docUpload === "aadhaarBack" || docUpload === "aadhaarBackUrl" ? "aadhaarBackUrl" : "renterPhotoUrl";
 const fileField = urlField === "aadhaarFrontUrl" ? "aadhaarFrontFile" : urlField === "aadhaarBackUrl" ? "aadhaarBackFile" : "renterPhotoFile";
 const slotName = urlField === "aadhaarFrontUrl" ? "aadhaarFront" : urlField === "aadhaarBackUrl" ? "aadhaarBack" : "renterPhoto";
-if (state.profileDraft[urlField]?.startsWith("blob:")) URL.revokeObjectURL(state.profileDraft[urlField]);
-const previewUrl = URL.createObjectURL(file);
-state.profileDraft[urlField] = previewUrl;
-state.profileDraft[fileField] = file;
-renderApp();
 showToast("Uploading KYC document to Google Drive...");
-if (flat) {
 try {
+const uidPart = normalizeUniqueId(flat?.uniqueId || flat?.renterId || "") || flat?.flatName || "Renter";
+const uploaded = await uploadPhotoToGoogleDrive({
+file,
+category: slotName,
+label: `${uidPart}_${slotName}`,
+});
+if (!uploaded.ok) {
+showToast(uploaded.error || "KYC photo upload to Google Drive failed.");
+return;
+}
+const driveUrl = uploaded.directUrl || uploaded.fileUrl;
+state.profileDraft[urlField] = driveUrl;
+state.profileDraft[fileField] = null;
+renderApp();
+if (flat) {
 const d = state.profileDraft;
 const updatedFlat = {
 ...flat,
@@ -6057,28 +7323,38 @@ familyMembers: d.familyMembers,
 renterStatus: d.renterStatus,
 joinDate: d.joinDate,
 endDate: d.endDate,
-[urlField]: previewUrl,
+[urlField]: driveUrl,
 };
 await submitFormDataToAppsScript(
 buildRenterFormData({
 flat: updatedFlat,
 prop,
 isNewAssignment: false,
-files: { [slotName]: file },
 })
 );
-state.profileDraft[fileField] = null;
+await syncRenterDocumentUrlsToFirestore(
+{
+flatId: updatedFlat.id,
+flatName: updatedFlat.flatName,
+propertyId: updatedFlat.propertyId,
+uniqueId: updatedFlat.uniqueId || updatedFlat.renterId || "",
+renterId: updatedFlat.renterId || updatedFlat.uniqueId || "",
+renterName: updatedFlat.renterName || "",
+changes: { [urlField]: driveUrl },
+driveFileIds: uploaded.fileId ? { [urlField]: uploaded.fileId } : {},
+},
+prop?.name || ""
+);
 state.workspace = {
 ...state.workspace,
 flats: state.workspace.flats.map((f) => (f.id === flat.id ? updatedFlat : f)),
 };
 state.lastSheetSyncMs = Date.now();
-showToast("KYC document uploaded to Google Drive & linked in Google Sheets.");
+showToast("KYC document uploaded to Google Drive & link saved.");
 renderApp();
-setTimeout(() => refreshWorkspaceFromSheets(true), 1500);
-} catch (err) {
-showToast(err instanceof Error ? err.message : "Document upload failed.");
 }
+} catch (err) {
+showToast(err instanceof Error ? err.message : "Document upload to Google Drive failed.");
 }
 }
 });
@@ -6096,10 +7372,10 @@ if (!res.ok) state.loginError = res.error;
 renderApp();
 return;
 }
-// Calculation bill submit (FormData + mode: 'no-cors' + real File blobs)
+// Calculation bill submit (photos already uploaded to Google Drive via Base64; send Drive URLs + bill data)
 if (form.id === "kh-calc-form" && state.calcDraft && state.selectedFlatId) {
-if (state.editingBill && isBillLocked(state.editingBill)) {
-showToast(LOCKED_BILL_ERROR);
+if (state.calcDraft.uploadingSlot) {
+showToast("Please wait for the photo upload to Google Drive to finish.");
 return;
 }
 const flat = state.workspace.flats.find((f) => f.id === state.selectedFlatId);
@@ -6118,11 +7394,13 @@ renterId: flat.renterId || flat.uniqueId || "VACANT",
 renterName: flat.renterName || "Vacant Unit",
 billingMonth: d.billingMonth || formatMonthLabel(d.billingMonthKey),
 billingMonthKey: d.billingMonthKey,
-billingDate: d.billingDate,
+billingDate: d.billingDate || getISTDateString(),
 baseRent: Number(d.baseRent) || 0,
-electricity: { prevReading: Number(d.elecPrev) || 0, currentReading: Number(d.elecCurr) || 0, units: t.electricity.units, ratePerUnit: Number(d.elecRate) || 0, additionalCharge: Number(d.elecAdd) || 0, charge: t.electricity.charge, photoUrl: d.elecPhoto || "" },
-pngGas: { prevReading: Number(d.pngPrev) || 0, currentReading: Number(d.pngCurr) || 0, units: t.pngGas.units, ratePerUnit: Number(d.pngRate) || 0, additionalCharge: Number(d.pngAdd) || 0, charge: t.pngGas.charge, photoUrl: d.pngPhoto || "" },
-water: { prevReading: Number(d.waterPrev) || 0, currentReading: Number(d.waterCurr) || 0, units: t.water.units, ratePerUnit: Number(d.waterRate) || 0, additionalCharge: Number(d.waterAdd) || 0, charge: t.water.charge, photoUrl: d.waterPhoto || "" },
+electricity: { prevReading: Number(d.elecPrev) || 0, currentReading: Number(d.elecCurr) || 0, units: t.electricity.units, ratePerUnit: Number(d.elecRate) || 0, additionalCharge: Number(d.elecAdd) || 0, charge: t.electricity.charge, photoUrl: d.elecPhoto || "", driveLink: d.elecPhotoDriveLink || d.elecPhoto || "" },
+pngGas: { prevReading: Number(d.pngPrev) || 0, currentReading: Number(d.pngCurr) || 0, units: t.pngGas.units, ratePerUnit: Number(d.pngRate) || 0, additionalCharge: Number(d.pngAdd) || 0, charge: t.pngGas.charge, photoUrl: d.pngPhoto || "", driveLink: d.pngPhotoDriveLink || d.pngPhoto || "" },
+water: { prevReading: Number(d.waterPrev) || 0, currentReading: Number(d.waterCurr) || 0, units: t.water.units, ratePerUnit: Number(d.waterRate) || 0, additionalCharge: Number(d.waterAdd) || 0, charge: t.water.charge, photoUrl: d.waterPhoto || "", driveLink: d.waterPhotoDriveLink || d.waterPhoto || "" },
+paymentProofUrl: d.paymentProofUrl || "",
+paymentProofDriveLink: d.paymentProofDriveLink || d.paymentProofUrl || "",
 customChargeName: d.customChargeName || "",
 customChargeType: d.customChargeType || "add",
 customChargeAmount: Number(d.customChargeAmount) || 0,
@@ -6132,7 +7410,7 @@ carryForwardAmount: Number(d.carryAmount) || 0,
 carryForwardType: d.carryType || "pending_due",
 grandTotalBilled: t.grandTotalBilled,
 totalAmountPaid: Math.max(0, roundMoney(Number(d.totalPaid) || 0)),
-paymentDate: d.paymentDate || d.billingDate,
+paymentDate: d.paymentDate || d.billingDate || getISTDateString(),
 paymentMode: d.paymentMode || "UPI",
 installments: d.installments || [],
 closingBalance: t.closingBalance,
@@ -6145,26 +7423,37 @@ createdAtMs: isEditing ? state.editingBill.createdAtMs : Date.now(),
 locked: true,
 };
 const billRecord = createImmutableBillSnapshot(rawBillRecord);
+// Forward-only rent schedule update when saving a new month's bill (never alters past receipts)
+let nextFlatRentSchedule = getFlatRentSchedule(flat);
+let nextFlatRentAmount = Number(flat.rentAmount) || 0;
+if (!isEditing) {
+const scheduledBefore = getResolvedFlatRentForMonth(flat, billRecord.billingMonthKey, []).amount;
+if (billRecord.baseRent !== scheduledBefore || nextFlatRentSchedule.length === 0) {
+nextFlatRentSchedule = recordForwardRentChange(
+nextFlatRentSchedule,
+flat,
+billRecord.baseRent,
+billRecord.billingDate || billRecord.billingMonthKey,
+Date.now()
+);
+saveFlatRentSchedule(flat, nextFlatRentSchedule);
+}
+const latestSchedEntry = nextFlatRentSchedule[nextFlatRentSchedule.length - 1];
+nextFlatRentAmount = latestSchedEntry ? latestSchedEntry.amount : billRecord.baseRent;
+}
 const updatedFlat = {
 ...flat,
-rentAmount: billRecord.baseRent,
+rentAmount: nextFlatRentAmount,
+rentHistory: nextFlatRentSchedule,
 lastElectricityReading: Math.max(Number(flat.lastElectricityReading) || 0, billRecord.electricity.currentReading),
 lastPngReading: Math.max(Number(flat.lastPngReading) || 0, billRecord.pngGas.currentReading),
 lastWaterReading: Math.max(Number(flat.lastWaterReading) || 0, billRecord.water.currentReading),
 lastReadingMonth: billRecord.billingMonth,
 };
-const hasMeterFiles = Boolean(d.elecPhotoFile || d.pngPhotoFile || d.waterPhotoFile);
 const submitBtn = form.querySelector('button[type="submit"]');
 if (submitBtn) submitBtn.disabled = true;
 try {
-const fd = buildBillFormData({
-bill: billRecord,
-files: {
-elecPhoto: d.elecPhotoFile,
-pngPhoto: d.pngPhotoFile,
-waterPhoto: d.waterPhotoFile,
-},
-});
+const fd = buildBillFormData({ bill: billRecord });
 await submitFormDataToAppsScript(fd);
 form.reset();
 state.editingBill = null;
@@ -6176,9 +7465,8 @@ bills: isEditing ? state.workspace.bills.map((b) => (b.id === billRecord.id ? bi
 };
 state.lastSheetSyncMs = Date.now();
 renderApp();
-showToast("Monthly bill saved & permanently locked. UPI receipt ready.");
+showToast(isEditing ? "Monthly bill updated & receipt ready." : "Monthly bill saved. UPI receipt ready.");
 openReceiptModal(billRecord);
-if (hasMeterFiles) setTimeout(() => refreshWorkspaceFromSheets(true), 1500);
 } catch (err) {
 showToast(err instanceof Error ? err.message : "Failed to save bill. Please try again.");
 } finally {
@@ -6202,7 +7490,7 @@ address: (document.getElementById("kh-prop-addr")?.value || "").trim(),
 upiId: (document.getElementById("kh-prop-upi")?.value || "").trim(),
 upiDisplayName: (document.getElementById("kh-prop-upiname")?.value || "").trim() || cleanName,
 ownerPhone: (document.getElementById("kh-prop-phone")?.value || "").trim(),
-createdAt: new Date().toISOString().slice(0, 10),
+createdAt: getISTDateString(),
 createdAtMs: Date.now(),
 };
 const submitBtn = form.querySelector('button[type="submit"]');
@@ -6351,8 +7639,20 @@ rentInput.focus();
 showToast(rentParsed.error);
 return;
 }
+const elecRateInput = document.getElementById("kh-renter-elec-rate");
+const elecRateParsed = parseRequiredElectricityRate(elecRateInput?.value);
+if (!elecRateParsed.valid) {
+if (elecRateInput) {
+elecRateInput.classList.remove("border-white/20");
+elecRateInput.classList.add("border-red-500", "ring-1", "ring-red-500/40");
+elecRateInput.setAttribute("aria-invalid", "true");
+elecRateInput.focus();
+}
+showToast(elecRateParsed.error);
+return;
+}
 const cleanedUid = normalizeUniqueId(state.addRenterUniqueId);
-if (!flatId || !name || !canSubmitWithUniqueId({ uniqueId: cleanedUid, status: state.uniqueIdStatus, hasFlats: state.workspace.flats.length > 0, isSubmitting: state.submittingRenter })) return;
+if (!flatId || !name || !canSubmitWithUniqueId({ uniqueId: cleanedUid, status: state.uniqueIdStatus, hasFlats: state.workspace.flats.some((f) => isFlatVacantForRenter(f)), isSubmitting: state.submittingRenter })) return;
 state.submittingRenter = true;
 updateUniqueIdUI();
 try {
@@ -6379,7 +7679,7 @@ altMobileNumber: targetFlat.altMobileNumber,
 aadhaarNumber: targetFlat.aadhaarNumber,
 address: targetFlat.address,
 joinDate: targetFlat.joinDate,
-endDate: new Date().toISOString().slice(0, 10),
+endDate: getISTDateString(),
 status: "Left",
 rentPaymentMode: targetFlat.rentPaymentMode,
 totalFamilyMembers: targetFlat.totalFamilyMembers,
@@ -6398,9 +7698,15 @@ uniqueId: cleanedUid,
 rentAmount: rentParsed.value,
 aadhaarNumber: (document.getElementById("kh-renter-aadhaar")?.value || "").trim(),
 address: (document.getElementById("kh-renter-addr")?.value || "").trim(),
-joinDate: document.getElementById("kh-renter-join")?.value || new Date().toISOString().slice(0, 10),
+joinDate: document.getElementById("kh-renter-join")?.value || getISTDateString(),
 rentPaymentMode: document.getElementById("kh-renter-mode")?.value || "Advance",
+electricityFixedRate: elecRateParsed.value,
+pngFixedRate: parseOptionalRateAmount(document.getElementById("kh-renter-png-rate")?.value),
+waterFixedRate: parseOptionalRateAmount(document.getElementById("kh-renter-water-rate")?.value),
 });
+const initRentSchedule = recordForwardRentChange([], updatedFlat, rentParsed.value, updatedFlat.joinDate || getISTDateString(), Date.now());
+updatedFlat.rentHistory = initRentSchedule;
+saveFlatRentSchedule(updatedFlat, initRentSchedule);
 await submitFormDataToAppsScript(
 buildRenterFormData({
 flat: updatedFlat,
@@ -6441,7 +7747,7 @@ const flatId = document.getElementById("kh-msg-flat")?.value;
 const text = (document.getElementById("kh-msg-text")?.value || "").trim();
 const flat = state.workspace.flats.find((f) => f.id === flatId);
 if (!flat || !text) return;
-const msg = { id: `msg_${Date.now()}`, flatId: flat.id, flatLabel: flat.flatName, renterName: flat.renterName || "Tenant", sender: "admin", text, timestamp: new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }), read: true };
+const msg = { id: `msg_${Date.now()}`, flatId: flat.id, flatLabel: flat.flatName, renterName: flat.renterName || "Tenant", sender: "admin", text, timestamp: formatISTTime(Date.now(), false), read: true };
 commitWorkspace((prev) => ({ ...prev, messages: [...prev.messages, msg] }), "save_message", { message: msg });
 showToast("Message sent to renter.");
 return;
@@ -6460,7 +7766,7 @@ propertyName: prop?.name || "General",
 category: document.getElementById("kh-exp-cat")?.value || "Maintenance",
 title,
 amount,
-date: document.getElementById("kh-exp-date")?.value || new Date().toISOString().slice(0, 10),
+date: document.getElementById("kh-exp-date")?.value || getISTDateString(),
 mode: document.getElementById("kh-exp-mode")?.value || "UPI",
 notes: "",
 };
@@ -6522,8 +7828,8 @@ username,
 password,
 role,
 isBlocked: false,
-email: (document.getElementById("kh-cu-email")?.value || "").trim(),
-mobile: (document.getElementById("kh-cu-mobile")?.value || "").trim(),
+email: "",
+mobile: "",
 aadhaar: (document.getElementById("kh-cu-aadhaar")?.value || "").trim(),
 renterId: role === "renter" ? nextId : `${role.toUpperCase().slice(0, 3)}-${Date.now().toString().slice(-3)}`,
 assignedProperty: (document.getElementById("kh-cu-prop")?.value || "").trim() || (role === "admin" ? "All Properties" : ""),
