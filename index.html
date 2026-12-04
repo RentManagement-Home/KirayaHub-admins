@@ -3302,6 +3302,19 @@ statusText: "text-amber-950",
 label: "Advance / Overpaid",
 },
 };
+function resolveRenterAvatarUrl(url) {
+const s = String(url || "").trim();
+if (!s || s.startsWith("blob:")) return "";
+const fileMatch = /\/file\/d\/([a-zA-Z0-9_-]+)/.exec(s);
+if (fileMatch && fileMatch[1]) {
+return `https://lh3.googleusercontent.com/d/${fileMatch[1]}`;
+}
+const openMatch = /[?&]id=([a-zA-Z0-9_-]+)/.exec(s);
+if (s.includes("drive.google.com") && openMatch && openMatch[1]) {
+return `https://lh3.googleusercontent.com/d/${openMatch[1]}`;
+}
+return s;
+}
 function renderPropertyAndFlatView() {
 const sortedProperties = sortPropertiesByName(state.workspace.properties);
 const q = state.searchQuery.trim().toLowerCase();
@@ -3399,6 +3412,7 @@ visibleFlats
 const summary = getFlatStatusSummary(flat, state.workspace.bills);
 const parentProp = state.workspace.properties.find((p) => p.id === flat.propertyId);
 const theme = FLAT_CARD_THEME[summary.visualStatus];
+const renterAvatarUrl = summary.isOccupied ? resolveRenterAvatarUrl(flat.renterPhotoUrl) : "";
 return `
 <button type="button" data-select-flat="${esc(flat.id)}" data-testid="flat-card-${esc(flat.id)}" data-flat-status="${summary.visualStatus}" class="kh-flat-card group text-left rounded-2xl border-2 p-4 transition duration-200 hover:-translate-y-0.5 cursor-pointer ${theme.card}">
 <div class="flex items-start justify-between gap-2">
@@ -3407,9 +3421,15 @@ return `
 <span class="truncate">${esc(flat.flatName)}</span>
 ${iconHtml("chevron-right", "h-4 w-4 opacity-50 group-hover:opacity-100 group-hover:translate-x-0.5 transition shrink-0")}
 </div>
-<div class="mt-0.5 text-xs flex items-center gap-1.5 truncate font-semibold ${theme.subtext}">
-${iconHtml("user", `h-3.5 w-3.5 shrink-0 ${theme.icon}`)}
-<span class="truncate">${esc(summary.isOccupied ? flat.renterName : "Vacant Unit")}</span>
+<div class="mt-1.5 flex items-center gap-2 min-w-0 ${theme.subtext}">
+<div class="h-9 w-9 rounded-full overflow-hidden shrink-0 border border-slate-900/15 bg-white/75 flex items-center justify-center shadow-xs" data-testid="flat-renter-avatar-wrap-${esc(flat.id)}">
+${
+renterAvatarUrl
+? `<img src="${esc(renterAvatarUrl)}" alt="${esc(flat.renterName || "Renter")}" class="h-full w-full object-cover" data-testid="flat-renter-avatar-${esc(flat.id)}" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.classList.remove('hidden');" /><span class="hidden inline-flex items-center justify-center w-full h-full">${iconHtml("user", `h-4 w-4 ${theme.icon}`)}</span>`
+: iconHtml("user", `h-4 w-4 ${theme.icon}`)
+}
+</div>
+<span class="truncate text-[32px] font-extrabold leading-tight tracking-tight ${theme.title}">${esc(summary.isOccupied ? flat.renterName : "Vacant Unit")}</span>
 </div>
 </div>
 <span class="shrink-0 rounded-lg border px-2.5 py-1 text-[11px] font-bold tracking-wide uppercase ${theme.badge}">${theme.label}</span>
