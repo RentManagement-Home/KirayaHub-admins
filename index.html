@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>KirayaHub — Admin Control Panel</title>
-<link rel="icon" type="image/png" href="./favicon.png">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23007BFF'/%3E%3Cpath d='M16 31L32 17l16 14v17a2 2 0 0 1-2 2H37V38H27v12h-9a2 2 0 0 1-2-2V31z' fill='%23ffffff'/%3E%3C/svg%3E" />
 <meta
 name="description"
 content="KirayaHub Site 2 Admin Control Panel with hybrid Firebase Authentication/Settings and Google Apps Script Sheets & Drive property, flat, utility billing, and UPI QR receipt management."
@@ -22,13 +22,15 @@ rel="stylesheet"
 />
 <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
 <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
-<style type="text/tailwindcss">
-@theme {
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/11.6.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore-compat.js"></script>
+<style>
+:root {
 --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
 --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
 --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 }
-@layer base {
 html {
 font-family: var(--font-sans);
 scroll-behavior: smooth;
@@ -39,6 +41,14 @@ h3 {
 font-family: var(--font-display);
 text-wrap: balance;
 }
+.font-display {
+font-family: var(--font-display);
+}
+.font-sans {
+font-family: var(--font-sans);
+}
+.font-mono {
+font-family: var(--font-mono);
 }
 /* Hide all scrollbars globally (main viewport + every nested container)
 while keeping smooth vertical & horizontal mouse-wheel / trackpad scrolling intact */
@@ -714,72 +724,1000 @@ color: #0f172a !important;
 </head>
 <body class="bg-slate-950 text-white antialiased">
 <div id="root"></div>
-<script type="module">
-import {
-initializeApp,
-getApps,
-getApp,
-} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
-import {
-getFirestore,
-collection,
-doc,
-getDocs,
-getDoc,
-addDoc,
-updateDoc,
-deleteDoc,
-setDoc,
-onSnapshot,
-query,
-where,
-serverTimestamp,
-} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
-import {
-parseRequiredRentAmount,
-parseRequiredElectricityRate,
-parseOptionalRateAmount,
-buildAssignedFlatWithRent,
-hasDuplicateFlatName,
-} from "/src/utils/renterValidation.ts";
-import {
-computeMeterCharge,
-computeBillTotals,
-getPreviousCarryForwardForFlat,
-getNextUnbilledMonthKey,
-createImmutableBillSnapshot,
-getImmutableReceiptData,
-isBillLocked,
-markTenantLeftPreservingMeters,
-getResolvedFlatPrevReadings,
-getResolvedFlatUtilityRates,
-mergeFlatRatesAfterBill,
-} from "/src/utils/billingLogic.ts";
-import {
-getISTDateString,
-getISTMonthKey,
-getISTIsoTimestamp,
-formatISTMonthLabel,
-buildISTMonthOptions,
-formatISTDateTime,
-formatISTTime,
-parseISTDayOfMonth,
-resolveBillMonthKey,
-formatReceiptMonthYear,
-} from "/src/utils/istTime.ts";
-import {
-MAX_LOGIN_LOG_RECORDS,
-LOGIN_LOG_CLEANUP_BATCH_SIZE,
-resolveLogTimestampMs,
-planLoginLogsRetention,
-} from "/src/utils/loginLogsRetention.ts";
-import {
-normalizeRentSchedule,
-recordForwardRentChange,
-resolveRentForMonth,
-extractMonthKeyFromDate,
-} from "/src/utils/rentSchedule.ts";
-import QRCode from "qrcode";
+<script>
+(function () {
+"use strict";
+
+/* ============================================================================
+ * STANDALONE CDN ADAPTERS (FIREBASE COMPAT + CANVAS QR GENERATOR)
+ * ========================================================================== */
+function getApps() {
+return window.firebase && Array.isArray(window.firebase.apps) ? window.firebase.apps : [];
+}
+function getApp() {
+return window.firebase && typeof window.firebase.app === "function" ? window.firebase.app() : null;
+}
+function initializeApp(cfg) {
+if (!window.firebase || typeof window.firebase.initializeApp !== "function") return null;
+return window.firebase.initializeApp(cfg);
+}
+function getFirestore(app) {
+if (!window.firebase || typeof window.firebase.firestore !== "function") return null;
+return app ? window.firebase.firestore(app) : window.firebase.firestore();
+}
+function collection(db, colName) {
+return db.collection(colName);
+}
+function doc(db, colName, docId) {
+return db.collection(colName).doc(docId);
+}
+function where(field, op, value) {
+return { __type: "where", field, op, value };
+}
+function query(ref, ...constraints) {
+let q = ref;
+for (const c of constraints) {
+if (c && c.__type === "where") {
+q = q.where(c.field, c.op, c.value);
+}
+}
+return q;
+}
+function wrapDocSnap(rawSnap) {
+if (!rawSnap) return { id: "", exists: () => false, data: () => ({}) };
+const existsVal = typeof rawSnap.exists === "function" ? rawSnap.exists() : Boolean(rawSnap.exists);
+return {
+id: rawSnap.id,
+exists: () => existsVal,
+data: () => rawSnap.data(),
+};
+}
+function withFastFirestoreTimeout(promise, ms = 1800) {
+return new Promise((resolve, reject) => {
+const timer = setTimeout(() => reject(new Error("Firestore operation timed out")), ms);
+Promise.resolve(promise).then(
+(val) => { clearTimeout(timer); resolve(val); },
+(err) => { clearTimeout(timer); reject(err); }
+);
+});
+}
+async function getDocs(qOrCol) {
+return withFastFirestoreTimeout(qOrCol.get());
+}
+async function getDoc(docRef) {
+const raw = await withFastFirestoreTimeout(docRef.get());
+return wrapDocSnap(raw);
+}
+async function addDoc(colRef, data) {
+return withFastFirestoreTimeout(colRef.add(data));
+}
+async function updateDoc(docRef, data) {
+return withFastFirestoreTimeout(docRef.update(data));
+}
+async function deleteDoc(docRef) {
+return withFastFirestoreTimeout(docRef.delete());
+}
+async function setDoc(docRef, data, options) {
+return withFastFirestoreTimeout(options ? docRef.set(data, options) : docRef.set(data));
+}
+function onSnapshot(ref, onNext, onError) {
+const isDocRef = Boolean(ref && typeof ref.set === "function" && typeof ref.add !== "function");
+return ref.onSnapshot(
+(rawSnap) => {
+onNext(isDocRef ? wrapDocSnap(rawSnap) : rawSnap);
+},
+onError || (() => {})
+);
+}
+function serverTimestamp() {
+if (window.firebase && window.firebase.firestore && window.firebase.firestore.FieldValue) {
+return window.firebase.firestore.FieldValue.serverTimestamp();
+}
+return Date.now();
+}
+const QRCode = {
+async toDataURL(text, opts = {}) {
+const factory = window.qrcode;
+if (typeof factory !== "function") {
+throw new Error("QRCode library unavailable");
+}
+const qr = factory(0, "M");
+qr.addData(String(text || ""));
+qr.make();
+const count = qr.getModuleCount();
+const margin = Number.isFinite(Number(opts.margin)) ? Number(opts.margin) : 2;
+const width = Number.isFinite(Number(opts.width)) ? Number(opts.width) : 240;
+const totalModules = count + margin * 2;
+const scale = Math.max(2, Math.floor(width / totalModules));
+const size = totalModules * scale;
+const canvas = document.createElement("canvas");
+canvas.width = size;
+canvas.height = size;
+const ctx = canvas.getContext("2d");
+const lightColor = opts.color && opts.color.light ? opts.color.light : "#ffffff";
+const darkColor = opts.color && opts.color.dark ? opts.color.dark : "#0f172a";
+ctx.fillStyle = lightColor;
+ctx.fillRect(0, 0, size, size);
+ctx.fillStyle = darkColor;
+for (let r = 0; r < count; r += 1) {
+for (let c = 0; c < count; c += 1) {
+if (qr.isDark(r, c)) {
+ctx.fillRect((c + margin) * scale, (r + margin) * scale, scale, scale);
+}
+}
+}
+return canvas.toDataURL("image/png");
+},
+};
+
+/* ============================================================================
+ * INLINED PURE UTILITIES — IST TIME (Asia/Kolkata)
+ * ========================================================================== */
+const IST_TIMEZONE = "Asia/Kolkata";
+const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+function toSafeDate(input) {
+if (input instanceof Date) {
+return Number.isNaN(input.getTime()) ? new Date() : input;
+}
+if (typeof input === "number" && Number.isFinite(input)) {
+return new Date(input);
+}
+if (typeof input === "string" && input.trim()) {
+const parsed = new Date(input);
+if (!Number.isNaN(parsed.getTime())) return parsed;
+}
+return new Date();
+}
+function pad2(n) {
+return n < 10 ? `0${n}` : String(n);
+}
+function getISTDateParts(input) {
+const dt = toSafeDate(input);
+const shifted = new Date(dt.getTime() + IST_OFFSET_MS);
+return {
+year: shifted.getUTCFullYear(),
+month: shifted.getUTCMonth() + 1,
+day: shifted.getUTCDate(),
+hour: shifted.getUTCHours(),
+minute: shifted.getUTCMinutes(),
+second: shifted.getUTCSeconds(),
+};
+}
+function getISTDateString(input) {
+const p = getISTDateParts(input);
+return `${p.year}-${pad2(p.month)}-${pad2(p.day)}`;
+}
+function getISTMonthKey(input) {
+const p = getISTDateParts(input);
+return `${p.year}-${pad2(p.month)}`;
+}
+function getISTIsoTimestamp(input) {
+const p = getISTDateParts(input);
+return `${p.year}-${pad2(p.month)}-${pad2(p.day)}T${pad2(p.hour)}:${pad2(p.minute)}:${pad2(p.second)}+05:30`;
+}
+function formatISTMonthLabel(monthKey) {
+if (!monthKey || !/^\d{4}-\d{2}$/.test(monthKey)) return monthKey || "";
+const [y, m] = monthKey.split("-").map(Number);
+const dt = new Date(Date.UTC(y, m - 1, 1, 12, 0, 0));
+return new Intl.DateTimeFormat("en-IN", {
+timeZone: IST_TIMEZONE,
+month: "long",
+year: "numeric",
+}).format(dt);
+}
+function buildISTMonthOptions(input, monthsBack = 6, monthsForward = 6, extraKeys = []) {
+const p = getISTDateParts(input);
+const keySet = new Set();
+for (let offset = -monthsBack; offset <= monthsForward; offset += 1) {
+const dt = new Date(Date.UTC(p.year, p.month - 1 + offset, 1, 12, 0, 0));
+const key = `${dt.getUTCFullYear()}-${pad2(dt.getUTCMonth() + 1)}`;
+keySet.add(key);
+}
+for (const k of extraKeys) {
+if (typeof k === "string" && /^\d{4}-\d{2}$/.test(k.trim())) {
+keySet.add(k.trim());
+}
+}
+return Array.from(keySet)
+.sort((a, b) => b.localeCompare(a))
+.map((key) => ({ key, label: formatISTMonthLabel(key) }));
+}
+function formatISTDateTime(input) {
+const dt = toSafeDate(input);
+const formatted = new Intl.DateTimeFormat("en-IN", {
+timeZone: IST_TIMEZONE,
+day: "2-digit",
+month: "short",
+year: "numeric",
+hour: "2-digit",
+minute: "2-digit",
+second: "2-digit",
+hour12: true,
+}).format(dt);
+return `${formatted} IST`;
+}
+function formatISTTime(input, includeSeconds = false) {
+const dt = toSafeDate(input);
+const formatted = new Intl.DateTimeFormat("en-IN", {
+timeZone: IST_TIMEZONE,
+hour: "2-digit",
+minute: "2-digit",
+...(includeSeconds ? { second: "2-digit" } : {}),
+hour12: true,
+}).format(dt);
+return `${formatted} IST`;
+}
+function parseISTDayOfMonth(dateStr) {
+const raw = String(dateStr || "").trim();
+const ymd = /^(\d{4})-(\d{2})-(\d{2})/.exec(raw);
+if (ymd) {
+const d = Number(ymd[3]);
+return Number.isFinite(d) ? d : 0;
+}
+if (!raw) return 0;
+const parsed = new Date(raw);
+if (Number.isNaN(parsed.getTime())) return 0;
+return getISTDateParts(parsed).day;
+}
+const MONTH_NAME_TO_NUM = {
+jan: 1, january: 1,
+feb: 2, february: 2,
+mar: 3, march: 3,
+apr: 4, april: 4,
+may: 5,
+jun: 6, june: 6,
+jul: 7, july: 7,
+aug: 8, august: 8,
+sep: 9, sept: 9, september: 9,
+oct: 10, october: 10,
+nov: 11, november: 11,
+dec: 12, december: 12,
+};
+function parseStringToMonthKey(raw) {
+const str = String(raw ?? "").trim();
+if (!str) return "";
+const ymMatch = /^(\d{4})-(\d{1,2})(?:-\d{1,2})?$/.exec(str);
+if (ymMatch) {
+const y = Number(ymMatch[1]);
+const m = Number(ymMatch[2]);
+if (y >= 1970 && y <= 2100 && m >= 1 && m <= 12) {
+return `${y}-${pad2(m)}`;
+}
+}
+const mySlash = /^(\d{1,2})[/-](\d{4})$/.exec(str);
+if (mySlash) {
+const m = Number(mySlash[1]);
+const y = Number(mySlash[2]);
+if (y >= 1970 && y <= 2100 && m >= 1 && m <= 12) {
+return `${y}-${pad2(m)}`;
+}
+}
+const nameYear = /^([A-Za-z]+)\s+'?(\d{2,4})$/.exec(str);
+if (nameYear) {
+const m = MONTH_NAME_TO_NUM[nameYear[1].toLowerCase()];
+let y = Number(nameYear[2]);
+if (y < 100) y += 2000;
+if (m && y >= 1970 && y <= 2100) {
+return `${y}-${pad2(m)}`;
+}
+}
+const parsed = new Date(str);
+if (!Number.isNaN(parsed.getTime())) {
+return getISTMonthKey(parsed);
+}
+return "";
+}
+function resolveBillMonthKey(bill) {
+if (!bill || typeof bill !== "object") return "";
+const candidates = [
+bill.billingMonthKey,
+bill.monthKey,
+bill.billingMonth,
+bill.monthLabel,
+bill.month,
+bill.billingDate,
+];
+for (const c of candidates) {
+const key = parseStringToMonthKey(c);
+if (key) return key;
+}
+const ms = Number(bill.createdAtMs);
+if (Number.isFinite(ms) && ms > 0) {
+return getISTMonthKey(ms);
+}
+return "";
+}
+function formatReceiptMonthYear(bill) {
+if (!bill) return "No Receipt Yet";
+const key = resolveBillMonthKey(bill);
+if (key) {
+return formatISTMonthLabel(key);
+}
+const rawMonth = String(bill.billingMonth || bill.monthLabel || "").trim();
+return rawMonth || "No Receipt Yet";
+}
+
+/* ============================================================================
+ * INLINED PURE UTILITIES — RENTER VALIDATION
+ * ========================================================================== */
+function roundRentAmount(n) {
+return Math.round((Number(n) + Number.EPSILON) * 100) / 100;
+}
+function parseOptionalRateAmount(raw) {
+if (raw === null || raw === undefined) return undefined;
+const str = String(raw).replace(/,/g, "").trim();
+if (!str) return undefined;
+const num = Number(str);
+if (!Number.isFinite(num) || num < 0) return undefined;
+return roundRentAmount(num);
+}
+function normalizeFlatName(name) {
+return String(name ?? "").trim().replace(/\s+/g, " ").toLowerCase();
+}
+function hasDuplicateFlatName(flats, propertyId, candidateName, excludeFlatId) {
+const normCandidate = normalizeFlatName(candidateName);
+const targetProp = String(propertyId || "").trim();
+if (!normCandidate || !targetProp) return false;
+return (flats || []).some(
+(f) =>
+f.id !== excludeFlatId &&
+String(f.propertyId || "").trim() === targetProp &&
+normalizeFlatName(f.flatName) === normCandidate
+);
+}
+function parseRequiredRentAmount(raw) {
+if (raw === null || raw === undefined) {
+return {
+valid: false,
+value: 0,
+error: "Rent Amount is required and must be greater than 0.",
+};
+}
+const str = String(raw).replace(/,/g, "").trim();
+if (!str) {
+return {
+valid: false,
+value: 0,
+error: "Rent Amount is required and must be greater than 0.",
+};
+}
+const num = Number(str);
+if (!Number.isFinite(num) || num <= 0) {
+return {
+valid: false,
+value: 0,
+error: "Rent Amount is required and must be greater than 0.",
+};
+}
+return {
+valid: true,
+value: roundRentAmount(num),
+error: "",
+};
+}
+function parseRequiredElectricityRate(raw) {
+if (raw === null || raw === undefined) {
+return {
+valid: false,
+value: 0,
+error: "Electricity Rate / Unit is required and must be greater than 0.",
+};
+}
+const str = String(raw).replace(/,/g, "").trim();
+if (!str) {
+return {
+valid: false,
+value: 0,
+error: "Electricity Rate / Unit is required and must be greater than 0.",
+};
+}
+const num = Number(str);
+if (!Number.isFinite(num) || num <= 0) {
+return {
+valid: false,
+value: 0,
+error: "Electricity Rate / Unit is required and must be greater than 0.",
+};
+}
+return {
+valid: true,
+value: roundRentAmount(num),
+error: "",
+};
+}
+function buildAssignedFlatWithRent(targetFlat, input, nowMs = Date.now()) {
+return {
+...targetFlat,
+renterName: input.renterName.trim(),
+uniqueId: input.uniqueId.trim(),
+renterId: input.uniqueId.trim(),
+rentAmount: roundRentAmount(input.rentAmount),
+mobileNumber: "",
+aadhaarNumber: (input.aadhaarNumber || "").trim(),
+address: (input.address || "").trim(),
+joinDate: input.joinDate || getISTDateString(nowMs),
+rentPaymentMode: input.rentPaymentMode || "Advance",
+renterStatus: "Active",
+endDate: "",
+assignedAtMs: nowMs,
+electricityFixedRate:
+input.electricityFixedRate !== undefined
+? roundRentAmount(input.electricityFixedRate)
+: Number(targetFlat.electricityFixedRate) || 0,
+pngFixedRate:
+input.pngFixedRate !== undefined
+? roundRentAmount(input.pngFixedRate)
+: Number(targetFlat.pngFixedRate) || 0,
+waterFixedRate:
+input.waterFixedRate !== undefined
+? roundRentAmount(input.waterFixedRate)
+: Number(targetFlat.waterFixedRate) || 0,
+lastElectricityReading: Number(targetFlat.lastElectricityReading) || 0,
+lastPngReading: Number(targetFlat.lastPngReading) || 0,
+lastWaterReading: Number(targetFlat.lastWaterReading) || 0,
+};
+}
+
+/* ============================================================================
+ * INLINED PURE UTILITIES — BILLING LOGIC
+ * ========================================================================== */
+function roundMoney(value) {
+if (!Number.isFinite(value)) return 0;
+return Math.round(value * 100) / 100;
+}
+function computeMeterCharge(prevReading, currentReading, ratePerUnit, additionalCharge) {
+const safePrev = Number.isFinite(Number(prevReading)) ? Number(prevReading) : 0;
+const safeCurr = Number.isFinite(Number(currentReading)) ? Number(currentReading) : safePrev;
+const safeRate = Number.isFinite(Number(ratePerUnit)) && Number(ratePerUnit) >= 0 ? Number(ratePerUnit) : 0;
+const safeAdd = Number.isFinite(Number(additionalCharge)) ? Number(additionalCharge) : 0;
+const units = Math.max(0, roundMoney(safeCurr - safePrev));
+const charge = roundMoney(units * safeRate + safeAdd);
+return { units, charge };
+}
+function computeBillTotals(input) {
+const baseRent = Math.max(0, roundMoney(Number(input.baseRent) || 0));
+const electricity = computeMeterCharge(
+input.electricityPrev,
+input.electricityCurrent,
+input.electricityRate,
+input.electricityAdditional
+);
+const pngGas = computeMeterCharge(
+input.pngPrev,
+input.pngCurrent,
+input.pngRate,
+input.pngAdditional
+);
+const water = computeMeterCharge(
+input.waterPrev,
+input.waterCurrent,
+input.waterRate,
+input.waterAdditional
+);
+const totalUtilityCharge = roundMoney(electricity.charge + pngGas.charge + water.charge);
+const customSigned =
+input.customChargeType === "discount"
+? -Math.abs(roundMoney(Number(input.customChargeAmount) || 0))
+: Math.abs(roundMoney(Number(input.customChargeAmount) || 0));
+const lateFee = Math.max(0, roundMoney(Number(input.lateFeeAmount) || 0));
+const netAdditional = roundMoney(customSigned + lateFee);
+const currentMonthCharges = Math.max(0, roundMoney(baseRent + totalUtilityCharge + netAdditional));
+const absCarry = Math.abs(roundMoney(Number(input.carryForwardAmount) || 0));
+const signedCarryForward = input.carryForwardType === "advance" ? -absCarry : absCarry;
+const netBeforePayment = roundMoney(currentMonthCharges + signedCarryForward);
+const grandTotalBilled = Math.max(0, netBeforePayment);
+const paid = Math.max(0, roundMoney(Number(input.totalAmountPaid) || 0));
+const closingBalance = roundMoney(netBeforePayment - paid);
+const status = closingBalance > 0 ? "Due" : "Paid";
+return {
+currentMonthCharges,
+electricity,
+pngGas,
+water,
+totalUtilityCharge,
+netAdditional,
+signedCarryForward,
+netBeforePayment,
+grandTotalBilled,
+closingBalance,
+status,
+};
+}
+function billBelongsToActiveTenant(flat, bill) {
+if (!flat || !bill || bill.flatId !== flat.id) return false;
+const flatRenterId = String(flat.renterId || flat.uniqueId || "").trim();
+const billRenterId = String(bill.renterId || "").trim();
+if (flatRenterId && billRenterId && billRenterId !== "VACANT") {
+if (flatRenterId !== billRenterId) return false;
+} else {
+const flatName = String(flat.renterName || "").trim().toLowerCase();
+const billName = String(bill.renterName || "").trim().toLowerCase();
+if (!flatName || !billName || flatName !== billName) return false;
+}
+const resetCutoff = Math.max(Number(flat.assignedAtMs) || 0, Number(flat.balanceResetAtMs) || 0);
+const billCreatedMs = Number(bill.createdAtMs) || 0;
+if (resetCutoff > 0 && billCreatedMs > 0 && billCreatedMs <= resetCutoff) {
+return false;
+}
+return true;
+}
+function getPreviousCarryForwardForFlat(flat, bills, targetBillingMonthKey) {
+const cleanRenterName = String(flat?.renterName || "").trim();
+if (!flat || !cleanRenterName || flat.renterStatus === "Left") {
+return {
+carryType: "pending_due",
+carryAmount: 0,
+sourceBill: null,
+reason: "vacant_or_left",
+};
+}
+const targetKey = String(targetBillingMonthKey || "").trim();
+const prevBills = (bills || [])
+.filter((b) => {
+if (!billBelongsToActiveTenant(flat, b)) return false;
+const bKey = String(b.billingMonthKey || "").trim();
+if (!bKey) return false;
+return !targetKey || bKey < targetKey;
+})
+.sort(
+(a, b) =>
+String(b.billingMonthKey || "").localeCompare(String(a.billingMonthKey || "")) ||
+(Number(b.createdAtMs) || 0) - (Number(a.createdAtMs) || 0)
+);
+const latestPrev = prevBills[0];
+if (!latestPrev) {
+return {
+carryType: "pending_due",
+carryAmount: 0,
+sourceBill: null,
+reason: "none",
+};
+}
+const hasExplicitClosing =
+latestPrev.closingBalance !== undefined &&
+latestPrev.closingBalance !== null &&
+String(latestPrev.closingBalance).trim() !== "" &&
+Number.isFinite(Number(latestPrev.closingBalance));
+const bal = hasExplicitClosing
+? roundMoney(Number(latestPrev.closingBalance))
+: roundMoney((Number(latestPrev.grandTotalBilled) || 0) - (Number(latestPrev.totalAmountPaid) || 0));
+if (bal === 0) {
+return {
+carryType: "pending_due",
+carryAmount: 0,
+sourceBill: latestPrev,
+reason: "settled",
+};
+}
+if (bal < 0) {
+return {
+carryType: "advance",
+carryAmount: Math.abs(bal),
+sourceBill: latestPrev,
+reason: "advance",
+};
+}
+return {
+carryType: "pending_due",
+carryAmount: bal,
+sourceBill: latestPrev,
+reason: "due",
+};
+}
+function resolveAutoCarryState(carryInfo, rawInputAmount) {
+const parsedInput =
+rawInputAmount !== undefined && rawInputAmount !== null && String(rawInputAmount).trim() !== ""
+? Number(rawInputAmount)
+: NaN;
+if (carryInfo?.sourceBill) {
+const srcAmt = roundMoney(Math.abs(Number(carryInfo.carryAmount) || 0));
+if (srcAmt === 0) {
+return { carryType: "pending_due", carryAmount: 0, isSettled: true };
+}
+return {
+carryType: carryInfo.carryType === "advance" ? "advance" : "pending_due",
+carryAmount: srcAmt,
+isSettled: false,
+};
+}
+if (Number.isFinite(parsedInput)) {
+const rounded = roundMoney(parsedInput);
+if (rounded < 0) {
+return { carryType: "advance", carryAmount: Math.abs(rounded), isSettled: false };
+}
+if (rounded > 0) {
+return { carryType: "pending_due", carryAmount: rounded, isSettled: false };
+}
+}
+return { carryType: "pending_due", carryAmount: 0, isSettled: true };
+}
+function getNextUnbilledMonthKey(flat, bills, monthOptions, defaultKey = "2026-12") {
+if (!monthOptions || monthOptions.length === 0) return defaultKey;
+if (!flat || !String(flat.renterName || "").trim() || flat.renterStatus === "Left") {
+return defaultKey;
+}
+const activeBills = (bills || [])
+.filter((b) => billBelongsToActiveTenant(flat, b))
+.sort((a, b) => String(b.billingMonthKey || "").localeCompare(String(a.billingMonthKey || "")));
+if (activeBills.length === 0) return defaultKey;
+const billedKeys = new Set(activeBills.map((b) => String(b.billingMonthKey || "").trim()));
+const latestKey = String(activeBills[0].billingMonthKey || "").trim();
+const nextAfterLatest = monthOptions.find((m) => m.key > latestKey && !billedKeys.has(m.key));
+if (nextAfterLatest) return nextAfterLatest.key;
+const firstUnbilled = monthOptions.find((m) => !billedKeys.has(m.key));
+return firstUnbilled ? firstUnbilled.key : defaultKey;
+}
+function deepClonePlain(val) {
+return JSON.parse(JSON.stringify(val));
+}
+function deepFreeze(obj) {
+if (!obj || typeof obj !== "object") return obj;
+Object.freeze(obj);
+for (const key of Object.keys(obj)) {
+const child = obj[key];
+if (child && typeof child === "object" && !Object.isFrozen(child)) {
+deepFreeze(child);
+}
+}
+return obj;
+}
+function createImmutableBillSnapshot(rawBill) {
+const core = deepClonePlain(rawBill);
+delete core.snapshot;
+core.locked = true;
+const snapshotCopy = deepClonePlain(core);
+const fullRecord = {
+...deepClonePlain(core),
+locked: true,
+snapshot: snapshotCopy,
+};
+return deepFreeze(fullRecord);
+}
+function getImmutableReceiptData(bill) {
+if (!bill || typeof bill !== "object") return bill;
+const source = bill.snapshot && typeof bill.snapshot === "object" ? bill.snapshot : bill;
+const cloned = deepClonePlain(source);
+cloned.locked = true;
+return deepFreeze(cloned);
+}
+function isBillLocked(bill) {
+if (!bill || typeof bill !== "object") return false;
+return bill.locked !== false;
+}
+function markTenantLeftPreservingMeters(flat, endDate, nowMs = Date.now()) {
+const today = getISTDateString(nowMs);
+return {
+...flat,
+renterStatus: "Left",
+endDate: endDate || flat.endDate || today,
+balanceResetAtMs: nowMs,
+lastElectricityReading: Number(flat.lastElectricityReading) || 0,
+lastPngReading: Number(flat.lastPngReading) || 0,
+lastWaterReading: Number(flat.lastWaterReading) || 0,
+lastReadingMonth: flat.lastReadingMonth || "",
+};
+}
+function getResolvedFlatPrevReadings(flat, bills) {
+let elec = Number(flat?.lastElectricityReading) || 0;
+let png = Number(flat?.lastPngReading) || 0;
+let water = Number(flat?.lastWaterReading) || 0;
+if (!flat?.id) return { elec, png, water };
+for (const b of bills || []) {
+if (b.flatId !== flat.id) continue;
+elec = Math.max(elec, Number(b.electricity?.currentReading) || 0);
+png = Math.max(png, Number(b.pngGas?.currentReading) || 0);
+water = Math.max(water, Number(b.water?.currentReading) || 0);
+}
+return { elec, png, water };
+}
+function toPositiveRate(value) {
+if (value === undefined || value === null || String(value).trim() === "") return null;
+const num = Number(value);
+if (!Number.isFinite(num) || num <= 0) return null;
+return roundMoney(num);
+}
+function toNonNegativeRate(value) {
+if (value === undefined || value === null || String(value).trim() === "") return null;
+const num = Number(value);
+if (!Number.isFinite(num) || num < 0) return null;
+return roundMoney(num);
+}
+function getResolvedFlatUtilityRates(flat, bills = [], cachedRates) {
+const flatElec = toPositiveRate(flat?.electricityFixedRate ?? flat?.Elec_Rate ?? flat?.elecRate);
+const flatPng = toPositiveRate(flat?.pngFixedRate ?? flat?.PNG_Rate ?? flat?.pngRate);
+const flatWater = toPositiveRate(flat?.waterFixedRate ?? flat?.Water_Rate ?? flat?.waterRate);
+const isExplicitCache = Boolean(cachedRates?.explicit);
+const cacheElec = isExplicitCache ? toNonNegativeRate(cachedRates?.elec) : toPositiveRate(cachedRates?.elec);
+const cachePng = isExplicitCache ? toNonNegativeRate(cachedRates?.png) : toPositiveRate(cachedRates?.png);
+const cacheWater = isExplicitCache ? toNonNegativeRate(cachedRates?.water) : toPositiveRate(cachedRates?.water);
+const resetCutoff = Math.max(Number(flat?.balanceResetAtMs) || 0, Number(flat?.assignedAtMs) || 0);
+const matchingBills = (bills || [])
+.filter((b) => {
+if (!flat?.id || b.flatId !== flat.id) return false;
+if (resetCutoff > 0 && Number(b.createdAtMs) > 0 && Number(b.createdAtMs) < resetCutoff) {
+return false;
+}
+return true;
+})
+.sort((a, b) => {
+const mDiff = String(b.billingMonthKey || "").localeCompare(String(a.billingMonthKey || ""));
+if (mDiff !== 0) return mDiff;
+return (Number(b.createdAtMs) || 0) - (Number(a.createdAtMs) || 0);
+});
+let billElec = null;
+let billPng = null;
+let billWater = null;
+for (const b of matchingBills) {
+if (billElec === null) billElec = toPositiveRate(b.electricity?.ratePerUnit);
+if (billPng === null) billPng = toPositiveRate(b.pngGas?.ratePerUnit);
+if (billWater === null) billWater = toPositiveRate(b.water?.ratePerUnit);
+if (billElec !== null && billPng !== null && billWater !== null) break;
+}
+return {
+elec: flatElec ?? cacheElec ?? billElec ?? 0,
+png: flatPng ?? cachePng ?? billPng ?? 0,
+water: flatWater ?? cacheWater ?? billWater ?? 0,
+};
+}
+function mergeFlatRatesAfterBill(flat, billRates) {
+const prevElec = toPositiveRate(flat.electricityFixedRate ?? flat.Elec_Rate ?? flat.elecRate) ?? 0;
+const prevPng = toPositiveRate(flat.pngFixedRate ?? flat.PNG_Rate ?? flat.pngRate) ?? 0;
+const prevWater = toPositiveRate(flat.waterFixedRate ?? flat.Water_Rate ?? flat.waterRate) ?? 0;
+return {
+...flat,
+electricityFixedRate: toPositiveRate(billRates.elec) ?? prevElec,
+pngFixedRate: toPositiveRate(billRates.png) ?? prevPng,
+waterFixedRate: toPositiveRate(billRates.water) ?? prevWater,
+};
+}
+function extractGoogleDriveFileId(urlOrId) {
+const raw = String(urlOrId || "").trim();
+if (!raw || raw.startsWith("data:") || raw.startsWith("blob:")) return "";
+const pathMatch = /\/d\/([a-zA-Z0-9_-]{8,})/.exec(raw);
+if (pathMatch?.[1]) return pathMatch[1];
+const queryMatch = /[?&]id=([a-zA-Z0-9_-]{8,})/.exec(raw);
+if (queryMatch?.[1]) return queryMatch[1];
+if (!/[/:.?=&\s]/.test(raw) && /^[a-zA-Z0-9_-]{8,}$/.test(raw)) return raw;
+return "";
+}
+
+/* ============================================================================
+ * INLINED PURE UTILITIES — LOGIN LOGS RETENTION
+ * ========================================================================== */
+const MAX_LOGIN_LOG_RECORDS = 50;
+const LOGIN_LOG_CLEANUP_BATCH_SIZE = 2;
+function resolveLogTimestampMs(data) {
+if (typeof data.timestampMs === "number" && Number.isFinite(data.timestampMs)) {
+return data.timestampMs;
+}
+const createdAt = data.createdAt;
+if (createdAt && typeof createdAt === "object") {
+if (typeof createdAt.toMillis === "function") {
+const ms = createdAt.toMillis();
+if (Number.isFinite(ms)) return ms;
+}
+if (typeof createdAt.seconds === "number" && Number.isFinite(createdAt.seconds)) {
+const ns = typeof createdAt.nanoseconds === "number" && Number.isFinite(createdAt.nanoseconds) ? createdAt.nanoseconds : 0;
+return createdAt.seconds * 1000 + Math.floor(ns / 1e6);
+}
+}
+if (typeof createdAt === "number" && Number.isFinite(createdAt)) {
+return createdAt;
+}
+if (typeof createdAt === "string") {
+const parsed = Date.parse(createdAt);
+if (Number.isFinite(parsed)) return parsed;
+}
+if (typeof data.timestamp === "number" && Number.isFinite(data.timestamp)) {
+return data.timestamp;
+}
+if (typeof data.timestamp === "string") {
+const parsed = Date.parse(data.timestamp);
+if (Number.isFinite(parsed)) return parsed;
+}
+return 0;
+}
+function planLoginLogsRetention(records, maxRecords = MAX_LOGIN_LOG_RECORDS, deleteBatchSize = LOGIN_LOG_CLEANUP_BATCH_SIZE) {
+const deduped = new Map();
+for (const rec of records) {
+if (!rec || !rec.id) continue;
+const prev = deduped.get(rec.id);
+if (!prev || rec.timestampMs >= prev.timestampMs) {
+deduped.set(rec.id, rec);
+}
+}
+const sortedAsc = Array.from(deduped.values()).sort((a, b) => {
+if (a.timestampMs !== b.timestampMs) return a.timestampMs - b.timestampMs;
+return String(a.id).localeCompare(String(b.id));
+});
+if (sortedAsc.length <= maxRecords) {
+return {
+toDelete: [],
+kept: sortedAsc.slice().reverse(),
+};
+}
+const batchSize = Math.max(1, Math.floor(deleteBatchSize));
+const excess = sortedAsc.length - maxRecords;
+const batchesToDelete = Math.ceil(excess / batchSize);
+const deleteCount = Math.min(sortedAsc.length, batchesToDelete * batchSize);
+return {
+toDelete: sortedAsc.slice(0, deleteCount),
+kept: sortedAsc.slice(deleteCount).reverse(),
+};
+}
+
+/* ============================================================================
+ * INLINED PURE UTILITIES — RENT SCHEDULE
+ * ========================================================================== */
+const MONTH_KEY_RE = /^(\d{4})-(0[1-9]|1[0-2])$/;
+const DATE_RE = /^(\d{4})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+function extractMonthKeyFromDate(dateStr) {
+const s = String(dateStr || "").trim();
+if (!s) return "";
+const mDate = s.match(DATE_RE);
+if (mDate) return `${mDate[1]}-${mDate[2]}`;
+const mKey = s.match(MONTH_KEY_RE);
+if (mKey) return `${mKey[1]}-${mKey[2]}`;
+if (s.length >= 7) {
+const prefix = s.slice(0, 7);
+if (MONTH_KEY_RE.test(prefix)) return prefix;
+}
+return "";
+}
+function normalizeRentSchedule(flat, persistedEntries) {
+const rawList = [
+...(Array.isArray(flat?.rentHistory) ? flat.rentHistory : []),
+...(Array.isArray(persistedEntries) ? persistedEntries : []),
+];
+const joinMonthKey = extractMonthKeyFromDate(flat?.joinDate) || "0000-01";
+const joinDate = String(flat?.joinDate || "").trim();
+const byMonth = new Map();
+for (const item of rawList) {
+if (!item || typeof item !== "object") continue;
+const amt = Number(item.amount);
+if (!Number.isFinite(amt) || amt < 0) continue;
+const mk =
+extractMonthKeyFromDate(item.effectiveMonthKey) ||
+extractMonthKeyFromDate(item.effectiveDate) ||
+joinMonthKey;
+const effDate = String(item.effectiveDate || "").trim() || (mk !== "0000-01" ? `${mk}-01` : "");
+const updatedAtMs = Number(item.updatedAtMs) || 0;
+const prev = byMonth.get(mk);
+if (!prev || updatedAtMs >= (prev.updatedAtMs || 0)) {
+byMonth.set(mk, {
+effectiveDate: effDate,
+effectiveMonthKey: mk,
+amount: Math.round(amt * 100) / 100,
+updatedAtMs,
+});
+}
+}
+const fallbackRent = Number(flat?.rentAmount) || 0;
+if (byMonth.size === 0 && fallbackRent > 0) {
+byMonth.set(joinMonthKey, {
+effectiveDate: joinDate || (joinMonthKey !== "0000-01" ? `${joinMonthKey}-01` : ""),
+effectiveMonthKey: joinMonthKey,
+amount: Math.round(fallbackRent * 100) / 100,
+updatedAtMs: 0,
+});
+}
+return Array.from(byMonth.values()).sort(
+(a, b) =>
+a.effectiveMonthKey.localeCompare(b.effectiveMonthKey) ||
+a.effectiveDate.localeCompare(b.effectiveDate) ||
+(a.updatedAtMs || 0) - (b.updatedAtMs || 0)
+);
+}
+function recordForwardRentChange(existingSchedule, flat, newAmount, effectiveDateOrMonth, nowMs = Date.now()) {
+const cleanAmt = Math.max(0, Math.round((Number(newAmount) || 0) * 100) / 100);
+const joinMonthKey = extractMonthKeyFromDate(flat?.joinDate) || "0000-01";
+const joinDate = String(flat?.joinDate || "").trim();
+const base = normalizeRentSchedule(flat, existingSchedule);
+const effMonthKey = extractMonthKeyFromDate(effectiveDateOrMonth) || joinMonthKey;
+const effDate = DATE_RE.test(String(effectiveDateOrMonth || "").trim())
+? String(effectiveDateOrMonth).trim()
+: effMonthKey !== "0000-01"
+? `${effMonthKey}-01`
+: joinDate;
+const prevFlatRent = Number(flat?.rentAmount) || 0;
+const hasEarlierThanEff = base.some((e) => e.effectiveMonthKey < effMonthKey);
+const nextList = [...base];
+if (!hasEarlierThanEff && prevFlatRent > 0 && effMonthKey > joinMonthKey && joinMonthKey !== "0000-01") {
+nextList.push({
+effectiveDate: joinDate || `${joinMonthKey}-01`,
+effectiveMonthKey: joinMonthKey,
+amount: prevFlatRent,
+updatedAtMs: 0,
+});
+}
+const filtered = nextList.filter((e) => e.effectiveMonthKey !== effMonthKey);
+filtered.push({
+effectiveDate: effDate,
+effectiveMonthKey: effMonthKey,
+amount: cleanAmt,
+updatedAtMs: nowMs,
+});
+return filtered.sort(
+(a, b) =>
+a.effectiveMonthKey.localeCompare(b.effectiveMonthKey) ||
+a.effectiveDate.localeCompare(b.effectiveDate) ||
+(a.updatedAtMs || 0) - (b.updatedAtMs || 0)
+);
+}
+function resolveRentForMonth(flat, targetMonthKey, flatBills = [], persistedEntries) {
+const mk = extractMonthKeyFromDate(targetMonthKey);
+if (!flat) {
+return { amount: 0, source: "vacant", effectiveFrom: "" };
+}
+if (mk && Array.isArray(flatBills) && flatBills.length > 0) {
+const existingBill = flatBills.find(
+(b) => extractMonthKeyFromDate(b?.billingMonthKey) === mk && (!flat.id || !b?.flatId || b.flatId === flat.id)
+);
+if (existingBill && Number.isFinite(Number(existingBill.baseRent))) {
+return {
+amount: Number(existingBill.baseRent) || 0,
+source: "locked_receipt",
+effectiveFrom: mk,
+};
+}
+}
+const hasRenter = Boolean(String(flat.renterName || "").trim());
+if (!hasRenter) {
+return { amount: 0, source: "vacant", effectiveFrom: "" };
+}
+const joinMonthKey = extractMonthKeyFromDate(flat.joinDate);
+const endMonthKey = extractMonthKeyFromDate(flat.endDate);
+const isLeft = String(flat.renterStatus || "").trim() === "Left";
+if (isLeft) {
+if (!endMonthKey || (mk && mk > endMonthKey)) {
+return { amount: 0, source: "after_checkout", effectiveFrom: endMonthKey };
+}
+} else if (endMonthKey && mk && mk > endMonthKey) {
+return { amount: 0, source: "after_checkout", effectiveFrom: endMonthKey };
+}
+if (joinMonthKey && mk && mk < joinMonthKey) {
+return { amount: 0, source: "before_join", effectiveFrom: joinMonthKey };
+}
+const schedule = normalizeRentSchedule(flat, persistedEntries);
+if (schedule.length === 0) {
+return {
+amount: Number(flat.rentAmount) || 0,
+source: "schedule",
+effectiveFrom: joinMonthKey,
+};
+}
+if (!mk) {
+const latest = schedule[schedule.length - 1];
+return {
+amount: latest.amount,
+source: "schedule",
+effectiveFrom: latest.effectiveMonthKey,
+};
+}
+let matched = null;
+for (const entry of schedule) {
+if (entry.effectiveMonthKey <= mk) {
+matched = entry;
+} else {
+break;
+}
+}
+if (!matched) {
+return { amount: 0, source: "before_join", effectiveFrom: schedule[0].effectiveMonthKey };
+}
+return {
+amount: matched.amount,
+source: "schedule",
+effectiveFrom: matched.effectiveMonthKey,
+};
+}
+function isPastGeneratedReceipt(bill, flatBills = []) {
+if (!bill) return false;
+const mk = extractMonthKeyFromDate(bill.billingMonthKey);
+if (!mk) return false;
+return flatBills.some((b) => extractMonthKeyFromDate(b?.billingMonthKey) === mk);
+}
+
 /* ============================================================================
 * KIRAYAHUB SITE 2 — SINGLE CONFIGURATION BLOCK (SYNCED WITH SITE 1)
 * ========================================================================== */
@@ -881,6 +1819,7 @@ const DUPLICATE_FLAT_ERROR =
 const LOCKED_BILL_ERROR =
 "Saved receipts and bills are permanently locked and cannot be edited.";
 const INVALID_CREDENTIALS_MESSAGE = "Invalid Credentials";
+const ACCOUNT_BLOCKED_MESSAGE = "Your account is blocked.";
 const USERNAME_PATTERN = /^[a-zA-Z0-9._-]+$/;
 const VALID_ROLES = new Set(["admin", "renter", "manager", "viewer"]);
 const ROLE_PREFIX_MAP = { admin: "ADM", renter: "RNT", manager: "MGR", viewer: "VWR" };
@@ -913,10 +1852,6 @@ function refreshIcons() {
 if (window.lucide && typeof window.lucide.createIcons === "function") {
 window.lucide.createIcons();
 }
-}
-function roundMoney(value) {
-if (!Number.isFinite(value)) return 0;
-return Math.round(value * 100) / 100;
 }
 function formatINR(amount) {
 const safe = Number.isFinite(Number(amount)) ? Number(amount) : 0;
@@ -1175,6 +2110,25 @@ const prefix = ROLE_PREFIX_MAP[role] || "ADM";
 const clean = String(docId || "").replace(/[^a-zA-Z0-9]/g, "").slice(0, 6).toUpperCase();
 return `${prefix}-${clean || "0000"}`;
 }
+function isUserAccountBlocked(data) {
+if (!data || typeof data !== "object") return false;
+if (Boolean(data.isBlocked) || Boolean(data.blocked)) return true;
+const st = String(data.status || data.accountStatus || "").trim().toLowerCase();
+return st === "blocked";
+}
+function isSameUserAccount(sess, targetUser) {
+if (!sess || !targetUser) return false;
+const sId = String(sess.id || "").trim();
+const tId = String(targetUser.id || "").trim();
+if (sId && tId && sId === tId) return true;
+const sUid = String(sess.userId || "").trim().toUpperCase();
+const tUid = String(targetUser.userId || "").trim().toUpperCase();
+if (sUid && tUid && sUid === tUid) return true;
+const sUser = String(sess.username || "").trim().toLowerCase();
+const tUser = String(targetUser.username || "").trim().toLowerCase();
+if (sUser && tUser && sUser === tUser) return true;
+return false;
+}
 function evaluateAdminLogin(accounts, rawUsername, rawPassword) {
 const normalizedUsername = String(rawUsername || "").trim().toLowerCase();
 if (!normalizedUsername || !rawPassword) {
@@ -1183,7 +2137,13 @@ return { allowed: false, error: INVALID_CREDENTIALS_MESSAGE };
 const matched = (accounts || []).find(
 (account) => String(account.username || "").trim().toLowerCase() === normalizedUsername
 );
-if (!matched || matched.password !== rawPassword || matched.isBlocked) {
+if (!matched) {
+return { allowed: false, error: INVALID_CREDENTIALS_MESSAGE };
+}
+if (isUserAccountBlocked(matched)) {
+return { allowed: false, blocked: true, account: matched, error: ACCOUNT_BLOCKED_MESSAGE };
+}
+if (matched.password !== rawPassword) {
 return { allowed: false, error: INVALID_CREDENTIALS_MESSAGE };
 }
 if (resolveAccountRole(matched.role) !== "admin") {
@@ -1385,6 +2345,32 @@ fileId,
 fileUrl: fileUrl || directUrl,
 directUrl: directUrl || fileUrl,
 fileName: String(data.fileName || stampedName),
+};
+}
+async function deletePhotoFromGoogleDrive({ fileId = "", fileUrl = "", driveLink = "" }) {
+const resolvedId =
+extractGoogleDriveFileId(fileId) ||
+extractGoogleDriveFileId(driveLink) ||
+extractGoogleDriveFileId(fileUrl);
+if (!resolvedId) {
+return { ok: true, skippedDrive: true, message: "Removed local photo reference." };
+}
+const res = await callAppsScript("delete_drive_file", {
+fileId: resolvedId,
+fileUrl: driveLink || fileUrl || "",
+permanent: true,
+});
+if (!res.ok) {
+return {
+ok: false,
+fileId: resolvedId,
+error: res.error || "Unable to delete photo from Google Drive.",
+};
+}
+return {
+ok: true,
+fileId: resolvedId,
+data: res.data || {},
 };
 }
 /* ============================================================================
@@ -1656,7 +2642,7 @@ name: typeof data.name === "string" ? data.name : "",
 username: typeof data.username === "string" ? data.username : "",
 password: typeof data.password === "string" ? data.password : "",
 role,
-isBlocked: Boolean(data.isBlocked),
+isBlocked: isUserAccountBlocked(data),
 email: typeof data.email === "string" ? data.email : "",
 mobile:
 typeof data.mobile === "string"
@@ -1778,19 +2764,34 @@ createdAtMs: Date.now(),
 async function updateFirebaseUser(id, updates) {
 const db = getFirebaseDb();
 if (!db) return;
+const payload = { ...updates };
+if ("isBlocked" in payload) {
+payload.blocked = Boolean(payload.isBlocked);
+payload.status = payload.isBlocked ? "blocked" : "active";
+}
+for (const colName of [
+FIREBASE_COLLECTIONS.PRIMARY_USERS,
+FIREBASE_COLLECTIONS.FALLBACK_USERS,
+]) {
 try {
-await updateDoc(doc(db, FIREBASE_COLLECTIONS.PRIMARY_USERS, id), {
-...updates,
+await updateDoc(doc(db, colName, id), {
+...payload,
 updatedAt: serverTimestamp(),
 });
 } catch {}
 }
+}
 async function deleteFirebaseUser(id) {
 const db = getFirebaseDb();
 if (!db) return;
+for (const colName of [
+FIREBASE_COLLECTIONS.PRIMARY_USERS,
+FIREBASE_COLLECTIONS.FALLBACK_USERS,
+]) {
 try {
-await deleteDoc(doc(db, FIREBASE_COLLECTIONS.PRIMARY_USERS, id));
+await deleteDoc(doc(db, colName, id));
 } catch {}
+}
 }
 function parseFirebaseLoginLogDoc(docSnap) {
 const data = docSnap.data() || {};
@@ -2068,6 +3069,65 @@ onRemoteToken(remoteUser, remoteSessionId);
 )
 );
 } catch {}
+}
+return () => {
+for (const unsub of unsubs) {
+try {
+unsub();
+} catch {}
+}
+};
+}
+function subscribeFirebaseUserBlockStatus(userDocId, username, onBlockedChange) {
+const db = getFirebaseDb();
+if (!db) return () => {};
+const normalized = String(username || "").trim().toLowerCase();
+const unsubs = [];
+const checkSnapDoc = (dSnap) => {
+if (!dSnap || typeof dSnap.exists !== "function" || !dSnap.exists()) return;
+const data = dSnap.data() || {};
+onBlockedChange(isUserAccountBlocked(data));
+};
+if (userDocId) {
+for (const colName of [
+FIREBASE_COLLECTIONS.PRIMARY_USERS,
+FIREBASE_COLLECTIONS.FALLBACK_USERS,
+]) {
+try {
+unsubs.push(
+onSnapshot(
+doc(db, colName, userDocId),
+(snap) => checkSnapDoc(snap),
+() => {}
+)
+);
+} catch {}
+}
+}
+if (normalized) {
+for (const colName of [
+FIREBASE_COLLECTIONS.PRIMARY_USERS,
+FIREBASE_COLLECTIONS.FALLBACK_USERS,
+]) {
+try {
+const q = query(collection(db, colName), where("username", "==", normalized));
+unsubs.push(
+onSnapshot(
+q,
+(qSnap) => {
+if (!qSnap || qSnap.empty) return;
+qSnap.forEach((d) => {
+const data = d.data() || {};
+if (isUserAccountBlocked(data)) {
+onBlockedChange(true);
+}
+});
+},
+() => {}
+)
+);
+} catch {}
+}
 }
 return () => {
 for (const unsub of unsubs) {
@@ -2689,6 +3749,9 @@ billSearch: "",
 deletePropId: "",
 deleteFlatId: "",
 confirmDeleteType: null,
+confirmDeleteBill: null,
+confirmDeleteAction: null,
+accountBlockedModal: null,
 draftBgUrl: "",
 draftBgName: "",
 settingsTabsScrollLeft: 0,
@@ -2743,6 +3806,7 @@ toast: null,
 toastTimer: null,
 // Listeners
 unsubSession: null,
+unsubUserBlock: null,
 unsubRenterDocs: null,
 driveIntervalHandle: null,
 };
@@ -2859,6 +3923,12 @@ state.unsubSession();
 } catch {}
 state.unsubSession = null;
 }
+if (state.unsubUserBlock) {
+try {
+state.unsubUserBlock();
+} catch {}
+state.unsubUserBlock = null;
+}
 if (state.unsubRenterDocs) {
 try {
 state.unsubRenterDocs();
@@ -2870,10 +3940,40 @@ clearInterval(state.driveIntervalHandle);
 state.driveIntervalHandle = null;
 }
 }
+function triggerLiveAccountBlockedLockout() {
+if (!state.session || state.accountBlockedModal) return;
+state.accountBlockedModal = {
+username: state.session.username,
+userId: state.session.userId || state.session.id || "",
+};
+state.confirmDeleteAction = null;
+state.confirmDeleteBill = null;
+renderApp();
+}
+function checkActiveSessionBlockedAgainstUsers(usersList) {
+if (!state.session) return false;
+const matched = (usersList || []).find((u) => isSameUserAccount(state.session, u));
+if (matched && isUserAccountBlocked(matched)) {
+triggerLiveAccountBlockedLockout();
+return true;
+}
+return false;
+}
 async function startSessionMonitors() {
 stopSessionMonitors();
 const sess = state.session;
 if (!sess) return;
+if (checkActiveSessionBlockedAgainstUsers(state.users)) return;
+// 0. Real-time Firebase Account Block listener (onSnapshot on user doc & username query)
+state.unsubUserBlock = subscribeFirebaseUserBlockStatus(
+sess.id,
+sess.username,
+(isBlockedNow) => {
+if (isBlockedNow && state.session && isSameUserAccount(state.session, sess)) {
+triggerLiveAccountBlockedLockout();
+}
+}
+);
 // 1. Restore user's theme from Firebase profile
 const savedTheme = await fetchFirebaseUserTheme(sess.id, sess.username);
 if (savedTheme) {
@@ -3019,7 +4119,7 @@ state.loginLogs = Array.isArray(logResult.logs)
 : planLoginLogsRetention([logResult.entry, ...state.loginLogs], MAX_LOGIN_LOG_RECORDS, LOGIN_LOG_CLEANUP_BATCH_SIZE).kept;
 saveLocalFallback(STORAGE_KEYS.LOCAL_LOGIN_LOGS, state.loginLogs);
 }
-return { ok: false, error: INVALID_CREDENTIALS_MESSAGE };
+return { ok: false, error: evalResult.error || INVALID_CREDENTIALS_MESSAGE };
 }
 const acc = evalResult.account;
 const sessionToken = generateSessionToken();
@@ -3035,6 +4135,7 @@ sessionToken,
 deviceId,
 };
 state.sessionConflict = null;
+state.accountBlockedModal = null;
 state.session = newSession;
 persistSession(newSession);
 const logResult = await appendFirebaseLoginLog({
@@ -3066,6 +4167,9 @@ await clearFirebaseActiveSession(current.id, current.username, current.sessionTo
 }
 state.session = null;
 state.sessionConflict = null;
+state.accountBlockedModal = null;
+state.confirmDeleteAction = null;
+state.confirmDeleteBill = null;
 state.headerModal = null;
 state.settingsOpen = false;
 state.selectedFlatId = null;
@@ -3078,11 +4182,34 @@ async function handleConflictLogout() {
 stopSessionMonitors();
 state.session = null;
 state.sessionConflict = null;
+state.accountBlockedModal = null;
+state.confirmDeleteAction = null;
+state.confirmDeleteBill = null;
 state.headerModal = null;
 state.settingsOpen = false;
 state.selectedFlatId = null;
 state.editingBill = null;
 state.receiptBill = null;
+persistSession(null);
+renderApp();
+}
+async function handleBlockedAccountLogout() {
+const current = state.session;
+stopSessionMonitors();
+if (current) {
+await clearFirebaseActiveSession(current.id, current.username, current.sessionToken);
+}
+state.session = null;
+state.sessionConflict = null;
+state.accountBlockedModal = null;
+state.confirmDeleteAction = null;
+state.confirmDeleteBill = null;
+state.headerModal = null;
+state.settingsOpen = false;
+state.selectedFlatId = null;
+state.editingBill = null;
+state.receiptBill = null;
+state.loginError = ACCOUNT_BLOCKED_MESSAGE;
 persistSession(null);
 renderApp();
 }
@@ -3495,6 +4622,7 @@ elecRate: Number(elec.ratePerUnit) || 0,
 elecAdd: Number(elec.additionalCharge) || 0,
 elecPhoto: elec.photoUrl || "",
 elecPhotoDriveLink: elec.driveLink || elec.photoUrl || "",
+elecPhotoFileId: extractGoogleDriveFileId(elec.driveLink || elec.photoUrl),
 elecPhotoFile: null,
 pngPrev: Number(png.prevReading) || 0,
 pngCurr: Number(png.currentReading) || 0,
@@ -3502,6 +4630,7 @@ pngRate: Number(png.ratePerUnit) || 0,
 pngAdd: Number(png.additionalCharge) || 0,
 pngPhoto: png.photoUrl || "",
 pngPhotoDriveLink: png.driveLink || png.photoUrl || "",
+pngPhotoFileId: extractGoogleDriveFileId(png.driveLink || png.photoUrl),
 pngPhotoFile: null,
 waterPrev: Number(water.prevReading) || 0,
 waterCurr: Number(water.currentReading) || 0,
@@ -3509,16 +4638,20 @@ waterRate: Number(water.ratePerUnit) || 0,
 waterAdd: Number(water.additionalCharge) || 0,
 waterPhoto: water.photoUrl || "",
 waterPhotoDriveLink: water.driveLink || water.photoUrl || "",
+waterPhotoFileId: extractGoogleDriveFileId(water.driveLink || water.photoUrl),
 waterPhotoFile: null,
 paymentProofUrl: editingBill.paymentProofUrl || "",
 paymentProofDriveLink: editingBill.paymentProofDriveLink || editingBill.paymentProofUrl || "",
+paymentProofFileId: extractGoogleDriveFileId(editingBill.paymentProofDriveLink || editingBill.paymentProofUrl),
 uploadingSlot: "",
+deletingSlot: "",
 customChargeName: editingBill.customChargeName || "",
 customChargeType: editingBill.customChargeType || "add",
 customChargeAmount: Number(editingBill.customChargeAmount) || 0,
 lateFeeAmount: Number(editingBill.lateFeeAmount) || 0,
 carryType: editingBill.carryForwardType || "pending_due",
 carryAmount: Number(editingBill.carryForwardAmount) || 0,
+carryAmountEdited: false,
 totalPaid: Number(editingBill.totalAmountPaid) || 0,
 paymentDate: editingBill.paymentDate || editingBill.billingDate,
 paymentMode: editingBill.paymentMode || "UPI",
@@ -3547,6 +4680,7 @@ elecRate: resolvedRates.elec,
 elecAdd: 0,
 elecPhoto: "",
 elecPhotoDriveLink: "",
+elecPhotoFileId: "",
 elecPhotoFile: null,
 pngPrev: 0,
 pngCurr: 0,
@@ -3554,6 +4688,7 @@ pngRate: resolvedRates.png,
 pngAdd: 0,
 pngPhoto: "",
 pngPhotoDriveLink: "",
+pngPhotoFileId: "",
 pngPhotoFile: null,
 waterPrev: 0,
 waterCurr: 0,
@@ -3561,16 +4696,20 @@ waterRate: resolvedRates.water,
 waterAdd: 0,
 waterPhoto: "",
 waterPhotoDriveLink: "",
+waterPhotoFileId: "",
 waterPhotoFile: null,
 paymentProofUrl: "",
 paymentProofDriveLink: "",
+paymentProofFileId: "",
 uploadingSlot: "",
+deletingSlot: "",
 customChargeName: "",
 customChargeType: "add",
 customChargeAmount: 0,
 lateFeeAmount: 0,
 carryType: carryInfo.carryType,
 carryAmount: carryInfo.carryAmount,
+carryAmountEdited: false,
 totalPaid: 0,
 paymentDate: istToday,
 paymentMode: "UPI",
@@ -3727,10 +4866,15 @@ const d = state.calcDraft;
 const monthOptions = getMonthOptionsForBills(flatBills, d.billingMonthKey);
 const resolvedPrev = getResolvedFlatPrevReadings(flat, flatBills);
 const carryInfo = getPreviousCarryForwardForFlat(flat, flatBills, d.billingMonthKey);
+if (!state.editingBill && !d.carryAmountEdited) {
+const autoCarry = resolveAutoCarryState(carryInfo);
+d.carryType = autoCarry.carryType;
+d.carryAmount = autoCarry.carryAmount;
+}
 const totals = computeDraftTotals(d);
 const paidVal = Math.max(0, Number(d.totalPaid) || 0);
 const showCurrentAdvanceDue = paidVal > 0 || totals.closingBalance < 0;
-const carryOnlyVal = Number(d.carryAmount) || 0;
+const carryOnlyVal = Math.abs(Number(d.carryAmount) || 0);
 const meters = [
 {
 key: "elec",
@@ -3908,19 +5052,32 @@ ${iconHtml(m.icon, `h-4.5 w-4.5 ${m.iconCls}`)}
 ${iconHtml("check-circle-2", "h-3.5 w-3.5 shrink-0")}
 <span>${m.lastRecorded > 0 ? `Last recorded flat meter: ${m.lastRecorded} (${esc(flat.lastReadingMonth || "Saved")})` : `Flat meter reading record (${esc(flat.lastReadingMonth || "New")})`}</span>
 </div>
-<div class="pt-1 flex items-center justify-between gap-2">
-<label class="inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-white/10 hover:bg-white/20 px-3 py-1.5 text-xs font-semibold text-white cursor-pointer transition">
+<div class="pt-1 flex flex-wrap items-center justify-between gap-2">
+<label class="inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-white/10 hover:bg-white/20 px-3 py-1.5 text-xs font-semibold text-white cursor-pointer transition ${d.uploadingSlot === m.key || d.deletingSlot === m.key ? "opacity-60 pointer-events-none" : ""}">
 ${iconHtml(d.uploadingSlot === m.key ? "loader-2" : "camera", `h-3.5 w-3.5 ${d.uploadingSlot === m.key ? "animate-spin" : ""}`)}
-<span>${d.uploadingSlot === m.key ? "Uploading to Drive..." : "Sub-Meter Photo/Proof"}</span>
-<input type="file" accept="image/*" class="hidden" data-meter-upload="${m.key}" ${d.uploadingSlot === m.key ? "disabled" : ""} />
+<span>${d.uploadingSlot === m.key ? "Uploading..." : m.photo ? "Replace" : "Sub-Meter Photo/Proof"}</span>
+<input type="file" accept="image/*" class="hidden" data-meter-upload="${m.key}" ${d.uploadingSlot === m.key || d.deletingSlot === m.key ? "disabled" : ""} />
 </label>
 ${
-m.photo
-? `<div class="flex items-center gap-2">
-<a href="${esc(m.driveLink || m.photo)}" target="_blank" rel="noopener noreferrer" data-testid="meter-drive-link-${m.key}" class="text-[11px] font-semibold text-emerald-300 hover:underline">Drive</a>
-<img src="${esc(m.photo)}" alt="${m.title} meter proof" data-testid="meter-photo-preview-${m.key}" class="h-9 w-12 rounded-md object-cover border border-white/30" />
-</div>`
-: ""
+(() => {
+const displayMeterPhoto = m.photo ? (resolveRenterAvatarUrl(m.photo) || m.photo) : "";
+if (!displayMeterPhoto) return "";
+const isDeletingThis = d.deletingSlot === m.key;
+return `<div class="flex flex-wrap items-center gap-1.5" data-testid="meter-photo-actions-${m.key}">
+<button type="button" data-zoom-url="${esc(displayMeterPhoto)}" data-zoom-title="${esc(m.title)} Sub-Meter Photo" data-testid="meter-zoom-thumb-${m.key}" title="Click Photo to Zoom" class="relative h-9 w-12 shrink-0 rounded-md overflow-hidden border border-white/30 group cursor-pointer">
+<img src="${esc(displayMeterPhoto)}" alt="${m.title} meter proof" data-testid="meter-photo-preview-${m.key}" class="h-full w-full object-cover" />
+<span class="absolute inset-0 bg-slate-950/50 opacity-0 group-hover:opacity-100 flex items-center justify-center transition">${iconHtml("zoom-in", "h-3.5 w-3.5 text-white")}</span>
+</button>
+<button type="button" data-zoom-url="${esc(displayMeterPhoto)}" data-zoom-title="${esc(m.title)} Sub-Meter Photo" data-testid="meter-zoom-btn-${m.key}" title="Photo to Zoom" class="inline-flex items-center gap-1 rounded-lg border border-sky-400/40 bg-sky-500/20 hover:bg-sky-500/30 px-2 py-1 text-[11px] font-semibold text-sky-100 cursor-pointer transition whitespace-nowrap">
+${iconHtml("zoom-in", "h-3 w-3")}
+<span>Zoom</span>
+</button>
+<button type="button" data-calc-photo-delete="${m.key}" data-testid="meter-photo-delete-${m.key}" ${isDeletingThis ? "disabled" : ""} title="Delete Photo Permanently from Google Drive" class="inline-flex items-center gap-1 rounded-lg border border-rose-400/40 bg-rose-500/20 hover:bg-rose-500/30 px-2 py-1 text-[11px] font-semibold text-rose-200 cursor-pointer transition whitespace-nowrap disabled:opacity-60">
+${iconHtml(isDeletingThis ? "loader-2" : "trash-2", `h-3 w-3 ${isDeletingThis ? "animate-spin" : ""}`)}
+<span>${isDeletingThis ? "Deleting..." : "Delete Photo"}</span>
+</button>
+</div>`;
+})()
 }
 </div>
 </div>`
@@ -3965,19 +5122,32 @@ Net Additional: ${totals.netAdditional >= 0 ? "+" : "-"}₹${formatINR(Math.abs(
 <h4 class="text-sm font-bold text-white">Previous Carry Month Forward / Advance Due</h4>
 <span class="rounded-full border border-emerald-400/40 bg-emerald-500/20 px-2.5 py-0.5 text-[11px] font-bold text-emerald-200">Applied to Total</span>
 </div>
+${(() => {
+const carryAbs = Math.abs(Number(d.carryAmount) || 0);
+const isSettledCarry = carryAbs === 0;
+const autoCarryToneCls = isSettledCarry
+? "border-white/15 bg-white/5 text-slate-300"
+: d.carryType === "advance"
+? "border-sky-400/50 bg-sky-500/15 text-sky-200 font-semibold"
+: "border-amber-400/50 bg-amber-500/15 text-amber-200 font-semibold";
+return `
 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
 <div>
-<label class="block text-[11px] text-slate-300 mb-1">Carry Type</label>
-<select data-calc-field="carryType" class="w-full h-10 rounded-xl border border-white/20 bg-slate-900/80 px-3 text-sm text-white outline-none focus:border-[#007BFF]">
-<option value="pending_due" ${d.carryType === "pending_due" ? "selected" : ""} class="bg-slate-900">Pending Due (+)</option>
+<div class="h-5 flex items-center justify-between mb-1">
+<label for="calc-carry-type-select" class="block text-[11px] text-slate-300 leading-none">Carry Type</label>
+<span class="rounded bg-sky-500/20 border border-sky-400/30 px-1.5 py-0.5 text-[10px] font-bold uppercase leading-none tracking-wider text-sky-200">Auto</span>
+</div>
+<select id="calc-carry-type-select" data-calc-field="carryType" data-testid="calc-carry-type-select" disabled aria-readonly="true" title="Automatically selected from previous month balance (Due or Advance)" class="w-full h-10 appearance-none rounded-xl border px-3 text-sm outline-none cursor-not-allowed opacity-95 ${autoCarryToneCls}">
+<option value="pending_due" ${d.carryType !== "advance" ? "selected" : ""} class="bg-slate-900">${isSettledCarry ? "No Due / Advance (₹0)" : "Pending Due (+)"}</option>
 <option value="advance" ${d.carryType === "advance" ? "selected" : ""} class="bg-slate-900">Advance (-)</option>
 </select>
 </div>
 <div>
-<label class="block text-[11px] text-slate-300 mb-1">Carry Amount (₹)</label>
-<input type="number" min="0" data-calc-field="carryAmount" value="${d.carryAmount}" class="w-full h-10 rounded-xl border border-white/20 bg-slate-900/80 px-3 text-sm font-mono tabular-nums text-white outline-none focus:border-[#007BFF]" />
+<label class="h-5 flex items-center text-[11px] text-slate-300 mb-1 leading-none">Carry Amount (₹)</label>
+<input type="number" step="any" data-calc-field="carryAmount" data-testid="calc-carry-amount-input" value="${d.carryAmount}" class="w-full h-10 rounded-xl border border-white/20 bg-slate-900/80 px-3 text-sm font-mono tabular-nums text-white outline-none focus:border-[#007BFF]" />
 </div>
-</div>
+</div>`;
+})()}
 <p id="calc-carry-note" class="text-xs text-slate-300">
 ${
 carryInfo.reason === "vacant_or_left"
@@ -4017,18 +5187,31 @@ ${["UPI", "Cash", "Bank", "Split"].map((m) => `<option value="${m}" ${d.paymentM
 </div>
 </div>
 <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/15 bg-white/5 px-3.5 py-2.5">
-<label class="inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-white/10 hover:bg-white/20 px-3 py-1.5 text-xs font-semibold text-white cursor-pointer transition">
+<label class="inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-white/10 hover:bg-white/20 px-3 py-1.5 text-xs font-semibold text-white cursor-pointer transition ${d.uploadingSlot === "paymentProof" || d.deletingSlot === "paymentProof" ? "opacity-60 pointer-events-none" : ""}">
 ${iconHtml(d.uploadingSlot === "paymentProof" ? "loader-2" : "upload", `h-3.5 w-3.5 ${d.uploadingSlot === "paymentProof" ? "animate-spin" : ""}`)}
-<span>${d.uploadingSlot === "paymentProof" ? "Uploading Payment Proof to Drive..." : "Upload Payment Proof (Google Drive)"}</span>
-<input type="file" accept="image/*" class="hidden" data-payment-proof-upload="true" data-testid="payment-proof-upload-input" ${d.uploadingSlot === "paymentProof" ? "disabled" : ""} />
+<span>${d.uploadingSlot === "paymentProof" ? "Uploading Payment Proof to Drive..." : d.paymentProofUrl ? "Replace Proof" : "Upload Payment Proof (Google Drive)"}</span>
+<input type="file" accept="image/*" class="hidden" data-payment-proof-upload="true" data-testid="payment-proof-upload-input" ${d.uploadingSlot === "paymentProof" || d.deletingSlot === "paymentProof" ? "disabled" : ""} />
 </label>
 ${
-d.paymentProofUrl
-? `<div class="flex items-center gap-2.5">
-<a href="${esc(d.paymentProofDriveLink || d.paymentProofUrl)}" target="_blank" rel="noopener noreferrer" data-testid="payment-proof-drive-link" class="inline-flex items-center gap-1 text-xs font-semibold text-emerald-300 hover:underline">${iconHtml("external-link", "h-3 w-3")}<span>Saved on Drive</span></a>
-<img src="${esc(d.paymentProofUrl)}" alt="Payment proof" data-testid="payment-proof-preview" class="h-9 w-12 rounded-md object-cover border border-white/30" />
-</div>`
-: `<span class="text-[11px] text-slate-400">Uploaded strictly to Google Drive</span>`
+(() => {
+const displayProofPhoto = d.paymentProofUrl ? (resolveRenterAvatarUrl(d.paymentProofUrl) || d.paymentProofUrl) : "";
+if (!displayProofPhoto) return `<span class="text-[11px] text-slate-400">Uploaded strictly to Google Drive</span>`;
+const isDeletingProof = d.deletingSlot === "paymentProof";
+return `<div class="flex flex-wrap items-center gap-2" data-testid="payment-proof-actions">
+<button type="button" data-zoom-url="${esc(displayProofPhoto)}" data-zoom-title="Payment Proof" data-testid="payment-proof-zoom-thumb" title="Click Photo to Zoom" class="relative h-9 w-12 shrink-0 rounded-md overflow-hidden border border-white/30 group cursor-pointer">
+<img src="${esc(displayProofPhoto)}" alt="Payment proof" data-testid="payment-proof-preview" class="h-full w-full object-cover" />
+<span class="absolute inset-0 bg-slate-950/50 opacity-0 group-hover:opacity-100 flex items-center justify-center transition">${iconHtml("zoom-in", "h-3.5 w-3.5 text-white")}</span>
+</button>
+<button type="button" data-zoom-url="${esc(displayProofPhoto)}" data-zoom-title="Payment Proof" data-testid="payment-proof-zoom-btn" title="Photo to Zoom" class="inline-flex items-center gap-1 rounded-lg border border-sky-400/40 bg-sky-500/20 hover:bg-sky-500/30 px-2.5 py-1 text-[11px] font-semibold text-sky-100 cursor-pointer transition whitespace-nowrap">
+${iconHtml("zoom-in", "h-3 w-3")}
+<span>Zoom</span>
+</button>
+<button type="button" data-calc-photo-delete="paymentProof" data-testid="payment-proof-delete-btn" ${isDeletingProof ? "disabled" : ""} title="Delete Photo Permanently from Google Drive" class="inline-flex items-center gap-1 rounded-lg border border-rose-400/40 bg-rose-500/20 hover:bg-rose-500/30 px-2.5 py-1 text-[11px] font-semibold text-rose-200 cursor-pointer transition whitespace-nowrap disabled:opacity-60">
+${iconHtml(isDeletingProof ? "loader-2" : "trash-2", `h-3 w-3 ${isDeletingProof ? "animate-spin" : ""}`)}
+<span>${isDeletingProof ? "Deleting..." : "Delete Photo"}</span>
+</button>
+</div>`;
+})()
 }
 </div>
 <div id="calc-closing-box" class="rounded-xl border px-4 py-2.5 flex items-center justify-between text-sm font-bold font-mono tabular-nums ${
@@ -4518,19 +5701,6 @@ return `<option value="${esc(f.id)}">${esc(pr?.name)} — ${esc(f.flatName)} (${
 <button type="button" data-action="close-shift-modal" class="rounded-xl bg-white/10 px-4 py-2 text-xs font-semibold cursor-pointer">Cancel</button>
 <button type="button" data-action="confirm-shift-flat" class="rounded-xl bg-amber-500 hover:bg-amber-400 px-4 py-2 text-xs font-bold text-slate-950 cursor-pointer">Confirm Shift</button>
 </div>
-</div>
-</div>`
-: ""
-}
-${
-state.profileZoomPhoto
-? `<div data-action="close-zoom" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/90 backdrop-blur-md p-6">
-<div class="relative max-w-3xl w-full rounded-2xl border border-white/20 bg-slate-900 p-4" onclick="event.stopPropagation()">
-<div class="flex items-center justify-between mb-3">
-<span class="text-sm font-bold text-white">${esc(state.profileZoomPhoto.title)}</span>
-<button type="button" data-action="close-zoom" class="p-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white cursor-pointer">${iconHtml("x", "h-4 w-4")}</button>
-</div>
-<img src="${esc(state.profileZoomPhoto.url)}" alt="${esc(state.profileZoomPhoto.title)}" class="max-h-[75vh] w-full object-contain rounded-xl" />
 </div>
 </div>`
 : ""
@@ -5264,19 +6434,20 @@ return `<button type="button" data-reg-role="${k}" class="rounded-xl border px-3
 ${
 filtered
 .map((u) => {
+const isSelfAccount = isSameUserAccount(state.session, u);
 const badge = u.isBlocked ? "BLOCKED" : u.role === "renter" ? "RENTER (AADHAAR-ISOLATED)" : u.role.toUpperCase();
 const bCls = u.isBlocked ? "bg-rose-500/25 text-rose-200 border border-rose-400/40" : u.role === "admin" ? "bg-blue-500/25 text-blue-200 border border-blue-400/40" : "bg-amber-500/25 text-amber-200 border border-amber-400/40";
 return `
-<div class="rounded-2xl border border-white/15 bg-slate-950/75 p-4 space-y-3">
+<div class="rounded-2xl border border-white/15 bg-slate-950/75 p-4 space-y-3" data-testid="user-card-${esc(u.id)}">
 <div class="flex items-start justify-between gap-2">
-<div><div class="text-sm font-extrabold text-white">${esc(u.name)}</div><div class="text-xs font-mono text-sky-300">@${esc(u.username)} ${u.email ? `· ${esc(u.email)}` : ""}</div></div>
+<div><div class="text-sm font-extrabold text-white">${esc(u.name)} ${isSelfAccount ? `<span class="ml-1.5 rounded-md bg-emerald-500/20 border border-emerald-400/40 px-1.5 py-0.5 text-[10px] font-bold text-emerald-200">YOU</span>` : ""}</div><div class="text-xs font-mono text-sky-300">@${esc(u.username)} ${u.email ? `· ${esc(u.email)}` : ""}</div></div>
 <span class="rounded-lg px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${bCls}">${badge}</span>
 </div>
 <div class="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-[11px] text-slate-300"><span class="font-bold text-slate-200">Assigned Scope:</span> ${esc([u.assignedProperty || "General", u.assignedFlat || "Unit", u.aadhaar || "No Aadhaar", u.renterId || u.userId].join(" - "))}</div>
 <div class="flex flex-wrap items-center gap-2 pt-1">
 <button type="button" data-edit-user="${esc(u.id)}" class="inline-flex items-center gap-1 rounded-lg border border-white/20 bg-white/10 hover:bg-white/20 px-3 py-1.5 text-xs font-semibold text-white cursor-pointer">${iconHtml("pencil", "h-3.5 w-3.5")}<span>Edit ID</span></button>
-<button type="button" data-toggle-block="${esc(u.id)}" class="inline-flex items-center gap-1 rounded-lg border px-3 py-1.5 text-xs font-semibold cursor-pointer ${u.isBlocked ? "border-emerald-400/40 bg-emerald-500/20 text-emerald-200 hover:bg-emerald-500/30" : "border-amber-400/40 bg-amber-500/20 text-amber-200 hover:bg-amber-500/30"}">${iconHtml("ban", "h-3.5 w-3.5")}<span>${u.isBlocked ? "Unblock" : "Block"}</span></button>
-<button type="button" data-delete-user="${esc(u.id)}" class="inline-flex items-center gap-1 rounded-lg border border-rose-400/40 bg-rose-500/20 hover:bg-rose-500/30 px-3 py-1.5 text-xs font-semibold text-rose-200 cursor-pointer">${iconHtml("trash-2", "h-3.5 w-3.5")}<span>Delete</span></button>
+${isSelfAccount ? "" : `<button type="button" data-toggle-block="${esc(u.id)}" data-testid="toggle-block-btn-${esc(u.id)}" class="inline-flex items-center gap-1 rounded-lg border px-3 py-1.5 text-xs font-semibold cursor-pointer ${u.isBlocked ? "border-emerald-400/40 bg-emerald-500/20 text-emerald-200 hover:bg-emerald-500/30" : "border-amber-400/40 bg-amber-500/20 text-amber-200 hover:bg-amber-500/30"}">${iconHtml("ban", "h-3.5 w-3.5")}<span>${u.isBlocked ? "Unblock" : "Block"}</span></button>`}
+${isSelfAccount ? "" : `<button type="button" data-delete-user="${esc(u.id)}" data-testid="delete-user-btn-${esc(u.id)}" class="inline-flex items-center gap-1 rounded-lg border border-rose-400/40 bg-rose-500/20 hover:bg-rose-500/30 px-3 py-1.5 text-xs font-semibold text-rose-200 cursor-pointer">${iconHtml("trash-2", "h-3.5 w-3.5")}<span>Delete</span></button>`}
 </div>
 </div>`;
 })
@@ -5381,11 +6552,7 @@ content = `
 <option value="">Select Property to Delete...</option>
 ${props.map((p) => `<option value="${esc(p.id)}" ${state.deletePropId === p.id ? "selected" : ""}>${esc(p.name)} (${flats.filter((f) => f.propertyId === p.id).length} Flats)</option>`).join("")}
 </select>
-${
-state.confirmDeleteType === "property" && state.deletePropId
-? `<div class="flex items-center gap-2"><button type="button" data-action="confirm-del-prop" class="flex-1 h-10 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs font-bold text-white cursor-pointer">Confirm Permanent Wipe</button><button type="button" data-action="cancel-del" class="h-10 rounded-xl bg-white/10 px-3 text-xs font-semibold cursor-pointer">Cancel</button></div>`
-: `<button type="button" ${!state.deletePropId ? "disabled" : ""} data-action="ask-del-prop" class="w-full h-10 rounded-xl bg-rose-600/85 hover:bg-rose-600 disabled:opacity-40 text-xs font-bold text-white cursor-pointer">Delete Entire Property</button>`
-}
+<button type="button" ${!state.deletePropId ? "disabled" : ""} data-action="ask-del-prop" data-testid="delete-prop-btn" class="w-full h-10 rounded-xl bg-rose-600/85 hover:bg-rose-600 disabled:opacity-40 text-xs font-bold text-white cursor-pointer">Delete Entire Property</button>
 </div>
 <div class="rounded-2xl border border-amber-500/40 bg-amber-950/25 p-5 space-y-4">
 <div class="flex items-center gap-2 text-amber-300 font-extrabold text-sm">${iconHtml("alert-triangle", "h-5 w-5")}<span>Option B: Delete Single Flat</span></div>
@@ -5394,11 +6561,7 @@ state.confirmDeleteType === "property" && state.deletePropId
 <option value="">Select Flat to Delete...</option>
 ${flats.map((f) => { const p = props.find((pr) => pr.id === f.propertyId); return `<option value="${esc(f.id)}" ${state.deleteFlatId === f.id ? "selected" : ""}>${esc(p?.name || "")} — ${esc(f.flatName)} (${esc(f.renterName || "Vacant")})</option>`; }).join("")}
 </select>
-${
-state.confirmDeleteType === "flat" && state.deleteFlatId
-? `<div class="flex items-center gap-2"><button type="button" data-action="confirm-del-flat" class="flex-1 h-10 rounded-xl bg-amber-600 hover:bg-amber-500 text-xs font-bold text-white cursor-pointer">Confirm Flat Wipe</button><button type="button" data-action="cancel-del" class="h-10 rounded-xl bg-white/10 px-3 text-xs font-semibold cursor-pointer">Cancel</button></div>`
-: `<button type="button" ${!state.deleteFlatId ? "disabled" : ""} data-action="ask-del-flat" class="w-full h-10 rounded-xl bg-amber-600/85 hover:bg-amber-600 disabled:opacity-40 text-xs font-bold text-white cursor-pointer">Delete Single Flat</button>`
-}
+<button type="button" ${!state.deleteFlatId ? "disabled" : ""} data-action="ask-del-flat" data-testid="delete-flat-btn" class="w-full h-10 rounded-xl bg-amber-600/85 hover:bg-amber-600 disabled:opacity-40 text-xs font-bold text-white cursor-pointer">Delete Single Flat</button>
 </div>
 </div>`;
 }
@@ -6155,6 +7318,103 @@ return `
 </div>
 </div>`;
 }
+function renderPhotoZoomModal() {
+if (!state.profileZoomPhoto) return "";
+return `
+<div data-action="close-zoom" data-zoom-backdrop="true" data-testid="photo-zoom-modal" role="dialog" aria-modal="true" class="fixed inset-0 z-[90] flex items-center justify-center bg-slate-950/85 backdrop-blur-md p-4 sm:p-6">
+<div data-zoom-card="true" class="relative max-w-3xl w-full rounded-2xl border border-slate-200 bg-white p-4 shadow-2xl">
+<div class="flex items-center justify-between gap-3 mb-3">
+<span class="text-sm font-bold text-slate-900 truncate" data-testid="photo-zoom-title">${esc(state.profileZoomPhoto.title || "Photo Preview")}</span>
+<button type="button" data-action="close-zoom" data-testid="photo-zoom-close-btn" aria-label="Close Zoom Preview" class="p-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer transition">${iconHtml("x", "h-4 w-4")}</button>
+</div>
+<div class="rounded-xl bg-slate-100 overflow-hidden flex items-center justify-center">
+<img src="${esc(state.profileZoomPhoto.url)}" alt="${esc(state.profileZoomPhoto.title || "Photo Preview")}" data-testid="photo-zoom-img" class="max-h-[75vh] w-full object-contain rounded-xl" />
+</div>
+</div>
+</div>`;
+}
+function renderAccountBlockedModal() {
+if (!state.accountBlockedModal) return "";
+return `
+<div role="alertdialog" aria-modal="true" aria-labelledby="account-blocked-title" aria-describedby="account-blocked-desc" data-testid="account-blocked-modal" class="fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/90 backdrop-blur-lg p-4 select-none">
+<div class="w-full max-w-md rounded-3xl border border-rose-500/50 bg-slate-900 text-white shadow-[0_28px_90px_rgba(0,0,0,0.9)] overflow-hidden">
+<div class="flex items-center gap-3 border-b border-white/15 bg-rose-500/20 px-6 py-4">
+<div class="h-11 w-11 rounded-2xl bg-rose-500/25 border border-rose-400/40 flex items-center justify-center shrink-0">${iconHtml("ban", "h-5 w-5 text-rose-300")}</div>
+<div>
+<h2 id="account-blocked-title" class="text-lg font-extrabold text-white">Account Blocked</h2>
+<p class="text-[11px] font-mono text-rose-200">Security Enforcement · @${esc(state.accountBlockedModal.username || "")}</p>
+</div>
+</div>
+<div class="px-6 py-5 space-y-5">
+<p id="account-blocked-desc" class="text-sm leading-relaxed text-slate-200">Your account has been blocked by an administrator. Click OK to sign out.</p>
+<button type="button" data-action="account-blocked-ok" data-testid="account-blocked-ok-btn" class="w-full h-11 rounded-xl bg-rose-600 hover:bg-rose-500 text-sm font-bold text-white shadow-lg shadow-rose-600/30 cursor-pointer transition">OK</button>
+</div>
+</div>
+</div>`;
+}
+function openDeleteConfirmModal(config) {
+state.confirmDeleteAction = config;
+state.confirmDeleteBill = config && config.kind === "bill" ? config.bill : null;
+renderApp();
+}
+function renderDeleteBillConfirmModal() {
+const activeReq =
+state.confirmDeleteAction ||
+(state.confirmDeleteBill
+? {
+kind: "bill",
+title: "Delete This Bill?",
+bill: state.confirmDeleteBill,
+}
+: null);
+if (!activeReq) return "";
+const bill = activeReq.bill || null;
+const flat = bill && bill.flatId ? state.workspace.flats.find((f) => f.id === bill.flatId) : null;
+const flatLabel = bill ? bill.flatName || flat?.flatName || "" : "";
+const monthLabel = bill ? bill.billingMonth || bill.billingMonthKey || "" : "";
+const renterLabel = bill ? bill.renterName || flat?.renterName || "" : "";
+const amountLabel =
+bill && Number.isFinite(Number(bill.grandTotalBilled))
+? `₹${formatINR(bill.grandTotalBilled)}`
+: "";
+const modalTitle = activeReq.title || "Confirm Deletion";
+const summaryRows = Array.isArray(activeReq.summaryRows)
+? activeReq.summaryRows.filter((r) => r && r.value)
+: [
+monthLabel ? { label: "Billing Month", value: monthLabel } : null,
+flatLabel || renterLabel
+? { label: "Flat / Renter", value: [flatLabel, renterLabel].filter(Boolean).join(" — ") }
+: null,
+amountLabel ? { label: "Grand Total", value: amountLabel, highlight: true } : null,
+].filter(Boolean);
+return `
+<div data-action="cancel-delete-bill" data-delete-bill-backdrop="true" data-testid="delete-bill-confirm-modal" role="alertdialog" aria-modal="true" aria-labelledby="kh-del-bill-title" aria-describedby="kh-del-bill-desc" class="fixed inset-0 z-[95] flex items-center justify-center bg-slate-950/80 backdrop-blur-md p-4">
+<div data-delete-bill-card="true" class="w-full max-w-md rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-2xl overflow-hidden">
+<div class="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
+<div class="flex items-center gap-3">
+<div class="h-10 w-10 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">${iconHtml("alert-triangle", "h-5 w-5")}</div>
+<div>
+<h3 id="kh-del-bill-title" class="text-base font-extrabold text-slate-900">${esc(modalTitle)}</h3>
+<p class="text-xs font-medium text-slate-500">Confirmation required before deleting</p>
+</div>
+</div>
+<button type="button" data-action="cancel-delete-bill" data-testid="delete-bill-close-btn" aria-label="Close confirmation dialog" class="p-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 cursor-pointer transition">${iconHtml("x", "h-4 w-4")}</button>
+</div>
+<div class="px-5 py-4 space-y-3">
+<p id="kh-del-bill-desc" class="text-sm font-semibold text-slate-800 leading-relaxed">Are you sure you want to delete this?</p>
+${activeReq.detail ? `<p class="text-xs text-slate-600 leading-relaxed">${esc(activeReq.detail)}</p>` : ""}
+${summaryRows.length > 0 ? `
+<div class="rounded-xl border border-rose-200 bg-rose-50/70 px-3.5 py-2.5 text-xs space-y-1">
+${summaryRows.map((row) => `<div class="flex items-center justify-between gap-2"><span class="text-slate-600 font-medium">${esc(row.label)}</span><span class="${row.highlight ? "font-extrabold text-rose-700" : "font-bold text-slate-900"} truncate">${esc(row.value)}</span></div>`).join("")}
+</div>` : ""}
+</div>
+<div class="flex items-center justify-end gap-2.5 border-t border-slate-100 bg-slate-50 px-5 py-3.5">
+<button type="button" data-action="cancel-delete-bill" data-testid="cancel-delete-bill-btn" class="h-10 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 px-4 text-xs sm:text-sm font-bold text-slate-700 cursor-pointer transition">Cancel</button>
+<button type="button" data-action="confirm-delete-bill" data-testid="confirm-delete-bill-btn" class="inline-flex items-center gap-1.5 h-10 rounded-xl bg-rose-600 hover:bg-rose-700 px-4 text-xs sm:text-sm font-bold text-white shadow-sm shadow-rose-600/25 cursor-pointer transition">${iconHtml("trash-2", "h-4 w-4")}<span>Yes, Delete</span></button>
+</div>
+</div>
+</div>`;
+}
 async function openReceiptModal(rawBill) {
 const bill = getImmutableReceiptData(rawBill);
 state.receiptBill = bill;
@@ -6301,6 +7561,7 @@ document.body.style.backgroundColor = isFlatFullScreen ? "#ffffff" : "#020617";
 const mainHtml = isFlatFullScreen
 ? renderInsideFlatView(activeProp, activeFlat)
 : renderPropertyAndFlatView();
+document.body.style.overflow = state.accountBlockedModal ? "hidden" : "";
 root.innerHTML = `
 <div class="kh-app-shell relative min-h-screen w-full ${isFlatFullScreen ? "overflow-x-clip bg-white text-slate-900" : `overflow-x-hidden ${resolvedTheme === "light" ? "theme-light text-slate-900" : "theme-dark text-white"}`}" data-theme="${resolvedTheme}" data-theme-preference="${state.activeTheme}">
 ${
@@ -6309,11 +7570,14 @@ isFlatFullScreen
 : `<div id="kh-dashboard-bg" data-testid="dashboard-background-image" class="fixed inset-0 -z-20 bg-cover bg-center bg-no-repeat" style="background-image:url('${esc(bgUrl)}');filter:none;backdrop-filter:none;-webkit-backdrop-filter:none" aria-hidden="true"></div>
 ${renderTopHeader(pnl)}`
 }
-<main id="kh-main-content" class="${isFlatFullScreen ? "w-full max-w-none min-h-screen p-0 m-0 bg-white" : "mx-auto max-w-[1440px] px-4 sm:px-6 pt-5 pb-14"}">${mainHtml}</main>
+<main id="kh-main-content" class="${isFlatFullScreen ? "w-full max-w-none min-h-screen p-0 m-0 bg-white" : "mx-auto max-w-[1440px] px-4 sm:px-6 pt-5 pb-14"} ${state.accountBlockedModal ? "pointer-events-none select-none" : ""}">${mainHtml}</main>
 ${renderHeaderModals()}
 ${renderSettingsModal()}
 ${renderReceiptModal()}
+${renderPhotoZoomModal()}
+${renderDeleteBillConfirmModal()}
 ${renderSessionConflictModal()}
+${renderAccountBlockedModal()}
 <div id="kh-toast-host"></div>
 </div>`;
 renderToast();
@@ -6402,6 +7666,13 @@ if (state.headerModal === "addRenter") updateUniqueIdUI();
 document.addEventListener("click", async (e) => {
 const target = e.target;
 if (!(target instanceof Element)) return;
+if (state.accountBlockedModal) {
+const okBtn = target.closest('[data-action="account-blocked-ok"]');
+if (okBtn) {
+await handleBlockedAccountLogout();
+}
+return;
+}
 // Close plus dropdown on outside click
 if (state.plusMenuOpen && !target.closest("#kh-plus-menu-wrap")) {
 state.plusMenuOpen = false;
@@ -6482,8 +7753,13 @@ return;
 const rowDelBillBtn = target.closest("[data-delete-bill]");
 if (rowDelBillBtn) {
 const bid = rowDelBillBtn.getAttribute("data-delete-bill");
-commitWorkspace((prev) => ({ ...prev, bills: prev.bills.filter((b) => b.id !== bid) }), "delete_bill", { billId: bid });
-showToast("Bill deleted from Apps Script ledger.");
+const bill = state.workspace.bills.find((b) => b.id === bid);
+openDeleteConfirmModal({
+kind: "bill",
+title: "Delete This Bill?",
+detail: "This will permanently remove the bill from the billing history and Apps Script ledger.",
+bill: bill || { id: bid },
+});
 return;
 }
 // Open receipt
@@ -6591,13 +7867,23 @@ const meterName = which === "elec" ? "Electricity" : which === "png" ? "PNG Gas"
 showToast(`${meterName} Prev Reading saved for ${monthLabel} only. Previous & upcoming months unchanged.`);
 return;
 }
-// Remove split installment
+// Remove split installment (with confirmation popup)
 const remInst = target.closest("[data-remove-inst]");
 if (remInst && state.calcDraft) {
 const id = remInst.getAttribute("data-remove-inst");
-state.calcDraft.installments = state.calcDraft.installments.filter((i) => i.id !== id);
-state.calcDraft.totalPaid = sumSplitInstallments(state.calcDraft.installments);
-renderApp();
+const inst = (state.calcDraft.installments || []).find((i) => i.id === id);
+openDeleteConfirmModal({
+kind: "installment",
+title: "Delete Split Installment?",
+detail: "This installment will be removed from the split payment list.",
+installmentId: id,
+summaryRows: inst
+? [
+{ label: "Amount", value: `₹${formatINR(inst.amount)}`, highlight: true },
+{ label: "Mode / Date", value: `${inst.mode || "UPI"} · ${inst.date || ""}` },
+]
+: [],
+});
 return;
 }
 // Profile payment mode toggle
@@ -6616,13 +7902,23 @@ state.profileDraft.bhk[key] = Math.max(0, Number(state.profileDraft.bhk[key] || 
 renderApp();
 return;
 }
-// Remove family member
+// Remove family member (with confirmation popup)
 const remFm = target.closest("[data-remove-fm]");
 if (remFm && state.profileDraft) {
 const id = remFm.getAttribute("data-remove-fm");
-state.profileDraft.familyMembers = (state.profileDraft.familyMembers || []).filter((m) => m.id !== id);
-state.profileDraft.totalFamilyMembers = Math.max(1, state.profileDraft.familyMembers.length + 1);
-renderApp();
+const fm = (state.profileDraft.familyMembers || []).find((m) => m.id === id);
+openDeleteConfirmModal({
+kind: "family_member",
+title: "Delete Family Member?",
+detail: "This family member entry will be removed from the tenant profile.",
+familyMemberId: id,
+summaryRows: fm
+? [
+{ label: "Member Name", value: fm.name || "" },
+{ label: "Relation", value: fm.relation || "Family" },
+]
+: [],
+});
 return;
 }
 // Zoom photo
@@ -6728,6 +8024,10 @@ if (tbBtn) {
 const uid = tbBtn.getAttribute("data-toggle-block");
 const u = state.users.find((x) => x.id === uid);
 if (u) {
+if (isSameUserAccount(state.session, u)) {
+showToast("You cannot block your own currently logged-in account.");
+return;
+}
 const nextBlocked = !u.isBlocked;
 state.users = state.users.map((x) => (x.id === uid ? { ...x, isBlocked: nextBlocked } : x));
 saveLocalFallback(STORAGE_KEYS.LOCAL_USERS, state.users);
@@ -6740,11 +8040,23 @@ return;
 const duBtn = target.closest("[data-delete-user]");
 if (duBtn) {
 const uid = duBtn.getAttribute("data-delete-user");
-state.users = state.users.filter((x) => x.id !== uid);
-saveLocalFallback(STORAGE_KEYS.LOCAL_USERS, state.users);
-await deleteFirebaseUser(uid);
-showToast("User permanently deleted from Firebase Firestore.");
-renderApp();
+const u = state.users.find((x) => x.id === uid);
+if (u && isSameUserAccount(state.session, u)) {
+showToast("You cannot delete your own currently logged-in account.");
+return;
+}
+openDeleteConfirmModal({
+kind: "user",
+title: "Delete User Account?",
+detail: "This user ID will be permanently deleted from Firebase Firestore.",
+userId: uid,
+summaryRows: u
+? [
+{ label: "Full Name", value: u.name || "" },
+{ label: "Username / Role", value: `@${u.username || ""} (${String(u.role || "").toUpperCase()})` },
+]
+: [],
+});
 return;
 }
 const ebBtn = target.closest("[data-edit-bill]");
@@ -6769,15 +8081,31 @@ return;
 const dbBtn = target.closest("[data-delete-bill]");
 if (dbBtn) {
 const bid = dbBtn.getAttribute("data-delete-bill");
-commitWorkspace((prev) => ({ ...prev, bills: prev.bills.filter((b) => b.id !== bid) }), "delete_bill", { billId: bid });
-showToast("Bill deleted from Apps Script ledger.");
+const bill = state.workspace.bills.find((b) => b.id === bid);
+openDeleteConfirmModal({
+kind: "bill",
+title: "Delete This Bill?",
+detail: "This will permanently remove the bill from the billing history and Apps Script ledger.",
+bill: bill || { id: bid },
+});
 return;
 }
 const deBtn = target.closest("[data-delete-expense]");
 if (deBtn) {
 const eid = deBtn.getAttribute("data-delete-expense");
-commitWorkspace((prev) => ({ ...prev, expenses: prev.expenses.filter((x) => x.id !== eid) }), "delete_expense", { expenseId: eid });
-showToast("Expense removed & Live P&L recalculated.");
+const exp = (state.workspace.expenses || []).find((x) => x.id === eid);
+openDeleteConfirmModal({
+kind: "expense",
+title: "Delete Logged Expense?",
+detail: "This expense entry will be removed and Live P&L will be recalculated.",
+expenseId: eid,
+summaryRows: exp
+? [
+{ label: "Expense Title", value: exp.title || "" },
+{ label: "Amount", value: `₹${formatINR(exp.amount)}`, highlight: true },
+]
+: [],
+});
 return;
 }
 const diBtn = target.closest("[data-drive-interval]");
@@ -6852,58 +8180,48 @@ return;
 const docDeleteBtn = target.closest("[data-doc-delete]");
 if (docDeleteBtn && state.profileDraft) {
 const key = docDeleteBtn.getAttribute("data-doc-delete");
-const urlField = key === "aadhaarFront" ? "aadhaarFrontUrl" : key === "aadhaarBack" ? "aadhaarBackUrl" : "renterPhotoUrl";
-const fileField = key === "aadhaarFront" ? "aadhaarFrontFile" : key === "aadhaarBack" ? "aadhaarBackFile" : "renterPhotoFile";
 const docLabel = key === "aadhaarFront" ? "Aadhaar Front" : key === "aadhaarBack" ? "Aadhaar Back" : "Renter Photo";
 const flat = state.workspace.flats.find((f) => f.id === state.selectedFlatId);
-const prop = flat ? state.workspace.properties.find((p) => p.id === flat.propertyId) : null;
-state.profileDraft[urlField] = "";
-state.profileDraft[fileField] = null;
-if (flat) {
-const d = state.profileDraft;
-const updatedFlat = {
-...flat,
-renterName: d.renterName,
-mobileNumber: d.mobileNumber,
-altMobileNumber: d.altMobileNumber,
-aadhaarNumber: d.aadhaarNumber,
-address: d.address,
-rentPaymentMode: d.rentPaymentMode,
-totalFamilyMembers: d.totalFamilyMembers,
-familyMembers: d.familyMembers,
-renterStatus: d.renterStatus,
-joinDate: d.joinDate,
-endDate: d.endDate,
-[urlField]: "",
-};
-state.workspace = {
-...state.workspace,
-flats: state.workspace.flats.map((f) => (f.id === flat.id ? updatedFlat : f)),
-};
-submitFormDataToAppsScript(
-buildRenterFormData({
-flat: updatedFlat,
-prop,
-isNewAssignment: false,
-})
-).catch(() => {});
-submitFormDataToAppsScript(buildFlatFormData(updatedFlat)).catch(() => {});
-syncRenterDocumentUrlsToFirestore(
-{
-flatId: updatedFlat.id,
-flatName: updatedFlat.flatName,
-propertyId: updatedFlat.propertyId,
-uniqueId: updatedFlat.uniqueId || updatedFlat.renterId || "",
-renterId: updatedFlat.renterId || updatedFlat.uniqueId || "",
-renterName: updatedFlat.renterName || "",
-changes: { [urlField]: "" },
-},
-prop?.name || ""
-).catch(() => {});
-state.lastSheetSyncMs = Date.now();
+openDeleteConfirmModal({
+kind: "kyc_photo",
+title: `Delete ${docLabel}?`,
+detail: "This will remove the photo from Firebase/Sheets and permanently delete the image file from Google Drive.",
+docKey: key,
+docLabel,
+summaryRows: [
+{ label: "Document", value: docLabel },
+flat ? { label: "Flat / Renter", value: [flat.flatName, flat.renterName].filter(Boolean).join(" — ") } : null,
+].filter(Boolean),
+});
+return;
 }
-renderApp();
-showToast(`${docLabel} deleted.`);
+const calcPhotoDeleteBtn = target.closest("[data-calc-photo-delete]");
+if (calcPhotoDeleteBtn && state.calcDraft) {
+const slot = calcPhotoDeleteBtn.getAttribute("data-calc-photo-delete");
+const d = state.calcDraft;
+const isPaymentProof = slot === "paymentProof";
+const urlKey = isPaymentProof ? "paymentProofUrl" : `${slot}Photo`;
+const driveLinkKey = isPaymentProof ? "paymentProofDriveLink" : `${slot}PhotoDriveLink`;
+const fileIdKey = isPaymentProof ? "paymentProofFileId" : `${slot}PhotoFileId`;
+const rawUrl = String(d[urlKey] || "").trim();
+const driveLink = String(d[driveLinkKey] || rawUrl).trim();
+const storedFileId = String(d[fileIdKey] || "").trim();
+if (!rawUrl && !driveLink && !storedFileId) return;
+const slotLabel = isPaymentProof
+? "Payment Proof Photo"
+: slot === "elec"
+? "Electricity Sub-Meter Photo"
+: slot === "png"
+? "PNG Gas Sub-Meter Photo"
+: "Water Sub-Meter Photo";
+openDeleteConfirmModal({
+kind: "calc_photo",
+title: `Delete ${slotLabel}?`,
+detail: "This will remove the photo from the bill and permanently delete the image file from Google Drive.",
+slot,
+slotLabel,
+summaryRows: [{ label: "Photo Type", value: slotLabel }],
+});
 return;
 }
 // Generic named actions
@@ -6915,6 +8233,8 @@ state.selectedFlatId = null;
 state.editingBill = null;
 state.calcDraft = null;
 state.profileDraft = null;
+state.confirmDeleteBill = null;
+state.confirmDeleteAction = null;
 renderApp();
 } else if (action === "open-search") {
 state.searchOpen = true;
@@ -6946,6 +8266,8 @@ renderApp();
 await handleLogout();
 } else if (action === "conflict-ok") {
 handleConflictLogout();
+} else if (action === "account-blocked-ok") {
+await handleBlockedAccountLogout();
 } else if (action === "cancel-edit-bill") {
 state.editingBill = null;
 state.calcDraft = null;
@@ -7233,8 +8555,245 @@ actionEl.disabled = false;
 }
 }
 } else if (action === "close-zoom") {
+if (actionEl.hasAttribute("data-zoom-backdrop") && target.closest("[data-zoom-card]")) return;
 state.profileZoomPhoto = null;
 renderApp();
+} else if (action === "cancel-delete-bill") {
+if (actionEl.hasAttribute("data-delete-bill-backdrop") && target.closest("[data-delete-bill-card]")) return;
+state.confirmDeleteBill = null;
+state.confirmDeleteAction = null;
+renderApp();
+} else if (action === "confirm-delete-bill") {
+const req =
+state.confirmDeleteAction ||
+(state.confirmDeleteBill ? { kind: "bill", bill: state.confirmDeleteBill } : null);
+state.confirmDeleteBill = null;
+state.confirmDeleteAction = null;
+if (!req) {
+renderApp();
+return;
+}
+if (req.kind === "bill") {
+const bid = req.bill?.id;
+if (bid) {
+const targetBill = state.workspace.bills.find((b) => b.id === bid) || req.bill;
+const billPhotoUrls = [
+targetBill?.electricity?.photoUrl,
+targetBill?.electricity?.driveLink,
+targetBill?.pngGas?.photoUrl,
+targetBill?.pngGas?.driveLink,
+targetBill?.water?.photoUrl,
+targetBill?.water?.driveLink,
+targetBill?.paymentProofUrl,
+targetBill?.paymentProofDriveLink,
+].filter(Boolean);
+const uniqueDriveIds = Array.from(new Set(billPhotoUrls.map((u) => extractGoogleDriveFileId(u)).filter(Boolean)));
+for (const fid of uniqueDriveIds) {
+deletePhotoFromGoogleDrive({ fileId: fid }).catch(() => {});
+}
+if (state.editingBill && state.editingBill.id === bid) {
+state.editingBill = null;
+state.calcDraft = null;
+}
+if (state.receiptBill && state.receiptBill.id === bid) {
+state.receiptBill = null;
+}
+commitWorkspace((prev) => ({ ...prev, bills: prev.bills.filter((b) => b.id !== bid) }), "delete_bill", { billId: bid });
+showToast("Bill deleted from Apps Script ledger.");
+} else {
+renderApp();
+}
+} else if (req.kind === "kyc_photo" && state.profileDraft) {
+const key = req.docKey;
+const urlField = key === "aadhaarFront" ? "aadhaarFrontUrl" : key === "aadhaarBack" ? "aadhaarBackUrl" : "renterPhotoUrl";
+const fileField = key === "aadhaarFront" ? "aadhaarFrontFile" : key === "aadhaarBack" ? "aadhaarBackFile" : "renterPhotoFile";
+const docLabel = req.docLabel || (key === "aadhaarFront" ? "Aadhaar Front" : key === "aadhaarBack" ? "Aadhaar Back" : "Renter Photo");
+const flat = state.workspace.flats.find((f) => f.id === state.selectedFlatId);
+const prop = flat ? state.workspace.properties.find((p) => p.id === flat.propertyId) : null;
+const previousUrl = String(state.profileDraft[urlField] || flat?.[urlField] || "").trim();
+state.profileDraft[urlField] = "";
+state.profileDraft[fileField] = null;
+if (flat) {
+const d = state.profileDraft;
+const updatedFlat = {
+...flat,
+renterName: d.renterName,
+mobileNumber: d.mobileNumber,
+altMobileNumber: d.altMobileNumber,
+aadhaarNumber: d.aadhaarNumber,
+address: d.address,
+rentPaymentMode: d.rentPaymentMode,
+totalFamilyMembers: d.totalFamilyMembers,
+familyMembers: d.familyMembers,
+renterStatus: d.renterStatus,
+joinDate: d.joinDate,
+endDate: d.endDate,
+[urlField]: "",
+};
+state.workspace = {
+...state.workspace,
+flats: state.workspace.flats.map((f) => (f.id === flat.id ? updatedFlat : f)),
+};
+submitFormDataToAppsScript(
+buildRenterFormData({
+flat: updatedFlat,
+prop,
+isNewAssignment: false,
+})
+).catch(() => {});
+submitFormDataToAppsScript(buildFlatFormData(updatedFlat)).catch(() => {});
+syncRenterDocumentUrlsToFirestore(
+{
+flatId: updatedFlat.id,
+flatName: updatedFlat.flatName,
+propertyId: updatedFlat.propertyId,
+uniqueId: updatedFlat.uniqueId || updatedFlat.renterId || "",
+renterId: updatedFlat.renterId || updatedFlat.uniqueId || "",
+renterName: updatedFlat.renterName || "",
+changes: { [urlField]: "" },
+driveFileIds: { [urlField]: "" },
+},
+prop?.name || ""
+).catch(() => {});
+state.lastSheetSyncMs = Date.now();
+}
+renderApp();
+if (previousUrl) {
+const delRes = await deletePhotoFromGoogleDrive({ fileUrl: previousUrl, driveLink: previousUrl });
+if (delRes.ok && !delRes.skippedDrive) {
+showToast(`${docLabel} permanently deleted from Google Drive & Firebase.`);
+} else {
+showToast(`${docLabel} deleted.`);
+}
+} else {
+showToast(`${docLabel} deleted.`);
+}
+} else if (req.kind === "calc_photo" && state.calcDraft) {
+const slot = req.slot;
+const d = state.calcDraft;
+const isPaymentProof = slot === "paymentProof";
+const urlKey = isPaymentProof ? "paymentProofUrl" : `${slot}Photo`;
+const driveLinkKey = isPaymentProof ? "paymentProofDriveLink" : `${slot}PhotoDriveLink`;
+const fileIdKey = isPaymentProof ? "paymentProofFileId" : `${slot}PhotoFileId`;
+const fileKey = isPaymentProof ? null : `${slot}PhotoFile`;
+const rawUrl = String(d[urlKey] || "").trim();
+const driveLink = String(d[driveLinkKey] || rawUrl).trim();
+const storedFileId = String(d[fileIdKey] || "").trim();
+d.deletingSlot = slot;
+renderApp();
+try {
+const delRes = await deletePhotoFromGoogleDrive({
+fileId: storedFileId,
+fileUrl: rawUrl,
+driveLink,
+});
+const errMsg = String(delRes.error || "");
+const unsupportedAction = /unsupported action/i.test(errMsg);
+if (!delRes.ok && !unsupportedAction) {
+showToast(errMsg || "Failed to delete photo from Google Drive.");
+return;
+}
+if (state.calcDraft === d) {
+d[urlKey] = "";
+d[driveLinkKey] = "";
+d[fileIdKey] = "";
+if (fileKey) d[fileKey] = null;
+}
+if (state.editingBill) {
+const bill = state.editingBill;
+const updatedRaw = { ...getImmutableReceiptData(bill) };
+if (isPaymentProof) {
+updatedRaw.paymentProofUrl = "";
+updatedRaw.paymentProofDriveLink = "";
+} else {
+const meterProp = slot === "elec" ? "electricity" : slot === "png" ? "pngGas" : "water";
+updatedRaw[meterProp] = {
+...(updatedRaw[meterProp] || {}),
+photoUrl: "",
+driveLink: "",
+};
+}
+const nextBill = createImmutableBillSnapshot(updatedRaw);
+state.editingBill = nextBill;
+state.workspace = {
+...state.workspace,
+bills: state.workspace.bills.map((b) => (b.id === nextBill.id ? nextBill : b)),
+};
+const flat = state.workspace.flats.find((f) => f.id === state.selectedFlatId);
+submitFormDataToAppsScript(buildBillFormData({ bill: nextBill, flat })).catch(() => {});
+}
+if (unsupportedAction) {
+showToast("Photo removed from form. Redeploy Apps Script (Code_2dc45edd.gs) for permanent Google Drive deletion.");
+} else if (delRes.skippedDrive) {
+showToast("Photo removed.");
+} else {
+showToast("Photo permanently deleted from Google Drive.");
+}
+} finally {
+if (state.calcDraft) state.calcDraft.deletingSlot = "";
+renderApp();
+}
+} else if (req.kind === "user" && req.userId) {
+const uid = req.userId;
+state.users = state.users.filter((x) => x.id !== uid);
+saveLocalFallback(STORAGE_KEYS.LOCAL_USERS, state.users);
+await deleteFirebaseUser(uid);
+showToast("User permanently deleted from Firebase Firestore.");
+renderApp();
+} else if (req.kind === "expense" && req.expenseId) {
+const eid = req.expenseId;
+commitWorkspace((prev) => ({ ...prev, expenses: prev.expenses.filter((x) => x.id !== eid) }), "delete_expense", { expenseId: eid });
+showToast("Expense removed & Live P&L recalculated.");
+} else if (req.kind === "installment" && state.calcDraft && req.installmentId) {
+const id = req.installmentId;
+state.calcDraft.installments = state.calcDraft.installments.filter((i) => i.id !== id);
+state.calcDraft.totalPaid = sumSplitInstallments(state.calcDraft.installments);
+renderApp();
+showToast("Split installment deleted.");
+} else if (req.kind === "family_member" && state.profileDraft && req.familyMemberId) {
+const id = req.familyMemberId;
+state.profileDraft.familyMembers = (state.profileDraft.familyMembers || []).filter((m) => m.id !== id);
+state.profileDraft.totalFamilyMembers = Math.max(1, state.profileDraft.familyMembers.length + 1);
+renderApp();
+showToast("Family member deleted.");
+} else if (req.kind === "background_photo") {
+const prevBgUrl = String(state.draftBgUrl || state.backgroundConfig?.imageUrl || "").trim();
+const cfg = { imageUrl: DEFAULT_LUXURY_BG_URL, fileName: "luxury_modern_house_hd.jpg", locked: true, updatedAtMs: Date.now(), updatedBy: state.session?.name || "Admin" };
+state.backgroundConfig = cfg;
+state.draftBgUrl = cfg.imageUrl;
+state.draftBgName = cfg.fileName;
+await saveFirebaseBackground(cfg);
+if (prevBgUrl && prevBgUrl !== DEFAULT_LUXURY_BG_URL) {
+await deletePhotoFromGoogleDrive({ fileUrl: prevBgUrl, driveLink: prevBgUrl }).catch(() => {});
+}
+showToast("Custom background deleted from Firebase & Google Drive — restored default HD background.");
+renderApp();
+} else if (req.kind === "property" && req.propertyId) {
+const pid = req.propertyId;
+state.deletePropId = "";
+state.confirmDeleteType = null;
+if (state.selectedPropertyId === pid) { state.selectedPropertyId = null; state.selectedFlatId = null; }
+commitWorkspace((prev) => ({
+...prev,
+properties: prev.properties.filter((p) => p.id !== pid),
+flats: prev.flats.filter((f) => f.propertyId !== pid),
+bills: prev.bills.filter((b) => b.propertyId !== pid),
+}), "delete_property", { propertyId: pid });
+showToast("Property, all flats & bills permanently deleted.");
+} else if (req.kind === "flat" && req.flatId) {
+const fid = req.flatId;
+state.deleteFlatId = "";
+state.confirmDeleteType = null;
+if (state.selectedFlatId === fid) state.selectedFlatId = null;
+commitWorkspace((prev) => ({
+...prev,
+flats: prev.flats.filter((f) => f.id !== fid),
+bills: prev.bills.filter((b) => b.flatId !== fid),
+}), "delete_flat", { flatId: fid });
+showToast("Flat unit permanently deleted.");
+} else {
+renderApp();
+}
 } else if (action === "close-rh-view") {
 state.rhViewingProfile = null;
 renderApp();
@@ -7273,13 +8832,13 @@ state.editingUser = null;
 showToast("User record updated in Firebase.");
 renderApp();
 } else if (action === "reset-bg") {
-const cfg = { imageUrl: DEFAULT_LUXURY_BG_URL, fileName: "luxury_modern_house_hd.jpg", locked: true, updatedAtMs: Date.now(), updatedBy: state.session?.name || "Admin" };
-state.backgroundConfig = cfg;
-state.draftBgUrl = cfg.imageUrl;
-state.draftBgName = cfg.fileName;
-await saveFirebaseBackground(cfg);
-showToast("Custom background deleted — restored default HD house background.");
-renderApp();
+const currentBgName = state.draftBgName || state.backgroundConfig?.fileName || "Custom Background";
+openDeleteConfirmModal({
+kind: "background_photo",
+title: "Delete Custom Home Background?",
+detail: "This will remove the custom background from Firebase and Google Drive and restore the default HD house background.",
+summaryRows: [{ label: "Current File", value: currentBgName }],
+});
 } else if (action === "save-bg") {
 const cfg = { imageUrl: state.draftBgUrl || DEFAULT_LUXURY_BG_URL, fileName: state.draftBgName || "custom_bg.jpg", locked: true, updatedAtMs: Date.now(), updatedBy: state.session?.name || "Admin" };
 state.backgroundConfig = cfg;
@@ -7287,11 +8846,33 @@ await saveFirebaseBackground(cfg);
 showToast("HD Home Background saved to Firebase & applied.");
 renderApp();
 } else if (action === "ask-del-prop") {
-state.confirmDeleteType = "property";
-renderApp();
+if (!state.deletePropId) return;
+const prop = state.workspace.properties.find((p) => p.id === state.deletePropId);
+const flatCnt = state.workspace.flats.filter((f) => f.propertyId === state.deletePropId).length;
+openDeleteConfirmModal({
+kind: "property",
+title: "Delete Entire Property?",
+detail: "This will permanently cascade-delete the selected property, all flats inside it, and all associated billing records from Google Sheets.",
+propertyId: state.deletePropId,
+summaryRows: [
+{ label: "Property", value: prop?.name || state.deletePropId },
+{ label: "Included Units", value: `${flatCnt} Flats & All Bills`, highlight: true },
+],
+});
 } else if (action === "ask-del-flat") {
-state.confirmDeleteType = "flat";
-renderApp();
+if (!state.deleteFlatId) return;
+const flat = state.workspace.flats.find((f) => f.id === state.deleteFlatId);
+const prop = flat ? state.workspace.properties.find((p) => p.id === flat.propertyId) : null;
+openDeleteConfirmModal({
+kind: "flat",
+title: "Delete Single Flat?",
+detail: "This will permanently delete the selected flat unit and its billing ledger from Google Sheets.",
+flatId: state.deleteFlatId,
+summaryRows: [
+{ label: "Flat Unit", value: [prop?.name, flat?.flatName].filter(Boolean).join(" — ") || state.deleteFlatId },
+{ label: "Current Tenant", value: flat?.renterName || "Vacant" },
+],
+});
 } else if (action === "cancel-del") {
 state.confirmDeleteType = null;
 renderApp();
@@ -7433,7 +9014,20 @@ const d = state.calcDraft;
 const totals = computeDraftTotals(d);
 const paidVal = Math.max(0, Number(d.totalPaid) || 0);
 const showCurrentAdvanceDue = paidVal > 0 || totals.closingBalance < 0;
-const carryOnlyVal = Number(d.carryAmount) || 0;
+const carryOnlyVal = Math.abs(Number(d.carryAmount) || 0);
+const carrySelectEl = document.getElementById("calc-carry-type-select");
+if (carrySelectEl instanceof HTMLSelectElement) {
+const isSettledCarry = carryOnlyVal === 0;
+carrySelectEl.value = isSettledCarry ? "pending_due" : (d.carryType === "advance" ? "advance" : "pending_due");
+const pendingOpt = carrySelectEl.querySelector('option[value="pending_due"]');
+if (pendingOpt) pendingOpt.textContent = isSettledCarry ? "No Due / Advance (₹0)" : "Pending Due (+)";
+const autoCarryToneCls = isSettledCarry
+? "border-white/15 bg-white/5 text-slate-300"
+: d.carryType === "advance"
+? "border-sky-400/50 bg-sky-500/15 text-sky-200 font-semibold"
+: "border-amber-400/50 bg-amber-500/15 text-amber-200 font-semibold";
+carrySelectEl.className = `w-full h-10 appearance-none rounded-xl border px-3 text-sm outline-none cursor-not-allowed opacity-95 ${autoCarryToneCls}`;
+}
 const badgeEl = document.getElementById("calc-live-badge");
 if (badgeEl) badgeEl.textContent = `New Month Calculation ₹${formatINR(totals.grandTotalBilled)}`;
 const gtEl = document.getElementById("calc-grand-total");
@@ -7492,7 +9086,15 @@ const errSlot = document.getElementById("kh-login-error-slot");
 if (errSlot) errSlot.innerHTML = "";
 if (!state.loginVerifying && state.loginUsername.trim() && state.loginPassword) {
 const check = evaluateAdminLogin(state.users, state.loginUsername, state.loginPassword);
-if (check.allowed) handleLogin(state.loginUsername, state.loginPassword);
+if (check.allowed) {
+handleLogin(state.loginUsername, state.loginPassword);
+} else if (check.blocked) {
+state.loginError = check.error || ACCOUNT_BLOCKED_MESSAGE;
+if (errSlot) {
+errSlot.innerHTML = `<div role="alert" data-testid="login-error" class="flex items-center justify-center gap-2 rounded-2xl border border-rose-400/50 bg-rose-950/75 px-4 py-2.5 text-sm font-semibold text-rose-100 shadow-lg">${iconHtml("shield-alert", "h-4 w-4 shrink-0 text-rose-300")}<span>${esc(state.loginError)}</span></div>`;
+refreshIcons();
+}
+}
 }
 return;
 }
@@ -7549,6 +9151,22 @@ return;
 const calcField = el.getAttribute("data-calc-field");
 if (calcField && state.calcDraft) {
 state.calcDraft[calcField] = el.value;
+if (calcField === "carryAmount") {
+state.calcDraft.carryAmountEdited = true;
+const rawCarryNum = Number(el.value);
+const flat = state.workspace.flats.find((f) => f.id === state.calcDraft.flatId);
+const flatBills = flat ? state.workspace.bills.filter((b) => b.flatId === flat.id) : [];
+const carryInfo = getPreviousCarryForwardForFlat(flat, flatBills, state.calcDraft.billingMonthKey);
+if (Number.isFinite(rawCarryNum) && rawCarryNum < 0) {
+state.calcDraft.carryType = "advance";
+} else if (!Number.isFinite(rawCarryNum) || rawCarryNum === 0) {
+state.calcDraft.carryType = "pending_due";
+} else if (carryInfo?.sourceBill && carryInfo.carryAmount > 0) {
+state.calcDraft.carryType = carryInfo.carryType;
+} else {
+state.calcDraft.carryType = "pending_due";
+}
+}
 if (calcField === "billingMonthKey") {
 state.calcDraft.billingMonth = formatMonthLabel(el.value);
 const flat = state.workspace.flats.find((f) => f.id === state.calcDraft.flatId);
@@ -7556,6 +9174,7 @@ const flatBills = flat ? state.workspace.bills.filter((b) => b.flatId === flat.i
 const carryInfo = getPreviousCarryForwardForFlat(flat, flatBills, el.value);
 state.calcDraft.carryType = carryInfo.carryType;
 state.calcDraft.carryAmount = carryInfo.carryAmount;
+state.calcDraft.carryAmountEdited = false;
 }
 updateCalcLiveSummaryDOM();
 return;
@@ -7631,6 +9250,7 @@ const flatBills = flat ? state.workspace.bills.filter((b) => b.flatId === flat.i
 const carryInfo = getPreviousCarryForwardForFlat(flat, flatBills, nextKey);
 state.calcDraft.carryType = carryInfo.carryType;
 state.calcDraft.carryAmount = carryInfo.carryAmount;
+state.calcDraft.carryAmountEdited = false;
 const nextRentInfo = getResolvedFlatRentForMonth(flat, nextKey, flatBills);
 state.calcDraft.baseRent = nextRentInfo.amount;
 state.calcEditingBaseRent = false;
@@ -7657,6 +9277,14 @@ const calcField = el.getAttribute("data-calc-field");
 if (state.calcDraft && calcField) {
 state.calcDraft[calcField] = el.value;
 }
+if (calcField === "carryAmount" && state.calcDraft) {
+const rawCarryNum = Number(el.value);
+if (Number.isFinite(rawCarryNum) && rawCarryNum < 0) {
+state.calcDraft.carryType = "advance";
+state.calcDraft.carryAmount = Math.abs(roundMoney(rawCarryNum));
+el.value = String(state.calcDraft.carryAmount);
+}
+}
 if (calcField === "billingMonthKey" && state.calcDraft) {
 state.calcDraft.billingMonth = formatMonthLabel(el.value);
 const flat = state.workspace.flats.find((f) => f.id === state.calcDraft.flatId);
@@ -7664,6 +9292,7 @@ const flatBills = flat ? state.workspace.bills.filter((b) => b.flatId === flat.i
 const carryInfo = getPreviousCarryForwardForFlat(flat, flatBills, el.value);
 state.calcDraft.carryType = carryInfo.carryType;
 state.calcDraft.carryAmount = carryInfo.carryAmount;
+state.calcDraft.carryAmountEdited = false;
 }
 if (el instanceof HTMLSelectElement) {
 renderApp();
@@ -7720,6 +9349,7 @@ if (meterUpload && el.files?.[0] && state.calcDraft) {
 const file = el.files[0];
 const flat = state.workspace.flats.find((f) => f.id === state.selectedFlatId);
 const slotKey = meterUpload === "elec" || meterUpload === "electricity" ? "elec" : meterUpload === "png" ? "png" : "water";
+const prevFileId = String(state.calcDraft[`${slotKey}PhotoFileId`] || extractGoogleDriveFileId(state.calcDraft[`${slotKey}PhotoDriveLink`] || state.calcDraft[`${slotKey}Photo`]) || "");
 state.calcDraft.uploadingSlot = slotKey;
 renderApp();
 showToast(`Uploading ${slotKey.toUpperCase()} meter photo to Google Drive...`);
@@ -7736,15 +9366,22 @@ return;
 if (slotKey === "elec") {
 state.calcDraft.elecPhoto = uploaded.directUrl || uploaded.fileUrl;
 state.calcDraft.elecPhotoDriveLink = uploaded.fileUrl || uploaded.directUrl;
+state.calcDraft.elecPhotoFileId = uploaded.fileId || extractGoogleDriveFileId(uploaded.fileUrl || uploaded.directUrl);
 state.calcDraft.elecPhotoFile = null;
 } else if (slotKey === "png") {
 state.calcDraft.pngPhoto = uploaded.directUrl || uploaded.fileUrl;
 state.calcDraft.pngPhotoDriveLink = uploaded.fileUrl || uploaded.directUrl;
+state.calcDraft.pngPhotoFileId = uploaded.fileId || extractGoogleDriveFileId(uploaded.fileUrl || uploaded.directUrl);
 state.calcDraft.pngPhotoFile = null;
 } else {
 state.calcDraft.waterPhoto = uploaded.directUrl || uploaded.fileUrl;
 state.calcDraft.waterPhotoDriveLink = uploaded.fileUrl || uploaded.directUrl;
+state.calcDraft.waterPhotoFileId = uploaded.fileId || extractGoogleDriveFileId(uploaded.fileUrl || uploaded.directUrl);
 state.calcDraft.waterPhotoFile = null;
+}
+const newFileId = String(uploaded.fileId || extractGoogleDriveFileId(uploaded.fileUrl || uploaded.directUrl) || "");
+if (prevFileId && prevFileId !== newFileId) {
+deletePhotoFromGoogleDrive({ fileId: prevFileId }).catch(() => {});
 }
 showToast("Sub-Meter photo uploaded to Google Drive.");
 } catch (err) {
@@ -7759,6 +9396,7 @@ return;
 if (el.getAttribute("data-payment-proof-upload") && el.files?.[0] && state.calcDraft) {
 const file = el.files[0];
 const flat = state.workspace.flats.find((f) => f.id === state.selectedFlatId);
+const prevProofFileId = String(state.calcDraft.paymentProofFileId || extractGoogleDriveFileId(state.calcDraft.paymentProofDriveLink || state.calcDraft.paymentProofUrl) || "");
 state.calcDraft.uploadingSlot = "paymentProof";
 renderApp();
 showToast("Uploading payment proof to Google Drive...");
@@ -7774,6 +9412,11 @@ return;
 }
 state.calcDraft.paymentProofUrl = uploaded.directUrl || uploaded.fileUrl;
 state.calcDraft.paymentProofDriveLink = uploaded.fileUrl || uploaded.directUrl;
+state.calcDraft.paymentProofFileId = uploaded.fileId || extractGoogleDriveFileId(uploaded.fileUrl || uploaded.directUrl);
+const newProofFileId = String(uploaded.fileId || extractGoogleDriveFileId(uploaded.fileUrl || uploaded.directUrl) || "");
+if (prevProofFileId && prevProofFileId !== newProofFileId) {
+deletePhotoFromGoogleDrive({ fileId: prevProofFileId }).catch(() => {});
+}
 showToast("Payment proof uploaded to Google Drive.");
 } catch (err) {
 showToast(err instanceof Error ? err.message : "Payment proof upload to Google Drive failed.");
@@ -8378,9 +10021,20 @@ state.systemDark = ev.matches;
 if (state.activeTheme === "system") renderApp();
 });
 }
-// Cross-tab single-device detection
+// Cross-tab single-device detection & live cross-tab block enforcement
 window.addEventListener("storage", (ev) => {
-if (ev.key !== STORAGE_KEYS.ACTIVE_SESSION_REGISTRY || !ev.newValue || !state.session) return;
+if (!state.session) return;
+if (ev.key === STORAGE_KEYS.LOCAL_USERS && ev.newValue) {
+try {
+const updatedUsers = JSON.parse(ev.newValue);
+if (Array.isArray(updatedUsers)) {
+state.users = updatedUsers;
+checkActiveSessionBlockedAgainstUsers(updatedUsers);
+}
+} catch {}
+return;
+}
+if (ev.key !== STORAGE_KEYS.ACTIVE_SESSION_REGISTRY || !ev.newValue) return;
 try {
 const registry = JSON.parse(ev.newValue);
 const entry = registry[normalizeSessionKey(state.session.username)];
@@ -8397,6 +10051,9 @@ window.localStorage.removeItem("kirayahub_part_b_workspace_v3");
 // Live Firebase Admins listener (shared with Site 1)
 subscribeFirebaseAdmins((liveAdmins) => {
 state.users = liveAdmins;
+if (!checkActiveSessionBlockedAgainstUsers(liveAdmins) && state.settingsOpen) {
+renderApp();
+}
 });
 // Initial parallel sync from Firebase + live Google Sheets rows
 const [users, logs, bg, wsRes] = await Promise.all([
@@ -8414,11 +10071,24 @@ applyLiveWorkspace(wsRes.data);
 } else {
 applyLiveWorkspace(EMPTY_WORKSPACE);
 }
+checkActiveSessionBlockedAgainstUsers(state.users);
 renderApp();
+document.addEventListener("keydown", (ev) => {
+if (state.accountBlockedModal) {
+ev.preventDefault();
+ev.stopPropagation();
+return;
+}
+if (ev.key === "Escape" && (state.confirmDeleteBill || state.confirmDeleteAction)) {
+state.confirmDeleteBill = null;
+state.confirmDeleteAction = null;
+renderApp();
+}
+});
 // Re-sync directly from Google Sheets when returning to the tab so manual sheet deletions reflect immediately
 const syncOnFocus = () => {
-if (!state.session) return;
-if (state.headerModal || state.settingsOpen || state.calcDraft || state.profileDraft) return;
+if (!state.session || state.accountBlockedModal) return;
+if (state.headerModal || state.settingsOpen || state.calcDraft || state.profileDraft || state.confirmDeleteBill || state.confirmDeleteAction) return;
 if (Date.now() - state.lastSheetSyncMs < 5000) return;
 refreshWorkspaceFromSheets(true);
 };
@@ -8430,7 +10100,18 @@ if (state.session) {
 startSessionMonitors();
 }
 }
-bootstrap();
+if (document.readyState === "loading") {
+document.addEventListener("DOMContentLoaded", () => {
+bootstrap().catch((err) => {
+console.error("KirayaHub bootstrap error:", err);
+});
+});
+} else {
+bootstrap().catch((err) => {
+console.error("KirayaHub bootstrap error:", err);
+});
+}
+})();
 </script>
 </body>
 </html>
