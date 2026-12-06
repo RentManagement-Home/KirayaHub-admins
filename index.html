@@ -4638,7 +4638,7 @@ error: `Google Apps Script returned an unexpected response (HTTP ${res.status}).
 };
 }
 if (json.ok === false) {
-return { ok: false, error: json.error || "Apps Script returned an error." };
+return { ok: false, code: json.code || "", error: json.error || "Apps Script returned an error." };
 }
 return { ok: true, data: json.data ?? json };
 } catch (err) {
@@ -4884,10 +4884,14 @@ appendFormField(fd, "archivedAadhaarBackUrl", safeRemoteUrl(archived.aadhaarBack
 }
 return fd;
 }
-function buildBillFormData({ bill, flat = null, files = {} }) {
+function buildBillFormData({ bill, flat = null, files = {}, isEdit = false }) {
 const fd = new FormData();
 appendFormField(fd, "formType", "Bills");
 appendFormField(fd, "folderId", GOOGLE_DRIVE_FOLDER_ID);
+if (isEdit) {
+appendFormField(fd, "allowEdit", "true");
+appendFormField(fd, "isEdit", "true");
+}
 appendFormField(fd, "id", bill.id);
 appendFormField(fd, "propertyId", bill.propertyId || "");
 appendFormField(fd, "propertyName", bill.propertyName || "");
@@ -4947,9 +4951,11 @@ appendFormField(fd, "upiDisplayName", bill.upiDisplayName || "");
 appendFormField(fd, "ownerPhone", bill.ownerPhone || "");
 appendFormField(fd, "createdAtMs", bill.createdAtMs || Date.now());
 appendFormField(fd, "locked", "true");
+if (!isEdit) {
 appendFormField(fd, "electricityFixedRate", Number(flat?.electricityFixedRate ?? elec.ratePerUnit) || 0);
 appendFormField(fd, "pngFixedRate", Number(flat?.pngFixedRate ?? png.ratePerUnit) || 0);
 appendFormField(fd, "waterFixedRate", Number(flat?.waterFixedRate ?? water.ratePerUnit) || 0);
+}
 const insts = Array.isArray(bill.installments) ? bill.installments : [];
 appendFormField(fd, "installment_count", insts.length);
 insts.forEach((inst, idx) => {
@@ -6545,6 +6551,7 @@ selectedFlatId: null,
 flatActiveTab: "calculation",
 historyPage: 1,
 editingBill: null,
+editingBillOriginTab: null,
 receiptBill: null,
 receiptQrUrl: "",
 receiptWhatsAppMenuOpen: false,
@@ -7652,6 +7659,21 @@ flatBills.find(
 );
 }
 function resolveCalcMonthState(flat, flatBills, targetMonthKey, editingBill) {
+const normTarget = extractMonthKeyFromDate(targetMonthKey) || String(targetMonthKey || "").trim();
+if (
+editingBill &&
+(!flat?.id || !editingBill.flatId || String(editingBill.flatId) === String(flat.id))
+) {
+const editKey = resolveBillMonthKey(editingBill) || extractMonthKeyFromDate(editingBill.billingMonthKey) || "";
+if (!normTarget || editKey === normTarget) {
+return {
+mode: "saved_editing",
+existingBill: editingBill,
+isReadOnlyLocked: false,
+isEditingSaved: true,
+};
+}
+}
 const existingBill = findSavedBillForMonth(flat, flatBills, targetMonthKey);
 if (!existingBill) {
 return {
@@ -7661,7 +7683,7 @@ isReadOnlyLocked: false,
 isEditingSaved: false,
 };
 }
-const isUnlockedForEdit = Boolean(editingBill && editingBill.id === existingBill.id);
+const isUnlockedForEdit = Boolean(editingBill && String(editingBill.id) === String(existingBill.id));
 if (isUnlockedForEdit) {
 return {
 mode: "saved_editing",
@@ -7683,19 +7705,243 @@ const flat = state.workspace.flats.find((f) => f.id === state.calcDraft.flatId);
 const flatBills = flat ? state.workspace.bills.filter((b) => b.flatId === flat.id) : [];
 return resolveCalcMonthState(flat, flatBills, state.calcDraft.billingMonthKey, state.editingBill).isReadOnlyLocked;
 }
-function buildCalcDraftFromSavedBill(flat, savedBill, fallbackMonthKey, unlockedForEdit) {
-const elec = savedBill.electricity || {};
-const png = savedBill.pngGas || {};
-const water = savedBill.water || {};
-const mk = resolveBillMonthKey(savedBill) || extractMonthKeyFromDate(savedBill.billingMonthKey) || extractMonthKeyFromDate(fallbackMonthKey) || fallbackMonthKey;
+function markCalcFieldTouched(field) {
+if (!state.calcDraft || !field) return;
+if (!state.calcDraft.touchedFields || typeof state.calcDraft.touchedFields !== "object") {
+state.calcDraft.touchedFields = {};
+}
+state.calcDraft.touchedFields[field] = true;
+}
+function mergeEditedBillRecord({ originalBill, draft, touchedFields = {} }) {
+const orig = getImmutableReceiptData(originalBill || {});
+const touched = touchedFields && typeof touchedFields === "object" ? touchedFields : {};
+const toNum = (v, fb = 0) => {
+const n = Number(v);
+return Number.isFinite(n) ? n : fb;
+};
+const numChanged = (key, origVal, draftVal) =>
+Boolean(touched[key]) || roundMoney(toNum(draftVal, origVal)) !== roundMoney(toNum(origVal, 0));
+const strChanged = (key, origVal, draftVal) =>
+Boolean(touched[key]) || String(draftVal ?? "") !== String(origVal ?? "");
+const origElec = orig.electricity || {};
+const origPng = orig.pngGas || {};
+const origWater = orig.water || {};
+const nextBaseRent = numChanged("baseRent", orig.baseRent, draft.baseRent)
+? Math.max(0, roundMoney(toNum(draft.baseRent, orig.baseRent)))
+: roundMoney(toNum(orig.baseRent, 0));
+const buildMeter = (prefix, origM) => {
+const prevKey = `${prefix}Prev`;
+const currKey = `${prefix}Curr`;
+const rateKey = `${prefix}Rate`;
+const addKey = `${prefix}Add`;
+const photoKey = `${prefix}Photo`;
+const prevChanged = numChanged(prevKey, origM.prevReading, draft[prevKey]);
+const currChanged = numChanged(currKey, origM.currentReading, draft[currKey]);
+const rateChanged = numChanged(rateKey, origM.ratePerUnit, draft[rateKey]);
+const addChanged = numChanged(addKey, origM.additionalCharge, draft[addKey]);
+const photoChanged = strChanged(photoKey, origM.photoUrl || "", draft[photoKey] || "");
+const prevReading = prevChanged ? toNum(draft[prevKey], origM.prevReading) : toNum(origM.prevReading, 0);
+const currentReading = currChanged ? toNum(draft[currKey], origM.currentReading) : toNum(origM.currentReading, 0);
+const ratePerUnit = rateChanged ? toNum(draft[rateKey], origM.ratePerUnit) : toNum(origM.ratePerUnit, 0);
+const additionalCharge = addChanged ? toNum(draft[addKey], origM.additionalCharge) : toNum(origM.additionalCharge, 0);
+const anyCalcChanged = prevChanged || currChanged || rateChanged || addChanged;
+const computed = anyCalcChanged
+? computeUtilityCharge(prevReading, currentReading, ratePerUnit, additionalCharge)
+: { units: toNum(origM.units, 0), charge: roundMoney(toNum(origM.charge, 0)) };
 return {
-flatId: flat.id,
-editingBillId: unlockedForEdit ? savedBill.id : null,
-savedBillId: savedBill.id,
+changed: anyCalcChanged,
+data: {
+prevReading,
+currentReading,
+units: computed.units,
+ratePerUnit,
+additionalCharge,
+charge: computed.charge,
+photoUrl: photoChanged ? String(draft[photoKey] || "") : String(origM.photoUrl || ""),
+driveLink: photoChanged
+? String(draft[`${prefix}PhotoDriveLink`] || draft[photoKey] || "")
+: String(origM.driveLink || origM.photoUrl || ""),
+},
+};
+};
+const elecRes = buildMeter("elec", origElec);
+const pngRes = buildMeter("png", origPng);
+const waterRes = buildMeter("water", origWater);
+const customNameChanged = strChanged("customChargeName", orig.customChargeName || "", draft.customChargeName || "");
+const customTypeChanged = strChanged("customChargeType", orig.customChargeType || "add", draft.customChargeType || "add");
+const customAmtChanged = numChanged("customChargeAmount", orig.customChargeAmount, draft.customChargeAmount);
+const lateFeeChanged = numChanged("lateFeeAmount", orig.lateFeeAmount, draft.lateFeeAmount);
+const carryAmtChanged =
+Boolean(touched.carryAmount) ||
+Boolean(draft.carryAmountEdited) ||
+roundMoney(Math.abs(toNum(draft.carryAmount, orig.carryForwardAmount))) !==
+roundMoney(Math.abs(toNum(orig.carryForwardAmount, 0)));
+const carryTypeChanged =
+Boolean(touched.carryType) ||
+Boolean(draft.carryAmountEdited) ||
+String(draft.carryType || "pending_due") !== String(orig.carryForwardType || "pending_due");
+const nextCustomName = customNameChanged ? String(draft.customChargeName || "") : String(orig.customChargeName || "");
+const nextCustomType = customTypeChanged
+? (draft.customChargeType === "deduct" ? "deduct" : "add")
+: (orig.customChargeType === "deduct" ? "deduct" : "add");
+const nextCustomAmt = customAmtChanged
+? Math.max(0, roundMoney(toNum(draft.customChargeAmount, orig.customChargeAmount)))
+: Math.max(0, roundMoney(toNum(orig.customChargeAmount, 0)));
+const nextLateFee = lateFeeChanged
+? Math.max(0, roundMoney(toNum(draft.lateFeeAmount, orig.lateFeeAmount)))
+: Math.max(0, roundMoney(toNum(orig.lateFeeAmount, 0)));
+const nextCarryType = carryTypeChanged
+? (draft.carryType === "advance" ? "advance" : "pending_due")
+: (orig.carryForwardType === "advance" ? "advance" : "pending_due");
+const nextCarryAmt = carryAmtChanged
+? Math.abs(roundMoney(toNum(draft.carryAmount, orig.carryForwardAmount)))
+: Math.abs(roundMoney(toNum(orig.carryForwardAmount, 0)));
+const additionalChanged = customTypeChanged || customAmtChanged || lateFeeChanged;
+const signedCustom = nextCustomType === "deduct" ? -nextCustomAmt : nextCustomAmt;
+const nextNetAdditional = additionalChanged
+? roundMoney(signedCustom + nextLateFee)
+: roundMoney(toNum(orig.netAdditional, signedCustom + nextLateFee));
+const grandTotalInputsChanged =
+numChanged("baseRent", orig.baseRent, draft.baseRent) ||
+elecRes.changed ||
+pngRes.changed ||
+waterRes.changed ||
+additionalChanged ||
+carryAmtChanged ||
+carryTypeChanged;
+const signedCarry = nextCarryType === "advance" ? -nextCarryAmt : nextCarryAmt;
+const nextGrandTotal = grandTotalInputsChanged
+? roundMoney(
+nextBaseRent +
+elecRes.data.charge +
+pngRes.data.charge +
+waterRes.data.charge +
+nextNetAdditional +
+signedCarry
+)
+: roundMoney(toNum(orig.grandTotalBilled, 0));
+const totalPaidChanged = numChanged("totalPaid", orig.totalAmountPaid, draft.totalPaid);
+const nextTotalPaid = totalPaidChanged
+? Math.max(0, roundMoney(toNum(draft.totalPaid, orig.totalAmountPaid)))
+: Math.max(0, roundMoney(toNum(orig.totalAmountPaid, 0)));
+const nextClosingBalance = roundMoney(nextGrandTotal - nextTotalPaid);
+const nextStatus = nextClosingBalance > 0 ? "Due" : nextClosingBalance < 0 ? "Advance" : "Paid";
+const billingDateChanged = strChanged("billingDate", orig.billingDate || "", draft.billingDate || "");
+const paymentDateChanged = strChanged("paymentDate", orig.paymentDate || "", draft.paymentDate || "");
+const paymentModeChanged = strChanged("paymentMode", orig.paymentMode || "UPI", draft.paymentMode || "UPI");
+const notesChanged = strChanged("notes", orig.notes || "", draft.notes || "");
+const proofChanged = strChanged("paymentProofUrl", orig.paymentProofUrl || "", draft.paymentProofUrl || "");
+const installmentsChanged =
+Boolean(touched.installments) ||
+JSON.stringify(draft.installments || []) !== JSON.stringify(orig.installments || []);
+return {
+...orig,
+// Static saved receipt identity & profile metadata NEVER overwrite from current Profile settings
+id: orig.id,
+flatId: orig.flatId,
+propertyId: orig.propertyId,
+propertyName: orig.propertyName,
+flatName: orig.flatName,
+renterId: orig.renterId,
+renterName: orig.renterName,
+billingMonth: orig.billingMonth,
+billingMonthKey: orig.billingMonthKey,
+upiId: orig.upiId,
+upiDisplayName: orig.upiDisplayName,
+ownerPhone: orig.ownerPhone,
+createdAtMs: orig.createdAtMs,
+// Only manually changed fields update; all unedited fields retain exact saved values
+billingDate: billingDateChanged ? String(draft.billingDate || orig.billingDate || "") : String(orig.billingDate || ""),
+baseRent: nextBaseRent,
+electricity: elecRes.data,
+pngGas: pngRes.data,
+water: waterRes.data,
+paymentProofUrl: proofChanged ? String(draft.paymentProofUrl || "") : String(orig.paymentProofUrl || ""),
+paymentProofDriveLink: proofChanged
+? String(draft.paymentProofDriveLink || draft.paymentProofUrl || "")
+: String(orig.paymentProofDriveLink || orig.paymentProofUrl || ""),
+customChargeName: nextCustomName,
+customChargeType: nextCustomType,
+customChargeAmount: nextCustomAmt,
+lateFeeAmount: nextLateFee,
+netAdditional: nextNetAdditional,
+carryForwardType: nextCarryType,
+carryForwardAmount: nextCarryAmt,
+grandTotalBilled: nextGrandTotal,
+totalAmountPaid: nextTotalPaid,
+closingBalance: nextClosingBalance,
+status: nextStatus,
+paymentDate: paymentDateChanged ? String(draft.paymentDate || orig.paymentDate || "") : String(orig.paymentDate || ""),
+paymentMode: paymentModeChanged ? String(draft.paymentMode || orig.paymentMode || "UPI") : String(orig.paymentMode || "UPI"),
+installments: installmentsChanged ? [...(draft.installments || [])] : [...(orig.installments || [])],
+notes: notesChanged ? String(draft.notes || "") : String(orig.notes || ""),
+locked: true,
+};
+}
+function upsertEditedBillInList(bills, originalId, updatedBill) {
+const origKey = String(originalId ?? "");
+const nextKey = String(updatedBill?.id ?? "");
+let replaced = false;
+const next = [];
+for (const b of bills || []) {
+const bKey = String(b?.id ?? "");
+if (bKey === origKey || bKey === nextKey) {
+if (!replaced) {
+next.push(updatedBill);
+replaced = true;
+}
+} else {
+next.push(b);
+}
+}
+if (!replaced) next.unshift(updatedBill);
+return next;
+}
+async function persistEditedBillToAppsScript(originalBill, mergedBillRaw) {
+const initialSnapshot = createImmutableBillSnapshot({ ...mergedBillRaw, id: originalBill.id, locked: true });
+const directRes = await callAppsScript("save_bill", {
+bill: initialSnapshot,
+allowEdit: true,
+isEdit: true,
+});
+if (directRes.ok) {
+return { ok: true, bill: initialSnapshot, mode: "in_place" };
+}
+const isLockedReject =
+directRes.code === "BILL_LOCKED" || /locked|cannot be modified/i.test(String(directRes.error || ""));
+if (isLockedReject) {
+// Legacy deployed Apps Script without allowEdit: atomically save replacement first, then delete superseded ID only after save succeeds
+const replacementId = `bill_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
+const replacementSnapshot = createImmutableBillSnapshot({
+...mergedBillRaw,
+id: replacementId,
+locked: true,
+});
+const saveNewRes = await callAppsScript("save_bill", { bill: replacementSnapshot });
+if (saveNewRes.ok) {
+await callAppsScript("delete_bill", { billId: String(originalBill.id) }).catch(() => {});
+return { ok: true, bill: replacementSnapshot, mode: "atomic_replace" };
+}
+throw new Error(saveNewRes.error || "Unable to save edited receipt to Google Sheets.");
+}
+// Fallback if JSON CORS endpoint was unreachable: submit FormData with allowEdit=true
+await submitFormDataToAppsScript(buildBillFormData({ bill: initialSnapshot, isEdit: true }));
+return { ok: true, bill: initialSnapshot, mode: "form_fallback" };
+}
+function buildCalcDraftFromSavedBill(flat, savedBill, fallbackMonthKey, unlockedForEdit) {
+const src = getImmutableReceiptData(savedBill || {});
+const elec = src.electricity || {};
+const png = src.pngGas || {};
+const water = src.water || {};
+const mk = resolveBillMonthKey(src) || extractMonthKeyFromDate(src.billingMonthKey) || extractMonthKeyFromDate(fallbackMonthKey) || fallbackMonthKey;
+return {
+flatId: flat?.id || src.flatId || "",
+editingBillId: unlockedForEdit ? src.id : null,
+savedBillId: src.id,
 billingMonthKey: mk,
-billingMonth: savedBill.billingMonth || formatMonthLabel(mk),
-billingDate: savedBill.billingDate || getISTDateString(),
-baseRent: Number(savedBill.baseRent) || 0,
+billingMonth: src.billingMonth || formatMonthLabel(mk),
+billingDate: src.billingDate || "",
+baseRent: Number(src.baseRent) || 0,
 elecPrev: Number(elec.prevReading) || 0,
 elecCurr: Number(elec.currentReading) || 0,
 elecRate: Number(elec.ratePerUnit) || 0,
@@ -7720,23 +7966,24 @@ waterPhoto: water.photoUrl || "",
 waterPhotoDriveLink: water.driveLink || water.photoUrl || "",
 waterPhotoFileId: extractGoogleDriveFileId(water.driveLink || water.photoUrl),
 waterPhotoFile: null,
-paymentProofUrl: savedBill.paymentProofUrl || "",
-paymentProofDriveLink: savedBill.paymentProofDriveLink || savedBill.paymentProofUrl || "",
-paymentProofFileId: extractGoogleDriveFileId(savedBill.paymentProofDriveLink || savedBill.paymentProofUrl),
+paymentProofUrl: src.paymentProofUrl || "",
+paymentProofDriveLink: src.paymentProofDriveLink || src.paymentProofUrl || "",
+paymentProofFileId: extractGoogleDriveFileId(src.paymentProofDriveLink || src.paymentProofUrl),
 uploadingSlot: "",
 deletingSlot: "",
-customChargeName: savedBill.customChargeName || "",
-customChargeType: savedBill.customChargeType || "add",
-customChargeAmount: Number(savedBill.customChargeAmount) || 0,
-lateFeeAmount: Number(savedBill.lateFeeAmount) || 0,
-carryType: savedBill.carryForwardType || "pending_due",
-carryAmount: Number(savedBill.carryForwardAmount) || 0,
+customChargeName: src.customChargeName || "",
+customChargeType: src.customChargeType || "add",
+customChargeAmount: Number(src.customChargeAmount) || 0,
+lateFeeAmount: Number(src.lateFeeAmount) || 0,
+carryType: src.carryForwardType || "pending_due",
+carryAmount: Number(src.carryForwardAmount) || 0,
 carryAmountEdited: false,
-totalPaid: Number(savedBill.totalAmountPaid) || 0,
-paymentDate: savedBill.paymentDate || savedBill.billingDate || getISTDateString(),
-paymentMode: savedBill.paymentMode || "UPI",
-installments: [...(savedBill.installments || [])],
-notes: savedBill.notes || "",
+totalPaid: Number(src.totalAmountPaid) || 0,
+paymentDate: src.paymentDate || "",
+paymentMode: src.paymentMode || "UPI",
+installments: [...(src.installments || [])],
+notes: src.notes || "",
+touchedFields: {},
 };
 }
 function resetCalcInlineEditFlags() {
@@ -7814,6 +8061,7 @@ paymentDate: istToday,
 paymentMode: "UPI",
 installments: [],
 notes: "",
+touchedFields: {},
 };
 const savedOverride = state.monthPrevOverrides[`${flat.id}__${targetMonthKey}`];
 if (savedOverride) {
@@ -7835,6 +8083,7 @@ if (!flat) return;
 const flatBills = state.workspace.bills.filter((b) => b.flatId === flat.id);
 // Navigating to a different Month & Year always exits edit mode so saved receipts open strictly read-only
 state.editingBill = null;
+state.editingBillOriginTab = null;
 state.calcSplitModalOpen = false;
 const existingSaved = findSavedBillForMonth(flat, flatBills, nextKey);
 if (existingSaved) {
@@ -7967,6 +8216,37 @@ ${iconHtml(t.icon, "h-4 w-4")}
 </div>`;
 }
 function computeDraftTotals(d) {
+if (state.editingBill && d && String(d.editingBillId || "") === String(state.editingBill.id)) {
+const merged = mergeEditedBillRecord({
+originalBill: getImmutableReceiptData(state.editingBill),
+draft: d,
+touchedFields: d.touchedFields || {},
+});
+return {
+electricity: { units: Number(merged.electricity?.units) || 0, charge: Number(merged.electricity?.charge) || 0 },
+pngGas: { units: Number(merged.pngGas?.units) || 0, charge: Number(merged.pngGas?.charge) || 0 },
+water: { units: Number(merged.water?.units) || 0, charge: Number(merged.water?.charge) || 0 },
+netAdditional: Number(merged.netAdditional) || 0,
+grandTotalBilled: Number(merged.grandTotalBilled) || 0,
+closingBalance: Number(merged.closingBalance) || 0,
+status: merged.status || "Paid",
+};
+}
+if (!state.editingBill && d && d.savedBillId) {
+const saved = (state.workspace.bills || []).find((b) => String(b.id) === String(d.savedBillId));
+if (saved) {
+const src = getImmutableReceiptData(saved);
+return {
+electricity: { units: Number(src.electricity?.units) || 0, charge: Number(src.electricity?.charge) || 0 },
+pngGas: { units: Number(src.pngGas?.units) || 0, charge: Number(src.pngGas?.charge) || 0 },
+water: { units: Number(src.water?.units) || 0, charge: Number(src.water?.charge) || 0 },
+netAdditional: Number(src.netAdditional) || 0,
+grandTotalBilled: Number(src.grandTotalBilled) || 0,
+closingBalance: Number(src.closingBalance) || 0,
+status: src.status || "Paid",
+};
+}
+}
 return computeBillTotals({
 baseRent: d.baseRent,
 electricityPrev: d.elecPrev,
@@ -7990,7 +8270,11 @@ totalAmountPaid: d.totalPaid,
 });
 }
 function renderTabCalculation(property, flat, flatBills) {
-if (!state.calcDraft || state.calcDraft.flatId !== flat.id) {
+if (
+!state.calcDraft ||
+String(state.calcDraft.flatId) !== String(flat.id) ||
+(state.editingBill && String(state.calcDraft.editingBillId || "") !== String(state.editingBill.id))
+) {
 initCalcDraft(flat, state.editingBill);
 }
 const d = state.calcDraft;
@@ -13997,15 +14281,17 @@ return;
 const histEditBtn = target.closest("[data-history-edit-bill]");
 if (histEditBtn) {
 const bid = histEditBtn.getAttribute("data-history-edit-bill");
-const bill = state.workspace.bills.find((b) => b.id === bid);
+const bill = state.workspace.bills.find((b) => String(b.id) === String(bid));
 if (bill) {
-state.selectedPropertyId = bill.propertyId;
-state.selectedFlatId = bill.flatId;
+const frozenBill = getImmutableReceiptData(bill);
+if (frozenBill.propertyId) state.selectedPropertyId = frozenBill.propertyId;
+if (frozenBill.flatId) state.selectedFlatId = frozenBill.flatId;
+state.editingBill = frozenBill;
+state.editingBillOriginTab = "history";
 state.flatActiveTab = "calculation";
-state.editingBill = bill;
 state.calcDraft = null;
 renderApp();
-showToast(`Editing ${bill.billingMonth} bill. Update details and click Update & Regenerate Bill.`);
+showToast(`Editing ${frozenBill.billingMonth} bill. Update details and click Update & Regenerate Bill.`);
 }
 return;
 }
@@ -14068,65 +14354,22 @@ const targetMonthKey = state.calcDraft.billingMonthKey;
 const monthLabel = state.calcDraft.billingMonth || formatMonthLabel(targetMonthKey);
 const overrideKey = `${targetFlatId}__${targetMonthKey}`;
 state.calcDraft[`${which}Prev`] = parsedPrev;
+markCalcFieldTouched(`${which}Prev`);
 state.calcPendingPrev[which] = parsedPrev;
+if (!state.editingBill) {
 state.monthPrevOverrides[overrideKey] = {
 ...(state.monthPrevOverrides[overrideKey] || {}),
 [which]: parsedPrev,
 };
+}
 state[flagKey] = false;
-// If a saved bill already exists for THIS EXACT selected month, recalculate ONLY that single month's bill
-const existingBill =
-(state.editingBill && state.editingBill.flatId === targetFlatId && state.editingBill.billingMonthKey === targetMonthKey ? state.editingBill : null) ||
-state.workspace.bills.find((b) => b.flatId === targetFlatId && b.billingMonthKey === targetMonthKey);
-if (existingBill) {
-const elec = { ...(existingBill.electricity || {}) };
-const png = { ...(existingBill.pngGas || {}) };
-const water = { ...(existingBill.water || {}) };
-if (which === "elec") elec.prevReading = parsedPrev;
-if (which === "png") png.prevReading = parsedPrev;
-if (which === "water") water.prevReading = parsedPrev;
-const recalc = computeBillTotals({
-baseRent: existingBill.baseRent,
-electricityPrev: elec.prevReading,
-electricityCurrent: elec.currentReading,
-electricityRate: elec.ratePerUnit,
-electricityAdditional: elec.additionalCharge,
-pngPrev: png.prevReading,
-pngCurrent: png.currentReading,
-pngRate: png.ratePerUnit,
-pngAdditional: png.additionalCharge,
-waterPrev: water.prevReading,
-waterCurrent: water.currentReading,
-waterRate: water.ratePerUnit,
-waterAdditional: water.additionalCharge,
-customChargeType: existingBill.customChargeType || "add",
-customChargeAmount: existingBill.customChargeAmount || 0,
-lateFeeAmount: existingBill.lateFeeAmount || 0,
-carryForwardType: existingBill.carryForwardType || "pending_due",
-carryForwardAmount: existingBill.carryForwardAmount || 0,
-totalAmountPaid: existingBill.totalAmountPaid || 0,
-});
-const updatedBill = createImmutableBillSnapshot({
-...existingBill,
-electricity: { ...elec, units: recalc.electricity.units, charge: recalc.electricity.charge },
-pngGas: { ...png, units: recalc.pngGas.units, charge: recalc.pngGas.charge },
-water: { ...water, units: recalc.water.units, charge: recalc.water.charge },
-grandTotalBilled: recalc.grandTotalBilled,
-closingBalance: recalc.closingBalance,
-status: recalc.status,
-});
-state.workspace = {
-...state.workspace,
-bills: state.workspace.bills.map((b) => (b.id === existingBill.id ? updatedBill : b)),
-};
-if (state.editingBill && state.editingBill.id === existingBill.id) {
-state.editingBill = updatedBill;
-}
-submitFormDataToAppsScript(buildBillFormData({ bill: updatedBill })).catch(() => {});
-}
 renderApp();
 const meterName = which === "elec" ? "Electricity" : which === "png" ? "PNG Gas" : "Water";
-showToast(`${meterName} Prev Reading saved for ${monthLabel} only. Previous & upcoming months unchanged.`);
+showToast(
+state.editingBill
+? `${meterName} Prev Reading staged for this receipt. Click Update & Regenerate Bill to save.`
+: `${meterName} Prev Reading saved for ${monthLabel} only. Previous & upcoming months unchanged.`
+);
 return;
 }
 // Toggle meter Rate / Unit editable via pencil icon (This Month Only — never alters Profile)
@@ -14169,11 +14412,14 @@ const targetMonthKey = state.calcDraft.billingMonthKey;
 const monthLabel = state.calcDraft.billingMonth || formatMonthLabel(targetMonthKey);
 const overrideKey = `${targetFlatId}__${targetMonthKey}`;
 state.calcDraft[`${which}Rate`] = parsedRate;
+markCalcFieldTouched(`${which}Rate`);
 state.calcBeforeEditRates[which] = parsedRate;
+if (!state.editingBill) {
 state.monthCalcOverrides[overrideKey] = {
 ...(state.monthCalcOverrides[overrideKey] || {}),
 [`${which}Rate`]: parsedRate,
 };
+}
 state[flagKey] = false;
 renderApp();
 const meterName = which === "elec" ? "Electricity" : which === "png" ? "PNG Gas" : "Water";
@@ -14692,17 +14938,24 @@ const flat = state.workspace.flats.find((f) => f.id === state.calcDraft.flatId);
 const flatBills = flat ? state.workspace.bills.filter((b) => b.flatId === flat.id) : [];
 const existingBill = findSavedBillForMonth(flat, flatBills, state.calcDraft.billingMonthKey);
 if (flat && existingBill) {
-state.editingBill = existingBill;
-initCalcDraft(flat, existingBill);
+const frozenBill = getImmutableReceiptData(existingBill);
+state.editingBill = frozenBill;
+state.editingBillOriginTab = "calculation";
+initCalcDraft(flat, frozenBill);
 renderApp();
-showToast(`Unlocked ${existingBill.billingMonth || formatMonthLabel(state.calcDraft.billingMonthKey)} receipt for editing.`);
+showToast(`Unlocked ${frozenBill.billingMonth || formatMonthLabel(state.calcDraft.billingMonthKey)} receipt for editing.`);
 }
 } else if (action === "cancel-edit-bill") {
 const prevEditing = state.editingBill;
+const prevOrigin = state.editingBillOriginTab;
 const flat = state.workspace.flats.find((f) => f.id === (state.calcDraft?.flatId || prevEditing?.flatId || state.selectedFlatId));
 const restoreKey = prevEditing ? (resolveBillMonthKey(prevEditing) || prevEditing.billingMonthKey) : state.calcDraft?.billingMonthKey;
 state.editingBill = null;
-if (flat && restoreKey) {
+state.editingBillOriginTab = null;
+if (prevOrigin === "history") {
+state.calcDraft = null;
+state.flatActiveTab = "history";
+} else if (flat && restoreKey) {
 applyCalcMonthSelection(flat, restoreKey);
 } else {
 state.calcDraft = null;
@@ -14737,10 +14990,13 @@ const targetMonthKey = state.calcDraft.billingMonthKey;
 const monthLabel = state.calcDraft.billingMonth || formatMonthLabel(targetMonthKey);
 const overrideKey = `${targetFlatId}__${targetMonthKey}`;
 state.calcDraft.baseRent = parsedRent;
+markCalcFieldTouched("baseRent");
+if (!state.editingBill) {
 state.monthCalcOverrides[overrideKey] = {
 ...(state.monthCalcOverrides[overrideKey] || {}),
 baseRent: parsedRent,
 };
+}
 state.calcBeforeEditBaseRent = null;
 state.calcEditingBaseRent = false;
 renderApp();
@@ -14749,6 +15005,7 @@ showToast(`Base Rent saved for ${monthLabel} only. Profile amount unchanged.`);
 if (isCalcDraftReadOnlyLocked()) return;
 const res = calculateAutoLateFee(state.calcDraft.billingDate, 5, 100, Number(state.calcDraft.baseRent) || 0);
 state.calcDraft.lateFeeAmount = res.fee;
+markCalcFieldTouched("lateFeeAmount");
 showToast(res.daysLate > 0 ? `Auto Late Fee applied: ₹${formatINR(res.fee)} (${res.daysLate} days late).` : "No late fee — billing date is within grace period.");
 renderApp();
 } else if (action === "open-split-modal") {
@@ -14771,6 +15028,9 @@ note: (document.getElementById("kh-inst-note")?.value || "").trim(),
 });
 state.calcDraft.totalPaid = sumSplitInstallments(state.calcDraft.installments);
 state.calcDraft.paymentMode = "Split";
+markCalcFieldTouched("installments");
+markCalcFieldTouched("totalPaid");
+markCalcFieldTouched("paymentMode");
 renderApp();
 }
 } else if (action === "open-family-modal") {
@@ -15218,10 +15478,11 @@ d[urlKey] = "";
 d[driveLinkKey] = "";
 d[fileIdKey] = "";
 if (fileKey) d[fileKey] = null;
+markCalcFieldTouched(isPaymentProof ? "paymentProofUrl" : `${slot}Photo`);
 }
 if (state.editingBill) {
-const bill = state.editingBill;
-const updatedRaw = { ...getImmutableReceiptData(bill) };
+const bill = getImmutableReceiptData(state.editingBill);
+const updatedRaw = { ...bill };
 if (isPaymentProof) {
 updatedRaw.paymentProofUrl = "";
 updatedRaw.paymentProofDriveLink = "";
@@ -15233,14 +15494,17 @@ photoUrl: "",
 driveLink: "",
 };
 }
-const nextBill = createImmutableBillSnapshot(updatedRaw);
+const persistRes = await persistEditedBillToAppsScript(bill, updatedRaw).catch(() => null);
+const nextBill = persistRes?.bill || createImmutableBillSnapshot(updatedRaw);
 state.editingBill = nextBill;
+if (state.calcDraft === d) {
+d.editingBillId = nextBill.id;
+d.savedBillId = nextBill.id;
+}
 state.workspace = {
 ...state.workspace,
-bills: state.workspace.bills.map((b) => (b.id === nextBill.id ? nextBill : b)),
+bills: upsertEditedBillInList(state.workspace.bills, bill.id, nextBill),
 };
-const flat = state.workspace.flats.find((f) => f.id === state.selectedFlatId);
-submitFormDataToAppsScript(buildBillFormData({ bill: nextBill, flat })).catch(() => {});
 }
 if (unsupportedAction) {
 showToast("Photo removed from form. Redeploy Apps Script (Code_2dc45edd.gs) for permanent Google Drive deletion.");
@@ -15308,6 +15572,8 @@ renderApp();
 const id = req.installmentId;
 state.calcDraft.installments = state.calcDraft.installments.filter((i) => i.id !== id);
 state.calcDraft.totalPaid = sumSplitInstallments(state.calcDraft.installments);
+markCalcFieldTouched("installments");
+markCalcFieldTouched("totalPaid");
 renderApp();
 showToast("Split installment deleted.");
 } else if (req.kind === "family_member" && state.profileDraft && req.familyMemberId) {
@@ -16143,11 +16409,13 @@ renderApp();
 return;
 }
 state.calcDraft[calcField] = el.value;
+markCalcFieldTouched(calcField);
 if (calcField === "carryAmount") {
 state.calcDraft.carryAmountEdited = true;
 const resolvedCarry = resolveManualCarryInput(el.value);
 state.calcDraft.carryAmount = resolvedCarry.rawAmount;
 state.calcDraft.carryType = resolvedCarry.carryType;
+markCalcFieldTouched("carryType");
 }
 updateCalcLiveSummaryDOM();
 return;
@@ -16448,12 +16716,14 @@ return;
 if (isCalcDraftReadOnlyLocked()) return;
 if (state.calcDraft && calcField) {
 state.calcDraft[calcField] = el.value;
+markCalcFieldTouched(calcField);
 }
 if (calcField === "carryAmount" && state.calcDraft) {
 state.calcDraft.carryAmountEdited = true;
 const resolvedCarry = resolveManualCarryInput(el.value);
 state.calcDraft.carryType = resolvedCarry.carryType;
 state.calcDraft.carryAmount = resolvedCarry.rawAmount;
+markCalcFieldTouched("carryType");
 }
 if (el instanceof HTMLSelectElement) {
 renderApp();
@@ -16548,16 +16818,19 @@ state.calcDraft.elecPhoto = uploaded.directUrl || uploaded.fileUrl;
 state.calcDraft.elecPhotoDriveLink = uploaded.fileUrl || uploaded.directUrl;
 state.calcDraft.elecPhotoFileId = uploaded.fileId || extractGoogleDriveFileId(uploaded.fileUrl || uploaded.directUrl);
 state.calcDraft.elecPhotoFile = null;
+markCalcFieldTouched("elecPhoto");
 } else if (slotKey === "png") {
 state.calcDraft.pngPhoto = uploaded.directUrl || uploaded.fileUrl;
 state.calcDraft.pngPhotoDriveLink = uploaded.fileUrl || uploaded.directUrl;
 state.calcDraft.pngPhotoFileId = uploaded.fileId || extractGoogleDriveFileId(uploaded.fileUrl || uploaded.directUrl);
 state.calcDraft.pngPhotoFile = null;
+markCalcFieldTouched("pngPhoto");
 } else {
 state.calcDraft.waterPhoto = uploaded.directUrl || uploaded.fileUrl;
 state.calcDraft.waterPhotoDriveLink = uploaded.fileUrl || uploaded.directUrl;
 state.calcDraft.waterPhotoFileId = uploaded.fileId || extractGoogleDriveFileId(uploaded.fileUrl || uploaded.directUrl);
 state.calcDraft.waterPhotoFile = null;
+markCalcFieldTouched("waterPhoto");
 }
 const newFileId = String(uploaded.fileId || extractGoogleDriveFileId(uploaded.fileUrl || uploaded.directUrl) || "");
 if (prevFileId && prevFileId !== newFileId) {
@@ -16594,6 +16867,7 @@ return;
 state.calcDraft.paymentProofUrl = uploaded.directUrl || uploaded.fileUrl;
 state.calcDraft.paymentProofDriveLink = uploaded.fileUrl || uploaded.directUrl;
 state.calcDraft.paymentProofFileId = uploaded.fileId || extractGoogleDriveFileId(uploaded.fileUrl || uploaded.directUrl);
+markCalcFieldTouched("paymentProofUrl");
 const newProofFileId = String(uploaded.fileId || extractGoogleDriveFileId(uploaded.fileUrl || uploaded.directUrl) || "");
 if (prevProofFileId && prevProofFileId !== newProofFileId) {
 deletePhotoFromGoogleDrive({ fileId: prevProofFileId }).catch(() => {});
@@ -17055,10 +17329,63 @@ const flat = state.workspace.flats.find((f) => f.id === state.selectedFlatId);
 const prop = flat ? state.workspace.properties.find((p) => p.id === flat.propertyId) : null;
 if (!flat || !prop) return;
 const d = state.calcDraft;
-const t = computeDraftTotals(d);
+// Sync live DOM values of editable fields right before save so clicking Save immediately after typing (e.g. Total Amount Paid) never misses a manual edit
+form.querySelectorAll("[data-calc-field]").forEach((inp) => {
+if (inp.disabled || inp.readOnly) return;
+const field = inp.getAttribute("data-calc-field");
+if (!field || field === "billingMonthKey") return;
+const liveVal = inp.value;
+if (String(d[field] ?? "") !== String(liveVal ?? "")) {
+d[field] = liveVal;
+markCalcFieldTouched(field);
+if (field === "carryAmount") {
+d.carryAmountEdited = true;
+const resolvedCarry = resolveManualCarryInput(liveVal);
+d.carryAmount = resolvedCarry.rawAmount;
+d.carryType = resolvedCarry.carryType;
+markCalcFieldTouched("carryType");
+}
+}
+});
 const isEditing = Boolean(state.editingBill);
+const originTab = state.editingBillOriginTab;
+const submitBtn = form.querySelector('button[type="submit"]');
+if (submitBtn) submitBtn.disabled = true;
+try {
+if (isEditing) {
+// RULE 1, 2, 3 & 4: Never overwrite with current Profile settings, only update manually changed fields, and persist reliably in History without disappearing or resetting
+const origBill = getImmutableReceiptData(state.editingBill);
+const mergedRaw = mergeEditedBillRecord({
+originalBill: origBill,
+draft: d,
+touchedFields: d.touchedFields || {},
+});
+const persistRes = await persistEditedBillToAppsScript(origBill, mergedRaw);
+const finalBillRecord = persistRes.bill;
+state.calcEditingBaseRent = false;
+state.calcBeforeEditBaseRent = null;
+state.calcElecRateEditable = false;
+state.calcPngRateEditable = false;
+state.calcWaterRateEditable = false;
+state.editingBill = null;
+state.editingBillOriginTab = null;
+state.calcDraft = null;
+state.workspace = {
+...state.workspace,
+bills: upsertEditedBillInList(state.workspace.bills, origBill.id, finalBillRecord),
+};
+if (originTab === "history") {
+state.flatActiveTab = "history";
+}
+state.lastSheetSyncMs = Date.now();
+renderApp();
+showToast("Monthly bill updated & saved. Unedited fields kept unchanged.");
+openReceiptModal(finalBillRecord);
+return;
+}
+const t = computeDraftTotals(d);
 const rawBillRecord = {
-id: isEditing ? state.editingBill.id : `bill_${Date.now()}`,
+id: `bill_${Date.now()}`,
 flatId: flat.id,
 propertyId: prop.id,
 propertyName: prop.name,
@@ -17092,7 +17419,7 @@ notes: d.notes || "",
 upiId: prop.upiId,
 upiDisplayName: prop.upiDisplayName,
 ownerPhone: prop.ownerPhone,
-createdAtMs: isEditing ? state.editingBill.createdAtMs : Date.now(),
+createdAtMs: Date.now(),
 locked: true,
 };
 const billRecord = createImmutableBillSnapshot(rawBillRecord);
@@ -17104,9 +17431,6 @@ lastPngReading: Math.max(Number(flat.lastPngReading) || 0, billRecord.pngGas.cur
 lastWaterReading: Math.max(Number(flat.lastWaterReading) || 0, billRecord.water.currentReading),
 lastReadingMonth: billRecord.billingMonth,
 };
-const submitBtn = form.querySelector('button[type="submit"]');
-if (submitBtn) submitBtn.disabled = true;
-try {
 const fd = buildBillFormData({ bill: billRecord, flat: updatedFlat });
 await submitFormDataToAppsScript(fd);
 submitFormDataToAppsScript(buildFlatFormData(updatedFlat)).catch(() => {});
@@ -17123,15 +17447,16 @@ state.calcElecRateEditable = false;
 state.calcPngRateEditable = false;
 state.calcWaterRateEditable = false;
 state.editingBill = null;
+state.editingBillOriginTab = null;
 state.calcDraft = null;
 state.workspace = {
 ...state.workspace,
 flats: state.workspace.flats.map((f) => (f.id === flat.id ? updatedFlat : f)),
-bills: isEditing ? state.workspace.bills.map((b) => (b.id === billRecord.id ? billRecord : b)) : [billRecord, ...state.workspace.bills],
+bills: [billRecord, ...state.workspace.bills],
 };
 state.lastSheetSyncMs = Date.now();
 renderApp();
-showToast(isEditing ? "Monthly bill updated & receipt ready." : "Monthly bill saved. UPI receipt ready.");
+showToast("Monthly bill saved. UPI receipt ready.");
 openReceiptModal(billRecord);
 } catch (err) {
 showToast(err instanceof Error ? err.message : "Failed to save bill. Please try again.");
