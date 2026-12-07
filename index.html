@@ -100,6 +100,7 @@ color: #0f172a !important;
 }
 /* Subtle surface hierarchy for nested boxes inside cards/modals */
 .kh-app-shell[data-theme="light"] [role="dialog"] [class*="bg-slate-950"],
+.kh-app-shell[data-theme="light"] [data-testid="settings-modal"] [class*="bg-slate-950"],
 .kh-app-shell[data-theme="light"] [data-testid="admin-profile-modal"] [class*="bg-slate-950"] {
 background-color: #f8fafc !important;
 color: #0f172a !important;
@@ -154,7 +155,8 @@ background-color: rgba(15, 23, 42, 0.56) !important;
 /* Keep modal inner dialogs pure crisp white */
 .kh-app-shell[data-theme="light"] .fixed.inset-0[class*="bg-slate-950"] > div,
 .kh-app-shell[data-theme="light"] [role="dialog"].fixed > div,
-.kh-app-shell[data-theme="light"] [role="alertdialog"].fixed > div {
+.kh-app-shell[data-theme="light"] [role="alertdialog"].fixed > div,
+.kh-app-shell[data-theme="light"] [data-testid="settings-modal"] > div {
 background-color: #ffffff !important;
 border-color: rgba(15, 23, 42, 0.14) !important;
 box-shadow: 0 24px 60px rgba(15, 23, 42, 0.22) !important;
@@ -166,7 +168,8 @@ background-color: rgba(15, 23, 42, 0.48) !important;
 backdrop-filter: blur(10px) !important;
 -webkit-backdrop-filter: blur(10px) !important;
 }
-.kh-app-shell [role="dialog"].kh-admin-overlay-backdrop > .kh-admin-overlay-panel {
+.kh-app-shell [role="dialog"].kh-admin-overlay-backdrop > .kh-admin-overlay-panel,
+.kh-app-shell .kh-admin-overlay-panel {
 background: linear-gradient(155deg, rgba(255, 255, 255, 0.86) 0%, rgba(241, 245, 249, 0.82) 100%) !important;
 backdrop-filter: blur(24px) saturate(160%) !important;
 -webkit-backdrop-filter: blur(24px) saturate(160%) !important;
@@ -658,6 +661,48 @@ bottom: calc(74px + env(safe-area-inset-bottom));
 right: 0.75rem;
 transform-origin: bottom right;
 }
+}
+/* Bounded Inline View Shell (Land, Alerts, Settings strictly between Top Header & Bottom Nav) */
+.kh-app-shell.kh-inline-view-shell {
+display: flex;
+flex-direction: column;
+height: 100vh;
+height: 100dvh;
+min-height: 0 !important;
+overflow: hidden !important;
+}
+.kh-app-shell.kh-inline-view-shell > header {
+position: relative !important;
+top: auto !important;
+flex-shrink: 0;
+}
+.kh-app-shell.kh-inline-view-shell > #kh-main-content {
+flex: 1 1 0%;
+min-height: 0;
+width: 100%;
+overflow-y: auto;
+overflow-x: hidden;
+scroll-behavior: smooth;
+-webkit-overflow-scrolling: touch;
+overscroll-behavior-y: contain;
+}
+@media (max-width: 991px) {
+.kh-app-shell.kh-inline-view-shell > .kh-mobile-bottom-nav {
+position: relative !important;
+bottom: auto !important;
+left: auto !important;
+flex-shrink: 0;
+width: 100%;
+}
+.kh-app-shell.kh-inline-view-shell > #kh-main-content.kh-dashboard-main-pad {
+padding-bottom: 1.75rem !important;
+}
+}
+.kh-app-shell .kh-inline-close-btn,
+.kh-app-shell .kh-inline-close-btn span,
+.kh-app-shell .kh-inline-close-btn svg,
+.kh-app-shell .kh-inline-close-btn i {
+color: #ffffff !important;
 }
 .kh-top-nav-item-wrap {
 position: relative;
@@ -1258,7 +1303,8 @@ background-color: rgba(15, 23, 42, 0.62) !important;
 backdrop-filter: blur(10px) !important;
 -webkit-backdrop-filter: blur(10px) !important;
 }
-.kh-app-shell [role="dialog"].kh-land-fd-backdrop > .kh-land-fd-panel {
+.kh-app-shell [role="dialog"].kh-land-fd-backdrop > .kh-land-fd-panel,
+.kh-app-shell .kh-land-fd-panel {
 background: #f8fafc !important;
 background-color: #f8fafc !important;
 border: 1px solid rgba(15, 23, 42, 0.16) !important;
@@ -3416,6 +3462,54 @@ return `${digits.slice(0, 4)}-${digits.slice(4, 8)}-${digits.slice(8)}`;
 function normalizeAadhaarDigits(raw) {
 return String(raw || "").replace(/\D/g, "").slice(0, 12);
 }
+function formatAadhaarInputWithCursor(rawValue, selectionStart) {
+const str = String(rawValue ?? "");
+const formatted = formatAadhaarNumber(str);
+const pos =
+typeof selectionStart === "number" && Number.isFinite(selectionStart)
+? Math.max(0, Math.min(selectionStart, str.length))
+: str.length;
+const digitsBeforeCursor = Math.min(12, str.slice(0, pos).replace(/\D/g, "").length);
+if (digitsBeforeCursor === 0) return { value: formatted, cursor: 0 };
+let seenDigits = 0;
+let newCursor = formatted.length;
+for (let i = 0; i < formatted.length; i++) {
+if (/\d/.test(formatted[i])) {
+seenDigits += 1;
+if (seenDigits === digitsBeforeCursor) {
+newCursor = i + 1;
+break;
+}
+}
+}
+return { value: formatted, cursor: newCursor };
+}
+function applyAadhaarMaskToInput(inputEl) {
+if (!inputEl || !("value" in inputEl)) return "";
+const { value, cursor } = formatAadhaarInputWithCursor(inputEl.value, inputEl.selectionStart);
+if (inputEl.value !== value) {
+inputEl.value = value;
+try {
+if (typeof inputEl.setSelectionRange === "function") {
+inputEl.setSelectionRange(cursor, cursor);
+}
+} catch {}
+}
+return value;
+}
+function validateOptionalAadhaar(raw) {
+const digits = normalizeAadhaarDigits(raw);
+const formatted = formatAadhaarNumber(digits);
+if (digits.length === 0 || digits.length === 12) {
+return { valid: true, digits, formatted, error: "" };
+}
+return {
+valid: false,
+digits,
+formatted,
+error: "Please enter a complete 12-digit Aadhaar Number (XXXX-XXXX-XXXX) or leave it blank.",
+};
+}
 function normalizeUniqueId(raw) {
 if (raw === null || raw === undefined) return "";
 return String(raw).replace(/\D/g, "").trim();
@@ -3460,8 +3554,10 @@ const cleanRenterName = String(flat.renterName || "").trim();
 return !cleanRenterName || flat.renterStatus === "Left";
 }
 function canSubmitWithUniqueId({ uniqueId, status, hasFlats, isSubmitting }) {
-const normalized = normalizeUniqueId(uniqueId);
+const cleanRaw = String(uniqueId || "").trim();
+const normalized = normalizeUniqueId(cleanRaw);
 if (!hasFlats || isSubmitting) return false;
+if (status === "matched_aadhaar") return Boolean(cleanRaw);
 if (!normalized) return false;
 return status === "available";
 }
@@ -3722,6 +3818,238 @@ if (match.status === "Active" && currentFlatId && match.flatId === currentFlatId
 return { status: "VERIFIED ACTIVE RENTER", matchedProfile: match };
 }
 return { status: "RETURNING RENTER", matchedProfile: match };
+}
+function findExistingRenterByAadhaar(aadhaarRaw, sources = {}) {
+const targetDigits = normalizeAadhaarDigits(aadhaarRaw);
+if (targetDigits.length !== 12) return null;
+const targetFormatted = formatAadhaarNumber(targetDigits);
+const cleanText = (v) => String(v ?? "").trim();
+const normalizeUidCompare = (v) => String(v ?? "").trim().replace(/\s+/g, "").toUpperCase();
+const extractRecordUid = (uniqueId, renterId) => {
+const u1 = cleanText(uniqueId);
+if (u1 && u1.toUpperCase() !== "VACANT") return u1;
+const u2 = cleanText(renterId);
+if (u2 && u2.toUpperCase() !== "VACANT") return u2;
+return "";
+};
+const extractUserUid = (user) => {
+if (!user) return "";
+const direct = extractRecordUid(user.uniqueId, user.renterId);
+if (direct) return direct;
+const role = cleanText(user.role).toLowerCase();
+const userId = cleanText(user.userId);
+if (role === "renter" && userId) return userId;
+return "";
+};
+const isOccupied = (flat) => Boolean(flat && cleanText(flat.renterName) && cleanText(flat.renterStatus).toLowerCase() !== "left");
+const properties = Array.isArray(sources.properties) ? sources.properties : [];
+const propNameById = new Map();
+for (const p of properties) {
+if (p && p.id && p.name) propNameById.set(String(p.id), cleanText(p.name));
+}
+const deletedSet =
+sources.deletedUserDocIds instanceof Set
+? sources.deletedUserDocIds
+: new Set(Array.isArray(sources.deletedUserDocIds) ? sources.deletedUserDocIds : []);
+const flats = Array.isArray(sources.flats) ? sources.flats : [];
+const history = Array.isArray(sources.renterHistory) ? [...sources.renterHistory] : [];
+history.sort(
+(a, b) =>
+(Number(b?.archivedAtMs) || 0) - (Number(a?.archivedAtMs) || 0) ||
+cleanText(b?.endDate || b?.joinDate).localeCompare(cleanText(a?.endDate || a?.joinDate))
+);
+const usedIdRecords = Array.isArray(sources.usedUniqueIdRecords) ? sources.usedUniqueIdRecords : [];
+const users = Array.isArray(sources.users)
+? sources.users.filter((u) => u && (!u.id || !deletedSet.has(String(u.id))))
+: [];
+const deletedArchives = Array.isArray(sources.deletedUserArchives)
+? [...sources.deletedUserArchives].sort((a, b) => (Number(b?.deletedAtMs) || 0) - (Number(a?.deletedAtMs) || 0))
+: [];
+let fallbackName = "";
+for (const f of flats) {
+if (f && normalizeAadhaarDigits(f.aadhaarNumber) === targetDigits && cleanText(f.renterName)) {
+fallbackName = cleanText(f.renterName);
+break;
+}
+}
+if (!fallbackName) {
+for (const h of history) {
+if (h && normalizeAadhaarDigits(h.aadhaarNumber) === targetDigits && cleanText(h.renterName)) {
+fallbackName = cleanText(h.renterName);
+break;
+}
+}
+}
+if (!fallbackName) {
+for (const r of usedIdRecords) {
+if (r && normalizeAadhaarDigits(r.aadhaarNumber) === targetDigits && cleanText(r.renterName)) {
+fallbackName = cleanText(r.renterName);
+break;
+}
+}
+}
+if (!fallbackName) {
+for (const u of users) {
+if (u && normalizeAadhaarDigits(u.aadhaar ?? u.aadhaarNumber) === targetDigits && cleanText(u.name || u.username)) {
+fallbackName = cleanText(u.name || u.username);
+break;
+}
+}
+}
+if (!fallbackName) {
+for (const d of deletedArchives) {
+if (d && normalizeAadhaarDigits(d.aadhaar ?? d.aadhaarNumber) === targetDigits && cleanText(d.name || d.username)) {
+fallbackName = cleanText(d.name || d.username);
+break;
+}
+}
+}
+const findActiveFlat = (uid) => {
+const uidNorm = normalizeUidCompare(uid);
+return flats.find((f) => {
+if (!isOccupied(f)) return false;
+if (normalizeAadhaarDigits(f.aadhaarNumber) === targetDigits) return true;
+const fUid = normalizeUidCompare(extractRecordUid(f.uniqueId, f.renterId));
+return Boolean(uidNorm) && Boolean(fUid) && fUid === uidNorm;
+});
+};
+const activeFlatMatch = flats.find(
+(f) => isOccupied(f) && normalizeAadhaarDigits(f.aadhaarNumber) === targetDigits && Boolean(extractRecordUid(f.uniqueId, f.renterId))
+);
+if (activeFlatMatch) {
+const uid = extractRecordUid(activeFlatMatch.uniqueId, activeFlatMatch.renterId);
+return {
+aadhaarDigits: targetDigits,
+aadhaarFormatted: targetFormatted,
+uniqueId: uid,
+renterName: cleanText(activeFlatMatch.renterName) || fallbackName,
+source: "flat",
+isActiveOnFlat: true,
+activeFlatName: cleanText(activeFlatMatch.flatName),
+activePropertyName: activeFlatMatch.propertyId ? propNameById.get(String(activeFlatMatch.propertyId)) || "" : "",
+mobileNumber: cleanText(activeFlatMatch.mobileNumber),
+altMobileNumber: cleanText(activeFlatMatch.altMobileNumber),
+address: cleanText(activeFlatMatch.address),
+renterPhotoUrl: cleanText(activeFlatMatch.renterPhotoUrl),
+aadhaarFrontUrl: cleanText(activeFlatMatch.aadhaarFrontUrl),
+aadhaarBackUrl: cleanText(activeFlatMatch.aadhaarBackUrl),
+};
+}
+const histMatch = history.find(
+(h) => h && normalizeAadhaarDigits(h.aadhaarNumber) === targetDigits && Boolean(extractRecordUid(h.uniqueId, h.renterId))
+);
+if (histMatch) {
+const uid = extractRecordUid(histMatch.uniqueId, histMatch.renterId);
+const activeFlat = findActiveFlat(uid);
+return {
+aadhaarDigits: targetDigits,
+aadhaarFormatted: targetFormatted,
+uniqueId: uid,
+renterName: cleanText(histMatch.renterName) || fallbackName,
+source: "renterHistory",
+isActiveOnFlat: Boolean(activeFlat),
+activeFlatName: cleanText(activeFlat?.flatName),
+activePropertyName: activeFlat?.propertyId ? propNameById.get(String(activeFlat.propertyId)) || "" : "",
+mobileNumber: cleanText(histMatch.mobileNumber),
+altMobileNumber: cleanText(histMatch.altMobileNumber),
+address: cleanText(histMatch.address),
+renterPhotoUrl: cleanText(histMatch.renterPhotoUrl),
+aadhaarFrontUrl: cleanText(histMatch.aadhaarFrontUrl),
+aadhaarBackUrl: cleanText(histMatch.aadhaarBackUrl),
+};
+}
+const otherFlatMatch = flats.find(
+(f) => f && normalizeAadhaarDigits(f.aadhaarNumber) === targetDigits && Boolean(extractRecordUid(f.uniqueId, f.renterId))
+);
+if (otherFlatMatch) {
+const uid = extractRecordUid(otherFlatMatch.uniqueId, otherFlatMatch.renterId);
+return {
+aadhaarDigits: targetDigits,
+aadhaarFormatted: targetFormatted,
+uniqueId: uid,
+renterName: cleanText(otherFlatMatch.renterName) || fallbackName,
+source: "flat",
+isActiveOnFlat: isOccupied(otherFlatMatch),
+activeFlatName: isOccupied(otherFlatMatch) ? cleanText(otherFlatMatch.flatName) : "",
+activePropertyName: isOccupied(otherFlatMatch) && otherFlatMatch.propertyId ? propNameById.get(String(otherFlatMatch.propertyId)) || "" : "",
+mobileNumber: cleanText(otherFlatMatch.mobileNumber),
+altMobileNumber: cleanText(otherFlatMatch.altMobileNumber),
+address: cleanText(otherFlatMatch.address),
+renterPhotoUrl: cleanText(otherFlatMatch.renterPhotoUrl),
+aadhaarFrontUrl: cleanText(otherFlatMatch.aadhaarFrontUrl),
+aadhaarBackUrl: cleanText(otherFlatMatch.aadhaarBackUrl),
+};
+}
+const usedIdMatch = usedIdRecords.find(
+(r) => r && normalizeAadhaarDigits(r.aadhaarNumber) === targetDigits && Boolean(extractRecordUid(r.uniqueId))
+);
+if (usedIdMatch) {
+const uid = extractRecordUid(usedIdMatch.uniqueId);
+const activeFlat = findActiveFlat(uid);
+return {
+aadhaarDigits: targetDigits,
+aadhaarFormatted: targetFormatted,
+uniqueId: uid,
+renterName: cleanText(usedIdMatch.renterName) || fallbackName,
+source: "usedUniqueIds",
+isActiveOnFlat: Boolean(activeFlat),
+activeFlatName: cleanText(activeFlat?.flatName),
+activePropertyName: activeFlat?.propertyId ? propNameById.get(String(activeFlat.propertyId)) || "" : "",
+mobileNumber: "",
+altMobileNumber: "",
+address: "",
+renterPhotoUrl: "",
+aadhaarFrontUrl: "",
+aadhaarBackUrl: "",
+};
+}
+const userMatch = users.find(
+(u) => u && normalizeAadhaarDigits(u.aadhaar ?? u.aadhaarNumber) === targetDigits && Boolean(extractUserUid(u))
+);
+if (userMatch) {
+const uid = extractUserUid(userMatch);
+const activeFlat = findActiveFlat(uid);
+return {
+aadhaarDigits: targetDigits,
+aadhaarFormatted: targetFormatted,
+uniqueId: uid,
+renterName: cleanText(userMatch.name || userMatch.username) || fallbackName,
+source: "user",
+isActiveOnFlat: Boolean(activeFlat),
+activeFlatName: cleanText(activeFlat?.flatName),
+activePropertyName: activeFlat?.propertyId ? propNameById.get(String(activeFlat.propertyId)) || "" : "",
+mobileNumber: cleanText(userMatch.mobile),
+altMobileNumber: "",
+address: "",
+renterPhotoUrl: "",
+aadhaarFrontUrl: "",
+aadhaarBackUrl: "",
+};
+}
+const deletedMatch = deletedArchives.find(
+(d) => d && normalizeAadhaarDigits(d.aadhaar ?? d.aadhaarNumber) === targetDigits && Boolean(extractUserUid(d))
+);
+if (deletedMatch) {
+const uid = extractUserUid(deletedMatch);
+const activeFlat = findActiveFlat(uid);
+return {
+aadhaarDigits: targetDigits,
+aadhaarFormatted: targetFormatted,
+uniqueId: uid,
+renterName: cleanText(deletedMatch.name || deletedMatch.username) || fallbackName,
+source: "deletedAccount",
+isActiveOnFlat: Boolean(activeFlat),
+activeFlatName: cleanText(activeFlat?.flatName),
+activePropertyName: activeFlat?.propertyId ? propNameById.get(String(activeFlat.propertyId)) || "" : "",
+mobileNumber: cleanText(deletedMatch.mobile),
+altMobileNumber: "",
+address: "",
+renterPhotoUrl: "",
+aadhaarFrontUrl: "",
+aadhaarBackUrl: "",
+};
+}
+return null;
 }
 function formatBhkSummary(bhk) {
 const safe = bhk || { rooms: 0, kitchen: 0, bathroom: 0, hall: 0 };
@@ -5840,6 +6168,16 @@ notifications: Array.isArray(src.notifications) ? src.notifications : [],
 usedUniqueIds: (Array.isArray(src.usedUniqueIds) ? src.usedUniqueIds : [])
 .map((u) => normalizeUniqueId(u))
 .filter(Boolean),
+usedUniqueIdRecords: (Array.isArray(src.usedUniqueIdRecords) ? src.usedUniqueIdRecords : [])
+.filter((r) => r && String(r.uniqueId || "").trim())
+.map((r) => ({
+uniqueId: String(r.uniqueId || "").trim(),
+renterName: String(r.renterName || "").trim(),
+aadhaarNumber: formatAadhaarNumber(r.aadhaarNumber || ""),
+propertyName: String(r.propertyName || "").trim(),
+flatName: String(r.flatName || "").trim(),
+registeredAt: String(r.registeredAt || "").trim(),
+})),
 };
 }
 async function fetchAppsScriptWorkspace() {
@@ -5867,6 +6205,39 @@ error: res.error || "Unable to verify Unique ID in Google Sheets.",
 }
 const taken = Boolean(res.data?.taken) || res.data?.available === false;
 return { ok: true, available: !taken, taken, message: res.data?.message };
+}
+async function lookupRenterByAadhaarInSheets(aadhaarRaw) {
+const digits = normalizeAadhaarDigits(aadhaarRaw);
+if (digits.length !== 12) return { ok: true, found: false };
+const formatted = formatAadhaarNumber(digits);
+const res = await callAppsScript("lookup_aadhaar", { aadhaarNumber: formatted, aadhaar: digits });
+if (!res.ok) {
+return { ok: false, found: false, error: res.error || "Unable to search Aadhaar in Google Sheet." };
+}
+const payload = res.data || res.raw || {};
+if (payload.found && String(payload.uniqueId || "").trim()) {
+return {
+ok: true,
+found: true,
+match: {
+aadhaarDigits: digits,
+aadhaarFormatted: formatted,
+uniqueId: String(payload.uniqueId || "").trim(),
+renterName: String(payload.renterName || "").trim(),
+source: payload.source || "googleSheet",
+isActiveOnFlat: Boolean(payload.isActiveOnFlat),
+activeFlatName: String(payload.activeFlatName || "").trim(),
+activePropertyName: String(payload.activePropertyName || "").trim(),
+mobileNumber: String(payload.mobileNumber || "").trim(),
+altMobileNumber: String(payload.altMobileNumber || "").trim(),
+address: String(payload.address || "").trim(),
+renterPhotoUrl: String(payload.renterPhotoUrl || "").trim(),
+aadhaarFrontUrl: String(payload.aadhaarFrontUrl || "").trim(),
+aadhaarBackUrl: String(payload.aadhaarBackUrl || "").trim(),
+},
+};
+}
+return { ok: true, found: false };
 }
 function safeRemoteUrl(url) {
 const s = String(url || "").trim();
@@ -5969,12 +6340,20 @@ appendFormFileBlob(fd, "aadhaarFront", files.aadhaarFront);
 appendFormFileBlob(fd, "aadhaarBack", files.aadhaarBack);
 return fd;
 }
-function buildRenterFormData({ flat, prop, archived = null, isNewAssignment = false, historyOnly = false, recordId = "", files = {} }) {
+function buildRenterFormData({ flat, prop, archived = null, isNewAssignment = false, allowExistingUniqueId = false, syncAadhaarByUniqueId = false, historyOnly = false, recordId = "", files = {} }) {
 const fd = new FormData();
-const uid = normalizeUniqueId(flat.uniqueId || flat.renterId || "");
+const rawUid = String(flat.uniqueId || flat.renterId || "").trim();
+const uid = normalizeUniqueId(rawUid) || rawUid;
 appendFormField(fd, "formType", "Renter");
 appendFormField(fd, "folderId", GOOGLE_DRIVE_FOLDER_ID);
 appendFormField(fd, "isNewAssignment", isNewAssignment ? "true" : "false");
+if (allowExistingUniqueId) {
+appendFormField(fd, "allowExistingUniqueId", "true");
+appendFormField(fd, "isReactivation", "true");
+}
+if (syncAadhaarByUniqueId) {
+appendFormField(fd, "syncAadhaarByUniqueId", "true");
+}
 if (historyOnly) appendFormField(fd, "historyOnly", "true");
 appendFormField(fd, "id", recordId || (uid ? `hist_${flat.id}_${uid}` : `renter_${flat.id}`));
 appendFormField(fd, "flatId", flat.id || "");
@@ -5986,7 +6365,7 @@ appendFormField(fd, "uniqueId", uid);
 appendFormField(fd, "renterId", uid);
 appendFormField(fd, "mobileNumber", flat.mobileNumber || "");
 appendFormField(fd, "altMobileNumber", flat.altMobileNumber || "");
-appendFormField(fd, "aadhaarNumber", flat.aadhaarNumber || "");
+appendFormField(fd, "aadhaarNumber", formatAadhaarNumber(flat.aadhaarNumber || ""));
 appendFormField(fd, "address", flat.address || "");
 appendFormField(fd, "joinDate", flat.joinDate || "");
 appendFormField(fd, "endDate", flat.endDate || "");
@@ -8389,6 +8768,7 @@ expenses: [],
 messages: [],
 notifications: [],
 usedUniqueIds: [],
+usedUniqueIdRecords: [],
 };
 const savedDrivePrefs = loadLocalFallback(STORAGE_KEYS.DRIVE_MONITOR_PREFS, {
 enabled: true,
@@ -8511,6 +8891,8 @@ graphMode: "breakdown",
 graphSelectedId: null,
 // Add Renter Unique ID real-time state
 addRenterUniqueId: "",
+addRenterAadhaarMatched: null,
+aadhaarLookupReqSeq: 0,
 uniqueIdStatus: "idle",
 uniqueIdFeedback: "",
 uniqueIdReqSeq: 0,
@@ -9278,6 +9660,12 @@ headerModal: state.headerModal || null,
 settingsOpen: Boolean(state.settingsOpen),
 profilePopoverOpen: Boolean(state.profilePopoverOpen),
 };
+}
+function resolveInlineMainViewMode(snapshot = getNavStateSnapshot()) {
+if (snapshot.settingsOpen) return "settings";
+if (snapshot.headerModal === "notifications") return "alerts";
+if (snapshot.headerModal === "expenses" || snapshot.headerModal === "landFd") return "land";
+return null;
 }
 function resolveActiveNavKey(snapshot = getNavStateSnapshot()) {
 if (snapshot.profilePopoverOpen || snapshot.headerModal === "profile") return "profile";
@@ -10158,7 +10546,7 @@ const numRent = Number(flat.rentAmount) || 0;
 state.profileDraft = {
 flatId: flat.id,
 renterName: isVacant ? "" : flat.renterName || "",
-aadhaarNumber: isVacant ? "" : flat.aadhaarNumber || "",
+aadhaarNumber: isVacant ? "" : formatAadhaarNumber(flat.aadhaarNumber || ""),
 mobileNumber: isVacant ? "" : flat.mobileNumber || "",
 altMobileNumber: isVacant ? "" : flat.altMobileNumber || "",
 address: isVacant ? "" : flat.address || "",
@@ -11140,7 +11528,7 @@ return `
 </div>
 <div>
 <label class="block text-[11px] text-slate-300 mb-1">Aadhaar Card Number (12 Digits: XXXX-XXXX-XXXX)</label>
-<input type="text" data-prof-field="aadhaarNumber" value="${esc(p.aadhaarNumber)}" placeholder="XXXX-XXXX-XXXX" class="w-full h-9 rounded-lg border border-white/20 bg-slate-900/80 px-3 font-mono text-white outline-none focus:border-[#007BFF]" />
+<input type="text" inputmode="numeric" maxlength="14" autocomplete="off" data-prof-field="aadhaarNumber" data-testid="profile-aadhaar-input" value="${esc(formatAadhaarNumber(p.aadhaarNumber))}" placeholder="XXXX-XXXX-XXXX" class="w-full h-9 rounded-lg border border-white/20 bg-slate-900/80 px-3 font-mono text-white outline-none focus:border-[#007BFF]" />
 </div>
 <div class="grid grid-cols-2 gap-2.5">
 <div>
@@ -12924,23 +13312,24 @@ ${iconHtml("link-2", "h-4 w-4")}
 </div>`;
 }
 return `
-<div class="kh-admin-overlay-backdrop fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 overflow-y-auto" role="dialog" aria-modal="true" aria-label="KirayaHub Admin Control Panel" data-testid="admin-control-overlay">
-<div class="kh-admin-overlay-panel w-full max-w-6xl rounded-3xl overflow-hidden my-auto">
-<div class="flex items-center justify-between gap-3 px-5 sm:px-6 py-4 border-b border-slate-200/75 bg-white/45">
-<div class="flex items-center gap-3 min-w-0">
+<section aria-label="KirayaHub Admin Control Panel" data-testid="admin-control-overlay" class="w-full max-w-6xl mx-auto pb-6">
+<div class="kh-admin-overlay-panel w-full rounded-3xl overflow-hidden">
+<div class="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-4 border-b border-slate-200/75 bg-white/45">
+<div class="flex items-center gap-3 min-w-[220px] flex-1">
 <span class="h-10 w-10 rounded-2xl bg-orange-500 kh-ap-solid-text flex items-center justify-center shadow-md shadow-orange-500/25 shrink-0">${iconHtml("bell", "h-5 w-5")}</span>
 <div class="min-w-0">
 <h2 class="text-base sm:text-lg font-extrabold tracking-tight text-slate-900 truncate">KirayaHub Control Center</h2>
 <p class="text-xs text-slate-600 truncate">Broadcast notices, verify media &amp; UTR payments, manage maintenance tickets, contact info &amp; app links</p>
 </div>
 </div>
-<div class="flex items-center gap-2 shrink-0">
+<div class="flex items-center gap-2 shrink-0 ml-auto">
 <button type="button" data-ap-action="refresh-all" title="Sync all tabs" aria-label="Sync all tabs" class="h-9 px-3 rounded-xl bg-white/85 hover:bg-white border border-slate-200 text-xs font-bold text-slate-700 inline-flex items-center gap-1.5 shadow-sm transition cursor-pointer">
 ${iconHtml("refresh-cw", `h-3.5 w-3.5 ${ap.sheetLoading ? "animate-spin" : ""}`)}
 <span class="hidden sm:inline">Sync</span>
 </button>
-<button type="button" data-action="close-header-modal" aria-label="Close control panel" data-testid="ap-close-btn" class="h-9 w-9 rounded-full bg-white/85 hover:bg-white border border-slate-200 text-slate-700 flex items-center justify-center shadow-sm transition cursor-pointer">
-${iconHtml("x", "h-4.5 w-4.5")}
+<button type="button" data-action="close-header-modal" aria-label="Close control panel" data-testid="ap-close-btn" class="h-9 px-3.5 rounded-xl bg-rose-600 hover:bg-rose-700 kh-ap-solid-text kh-inline-close-btn text-xs font-extrabold inline-flex items-center gap-1.5 shadow-md shadow-rose-600/30 transition cursor-pointer">
+${iconHtml("x", "h-4 w-4")}
+<span>Close</span>
 </button>
 </div>
 </div>
@@ -12958,11 +13347,11 @@ ${t.count !== null ? `<span class="rounded-full ${t.badgeBg} kh-ap-solid-text px
 .join("")}
 </div>
 </div>
-<div class="p-4 sm:p-6 max-h-[72vh] overflow-y-auto">
+<div class="p-4 sm:p-6 pb-8">
 ${tabContent}
 </div>
 </div>
-</div>`;
+</section>`;
 }
 function renderPrivateChatDirectoryListHtml(filteredContacts, totalCount, query) {
 if (filteredContacts.length === 0) {
@@ -14099,45 +14488,45 @@ function renderLandAndFdModal(properties, bills) {
 const lfd = state.landFd;
 const activeTab = lfd.activeTab === "fd" ? "fd" : "land";
 return `
-<div class="kh-land-fd-backdrop fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 overflow-y-auto" role="dialog" aria-modal="true" aria-label="Land Records and Fixed Deposit (FD)" data-testid="land-fd-modal">
-<div class="kh-land-fd-panel w-full max-w-7xl rounded-3xl overflow-hidden flex flex-col max-h-[94vh] my-auto">
-<div class="kh-lfd-header flex flex-wrap items-center justify-between gap-3 px-5 sm:px-6 py-4 shrink-0">
-<div class="flex items-center gap-3 min-w-0">
+<section aria-label="Land Records and Fixed Deposit (FD)" data-testid="land-fd-modal" class="w-full max-w-7xl mx-auto pb-6">
+<div class="kh-land-fd-panel w-full rounded-3xl overflow-hidden flex flex-col">
+<div class="kh-lfd-header flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-4 shrink-0">
+<div class="flex items-center gap-3 min-w-[220px] flex-1">
 <span class="kh-lfd-hdr-icon h-10 w-10 rounded-2xl bg-slate-200/75 border border-slate-300 flex items-center justify-center shrink-0">${iconHtml("indian-rupee", "h-5 w-5")}</span>
 <div class="min-w-0">
 <h2 class="text-base sm:text-lg font-extrabold tracking-tight truncate">Land Records &amp; Fixed Deposit (FD)</h2>
 <p class="text-xs text-slate-600 truncate">Pure Row/Column Google Sheets Storage · Khyat Registry, Farming Partners, Allotments &amp; FD Portfolio</p>
 </div>
 </div>
-<div class="flex items-center gap-2 shrink-0">
+<div class="flex items-center gap-2 shrink-0 ml-auto">
 <button type="button" data-lfd-action="sync-sheets" data-testid="lfd-sync-btn" class="h-9 px-3.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-xs font-bold text-slate-800 inline-flex items-center gap-1.5 cursor-pointer transition">
 ${iconHtml("refresh-cw", `h-3.5 w-3.5 ${lfd.loading ? "animate-spin" : ""}`)}
 <span>${lfd.loading ? "Syncing..." : "Sync Sheets"}</span>
 </button>
-<button type="button" data-action="close-header-modal" data-testid="lfd-close-btn" aria-label="Close Land Records and Fixed Deposit modal" class="h-9 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 kh-lfd-solid-text text-xs font-extrabold inline-flex items-center gap-1.5 shadow-md shadow-rose-600/30 cursor-pointer transition">
+<button type="button" data-action="close-header-modal" data-testid="lfd-close-btn" aria-label="Close Land Records and Fixed Deposit view" class="h-9 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 kh-lfd-solid-text kh-inline-close-btn text-xs font-extrabold inline-flex items-center gap-1.5 shadow-md shadow-rose-600/30 cursor-pointer transition">
 ${iconHtml("x", "h-4 w-4")}
 <span>Close</span>
 </button>
 </div>
 </div>
-<div class="px-5 sm:px-6 py-3 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 shrink-0">
-<div class="flex items-center gap-2.5" role="tablist" aria-label="Land Records and Fixed Deposit sections">
-<button type="button" role="tab" aria-selected="${activeTab === "land"}" data-lfd-tab="land" data-testid="lfd-tab-land" class="h-10 px-5 rounded-xl text-xs sm:text-sm font-extrabold inline-flex items-center gap-2 transition cursor-pointer ${activeTab === "land" ? "kh-lfd-tab-active" : "kh-lfd-tab-idle"}">
+<div class="px-4 sm:px-6 py-3 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 shrink-0">
+<div class="flex flex-wrap items-center gap-2.5" role="tablist" aria-label="Land Records and Fixed Deposit sections">
+<button type="button" role="tab" aria-selected="${activeTab === "land"}" data-lfd-tab="land" data-testid="lfd-tab-land" class="h-10 px-4 sm:px-5 rounded-xl text-xs sm:text-sm font-extrabold inline-flex items-center gap-2 transition cursor-pointer ${activeTab === "land" ? "kh-lfd-tab-active" : "kh-lfd-tab-idle"}">
 ${iconHtml("map", "h-4 w-4")}
 <span>Land Records (Khyat)</span>
 </button>
-<button type="button" role="tab" aria-selected="${activeTab === "fd"}" data-lfd-tab="fd" data-testid="lfd-tab-fd" class="h-10 px-5 rounded-xl text-xs sm:text-sm font-extrabold inline-flex items-center gap-2 transition cursor-pointer ${activeTab === "fd" ? "kh-lfd-tab-active" : "kh-lfd-tab-idle"}">
+<button type="button" role="tab" aria-selected="${activeTab === "fd"}" data-lfd-tab="fd" data-testid="lfd-tab-fd" class="h-10 px-4 sm:px-5 rounded-xl text-xs sm:text-sm font-extrabold inline-flex items-center gap-2 transition cursor-pointer ${activeTab === "fd" ? "kh-lfd-tab-active" : "kh-lfd-tab-idle"}">
 ${iconHtml("landmark", "h-4 w-4")}
 <span>Fixed Deposit (FD)</span>
 </button>
 </div>
 ${lfd.error ? `<div class="rounded-xl border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800">${esc(lfd.error)}</div>` : ""}
 </div>
-<div class="p-4 sm:p-6 overflow-y-auto flex-1">
+<div class="p-4 sm:p-6 pb-8">
 ${activeTab === "land" ? renderLandRecordsTabHtml() : renderFixedDepositTabHtml(properties, bills)}
 </div>
 </div>
-</div>`;
+</section>`;
 }
 function renderHeaderModals() {
 const m = state.headerModal;
@@ -14149,10 +14538,8 @@ const adminAccount = state.users.find(
 (u) => u.username.toLowerCase() === String(state.session?.username || "").toLowerCase()
 );
 let body = "";
-if (m === "expenses" || m === "landFd") {
-return renderLandAndFdModal(properties, state.workspace.bills || []);
-} else if (m === "notifications") {
-return renderAdminControlOverlayPanel(properties, flats);
+if (m === "expenses" || m === "landFd" || m === "notifications") {
+return "";
 } else if (m === "addNew") {
 body = `
 <div class="w-full max-w-md rounded-3xl border border-white/20 bg-slate-900/95 text-white shadow-2xl overflow-hidden my-auto" data-testid="add-new-chooser-modal">
@@ -14265,7 +14652,7 @@ return `<option value="${esc(f.id)}">${p ? `${esc(p.name)} — ` : ""}${esc(f.fl
 <div><label for="kh-renter-rent" class="block text-xs text-slate-300 mb-1">Rent Amount (₹) *</label><input id="kh-renter-rent" name="rentAmount" type="number" min="1" step="any" inputmode="numeric" required placeholder="e.g. 15000" data-testid="add-renter-rent-input" class="w-full h-10 rounded-xl border border-white/20 bg-slate-950 px-3 font-mono text-white" /></div>
 </div>
 <div class="grid grid-cols-2 gap-3">
-<div><label class="block text-xs text-slate-300 mb-1">Aadhaar Number</label><input id="kh-renter-aadhaar" type="text" placeholder="XXXX-XXXX-XXXX" class="w-full h-10 rounded-xl border border-white/20 bg-slate-950 px-3 font-mono text-white" /></div>
+<div><label class="block text-xs text-slate-300 mb-1">Aadhaar Number</label><input id="kh-renter-aadhaar" type="text" inputmode="numeric" maxlength="14" autocomplete="off" placeholder="XXXX-XXXX-XXXX" class="w-full h-10 rounded-xl border border-white/20 bg-slate-950 px-3 font-mono text-white" /></div>
 <div><label class="block text-xs text-slate-300 mb-1">Move-in Date</label><input id="kh-renter-join" type="date" value="${today}" class="w-full h-10 rounded-xl border border-white/20 bg-slate-950 px-3 font-mono text-white" /></div>
 </div>
 <div class="grid grid-cols-2 gap-3">
@@ -14662,18 +15049,18 @@ ${flats.map((f) => { const p = props.find((pr) => pr.id === f.propertyId); retur
 </div>`;
 }
 return `
-<div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-md p-3 sm:p-5 overflow-y-auto" role="dialog" aria-modal="true" aria-label="KirayaHub Settings" data-testid="settings-modal">
-<div class="w-full max-w-5xl rounded-3xl border border-white/20 bg-slate-900/95 text-white shadow-2xl overflow-hidden my-auto">
-<div class="flex items-center justify-between border-b border-white/15 bg-slate-950/80 px-6 py-4">
-<div><h2 class="text-lg font-extrabold tracking-tight">KirayaHub Control Settings</h2><p class="text-xs text-slate-300">Firebase (Auth, Users, Background, Logs) &amp; Google Apps Script (Bills, Properties, Flats)</p></div>
-<button type="button" data-action="close-settings" aria-label="Close settings" class="h-9 w-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer">${iconHtml("x", "h-4.5 w-4.5")}</button>
+<section aria-label="KirayaHub Settings" data-testid="settings-modal" class="w-full max-w-5xl mx-auto pb-6">
+<div class="w-full rounded-3xl border border-white/20 bg-slate-900/95 text-white shadow-2xl overflow-hidden">
+<div class="flex flex-wrap items-center justify-between gap-3 border-b border-white/15 bg-slate-950/80 px-5 sm:px-6 py-4">
+<div class="min-w-0 flex-1"><h2 class="text-base sm:text-lg font-extrabold tracking-tight truncate">KirayaHub Control Settings</h2><p class="text-xs text-slate-300 truncate">Firebase (Auth, Users, Background, Logs) &amp; Google Apps Script (Bills, Properties, Flats)</p></div>
+<button type="button" data-action="close-settings" data-testid="settings-close-btn" aria-label="Close settings" class="h-9 px-3.5 rounded-xl bg-rose-600 hover:bg-rose-700 kh-inline-close-btn text-xs font-extrabold inline-flex items-center gap-1.5 shadow-md shadow-rose-600/30 shrink-0 cursor-pointer transition">${iconHtml("x", "h-4 w-4")}<span>Close</span></button>
 </div>
 <div id="kh-settings-tabs-bar" class="flex items-center gap-1.5 overflow-x-auto border-b border-white/15 bg-slate-950/50 px-4 py-2.5">
 ${tabs.map(([k, lbl, ic]) => `<button type="button" data-settings-tab="${k}" data-testid="settings-tab-${k}" class="shrink-0 inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition cursor-pointer ${tab === k ? "bg-[#007BFF] text-white shadow-md shadow-blue-600/30" : "bg-white/5 text-slate-300 hover:bg-white/15 hover:text-white"}">${iconHtml(ic, "h-4 w-4")}<span>${lbl}</span></button>`).join("")}
 </div>
-<div class="p-5 sm:p-6 max-h-[72vh] overflow-y-auto">${content}</div>
+<div class="p-4 sm:p-6 pb-8">${content}</div>
 </div>
-</div>`;
+</section>`;
 }
 function buildReceiptWhatsAppItems(b) {
 const statusText =
@@ -15918,10 +16305,10 @@ if (st === "taken") {
 input.classList.add("kh-unique-id-taken", "border-red-500", "ring-1", "ring-red-500/40");
 input.setAttribute("aria-invalid", "true");
 badge.innerHTML = `<span data-testid="unique-id-status-taken" aria-label="Unique ID already taken">❌</span>`;
-} else if (st === "available") {
+} else if (st === "available" || st === "matched_aadhaar") {
 input.classList.add("kh-unique-id-available", "border-emerald-500", "ring-1", "ring-emerald-500/40");
 input.setAttribute("aria-invalid", "false");
-badge.innerHTML = `<span data-testid="unique-id-status-available" aria-label="Unique ID available">✅</span>`;
+badge.innerHTML = `<span data-testid="unique-id-status-available" aria-label="${st === "matched_aadhaar" ? "Unique ID matched by Aadhaar" : "Unique ID available"}">✅</span>`;
 } else if (st === "checking") {
 input.classList.add("border-white/20");
 input.setAttribute("aria-invalid", "false");
@@ -15935,12 +16322,12 @@ if (state.uniqueIdFeedback) {
 const cls =
 st === "taken"
 ? "border-red-500/50 bg-red-500/15 text-red-300"
-: st === "available"
+: st === "available" || st === "matched_aadhaar"
 ? "border-emerald-500/50 bg-emerald-500/15 text-emerald-300"
 : st === "error"
 ? "border-amber-500/50 bg-amber-500/15 text-amber-200"
 : "border-sky-500/35 bg-sky-500/10 text-sky-200";
-const sym = st === "taken" ? `<span aria-hidden="true">❌</span>` : st === "available" ? `<span aria-hidden="true">✅</span>` : "";
+const sym = st === "taken" ? `<span aria-hidden="true">❌</span>` : st === "available" || st === "matched_aadhaar" ? `<span aria-hidden="true">✅</span>` : "";
 fb.innerHTML = `<div data-testid="unique-id-feedback" role="${st === "taken" || st === "error" ? "alert" : "status"}" class="flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold ${cls}">${sym}<span>${esc(state.uniqueIdFeedback)}</span></div>`;
 } else {
 fb.innerHTML = "";
@@ -15951,6 +16338,99 @@ status: state.uniqueIdStatus,
 hasFlats: state.workspace.flats.some((f) => isFlatVacantForRenter(f)),
 isSubmitting: state.submittingRenter,
 });
+}
+function applyAadhaarRenterMatchToForm(match) {
+const uidInput = document.getElementById("renter-unique-id");
+const nameInput = document.getElementById("kh-renter-name");
+if (state.uniqueIdTimer) {
+clearTimeout(state.uniqueIdTimer);
+state.uniqueIdTimer = null;
+}
+state.uniqueIdReqSeq += 1;
+state.addRenterAadhaarMatched = match;
+state.addRenterUniqueId = match.uniqueId;
+if (uidInput) uidInput.value = match.uniqueId;
+if (nameInput && match.renterName) nameInput.value = match.renterName;
+state.uniqueIdStatus = "matched_aadhaar";
+const nameLabel = match.renterName || "Returning Renter";
+state.uniqueIdFeedback = match.isActiveOnFlat
+? `Returning Renter Found (${nameLabel}${match.activeFlatName ? ` • Currently in ${match.activeFlatName}` : ""}) — Existing Unique ID (${match.uniqueId}) & Name auto-filled.`
+: `Returning Renter Found (${nameLabel}) — Existing Unique ID (${match.uniqueId}) & Name auto-filled. Ready to reactivate & assign.`;
+updateUniqueIdUI();
+}
+function handleAddRenterAadhaarInput(rawAadhaar) {
+const digits = normalizeAadhaarDigits(rawAadhaar);
+const uidInput = document.getElementById("renter-unique-id");
+const nameInput = document.getElementById("kh-renter-name");
+state.aadhaarLookupReqSeq = (state.aadhaarLookupReqSeq || 0) + 1;
+const lookupSeq = state.aadhaarLookupReqSeq;
+const localMatch =
+digits.length === 12
+? findExistingRenterByAadhaar(digits, {
+properties: state.workspace.properties,
+flats: state.workspace.flats,
+renterHistory: state.workspace.renterHistory,
+usedUniqueIdRecords: state.workspace.usedUniqueIdRecords || [],
+users: state.users,
+deletedUserArchives: loadLocalFallback(STORAGE_KEYS.DELETED_USER_RECORDS, []),
+deletedUserDocIds: state.deletedUserDocIds,
+})
+: null;
+if (localMatch && localMatch.uniqueId) {
+applyAadhaarRenterMatchToForm(localMatch);
+return;
+}
+if (state.addRenterAadhaarMatched) {
+const prev = state.addRenterAadhaarMatched;
+state.addRenterAadhaarMatched = null;
+if (nameInput && nameInput.value === prev.renterName) {
+nameInput.value = "";
+}
+if (uidInput && uidInput.value === prev.uniqueId) {
+uidInput.value = "";
+state.addRenterUniqueId = "";
+state.uniqueIdStatus = "idle";
+state.uniqueIdFeedback = "";
+updateUniqueIdUI();
+} else if (uidInput) {
+triggerUniqueIdCheck(uidInput.value);
+}
+}
+if (digits.length === 12) {
+const currentUidVal = String(uidInput?.value || "").trim();
+if (!currentUidVal && state.uniqueIdStatus === "idle") {
+state.uniqueIdStatus = "checking";
+state.uniqueIdFeedback = "Checking Aadhaar in Google Sheet for existing renter...";
+updateUniqueIdUI();
+}
+lookupRenterByAadhaarInSheets(digits)
+.then((res) => {
+if (state.aadhaarLookupReqSeq !== lookupSeq || state.headerModal !== "addRenter") return;
+const latestEl = document.getElementById("kh-renter-aadhaar");
+if (!latestEl || normalizeAadhaarDigits(latestEl.value) !== digits) return;
+if (res.ok && res.found && res.match && res.match.uniqueId) {
+applyAadhaarRenterMatchToForm(res.match);
+return;
+}
+if (state.uniqueIdStatus === "checking" && !String(document.getElementById("renter-unique-id")?.value || "").trim()) {
+state.uniqueIdStatus = "idle";
+state.uniqueIdFeedback = "";
+updateUniqueIdUI();
+}
+})
+.catch(() => {
+if (state.aadhaarLookupReqSeq !== lookupSeq) return;
+if (state.uniqueIdStatus === "checking" && !String(document.getElementById("renter-unique-id")?.value || "").trim()) {
+state.uniqueIdStatus = "idle";
+state.uniqueIdFeedback = "";
+updateUniqueIdUI();
+}
+});
+} else if (state.uniqueIdStatus === "checking" && !String(uidInput?.value || "").trim()) {
+state.uniqueIdStatus = "idle";
+state.uniqueIdFeedback = "";
+updateUniqueIdUI();
+}
 }
 function triggerUniqueIdCheck(rawVal) {
 const cleaned = normalizeUniqueId(rawVal);
@@ -16065,10 +16545,24 @@ const activeProp = activeFlat
 ? state.workspace.properties.find((p) => p.id === activeFlat.propertyId) || null
 : null;
 const isFlatFullScreen = Boolean(activeFlat && activeProp);
+const inlineViewMode = isFlatFullScreen ? null : resolveInlineMainViewMode();
+const prevMainEl = document.getElementById("kh-main-content");
+const prevInlineViewMode = prevMainEl ? prevMainEl.getAttribute("data-inline-view-mode") || "" : "";
+const preserveMainScroll =
+Boolean(inlineViewMode) && prevInlineViewMode === inlineViewMode && prevMainEl
+? prevMainEl.scrollTop
+: 0;
 document.body.style.backgroundColor = isFlatFullScreen ? "#ffffff" : "#020617";
 syncPersistentBackground(isFlatFullScreen ? "hidden" : "dashboard");
+const sortedProps = sortPropertiesByName(state.workspace.properties);
 const mainHtml = isFlatFullScreen
 ? renderInsideFlatView(activeProp, activeFlat)
+: inlineViewMode === "land"
+? renderLandAndFdModal(sortedProps, state.workspace.bills || [])
+: inlineViewMode === "alerts"
+? renderAdminControlOverlayPanel(sortedProps, state.workspace.flats)
+: inlineViewMode === "settings"
+? renderSettingsModal()
 : renderPropertyAndFlatView();
 document.body.style.overflow = state.accountBlockedModal ? "hidden" : "";
 const prevCuForm = document.getElementById("kh-create-user-form");
@@ -16079,16 +16573,23 @@ if (el && "value" in el) acc[id] = el.value;
 return acc;
 }, {})
 : null;
+const prevAddRenterForm = document.getElementById("kh-add-renter-form");
+const addRenterSnap = prevAddRenterForm
+? ["kh-renter-flat", "kh-renter-name", "kh-renter-rent", "kh-renter-aadhaar", "kh-renter-join", "kh-renter-mode", "renter-unique-id", "kh-renter-elec-rate", "kh-renter-png-rate", "kh-renter-water-rate"].reduce((acc, id) => {
+const el = document.getElementById(id);
+if (el && "value" in el) acc[id] = el.value;
+return acc;
+}, {})
+: null;
 const prevApTabsBar = document.getElementById("kh-admin-panel-tabs-bar");
 if (prevApTabsBar) state.adminPanelTabsScrollLeft = prevApTabsBar.scrollLeft;
 root.innerHTML = `
-<div class="kh-app-shell relative min-h-screen w-full ${isFlatFullScreen ? "overflow-x-clip bg-white text-slate-900" : `overflow-x-clip ${resolvedTheme === "light" ? "theme-light text-slate-900" : "theme-dark text-white"}`}" data-theme="${resolvedTheme}" data-theme-preference="${state.activeTheme}">
+<div class="kh-app-shell relative min-h-screen w-full ${inlineViewMode ? "kh-inline-view-shell" : ""} ${isFlatFullScreen ? "overflow-x-clip bg-white text-slate-900" : `overflow-x-clip ${resolvedTheme === "light" ? "theme-light text-slate-900" : "theme-dark text-white"}`}" data-theme="${resolvedTheme}" data-theme-preference="${state.activeTheme}">
 ${isFlatFullScreen ? "" : renderTopHeader(pnl)}
 ${isFlatFullScreen ? "" : renderAdminProfilePopover()}
-<main id="kh-main-content" class="${isFlatFullScreen ? "w-full max-w-none min-h-screen p-0 m-0 bg-white" : "kh-dashboard-main-pad mx-auto max-w-[1440px] px-4 sm:px-6 pt-5 pb-14"} ${state.accountBlockedModal ? "pointer-events-none select-none" : ""}">${mainHtml}</main>
+<main id="kh-main-content" ${inlineViewMode ? `data-inline-view-mode="${inlineViewMode}"` : ""} class="${isFlatFullScreen ? "w-full max-w-none min-h-screen p-0 m-0 bg-white" : inlineViewMode ? "kh-dashboard-main-pad kh-inline-bounded-main w-full max-w-none px-3 sm:px-6 pt-4 pb-8" : "kh-dashboard-main-pad mx-auto max-w-[1440px] px-4 sm:px-6 pt-5 pb-14"} ${state.accountBlockedModal ? "pointer-events-none select-none" : ""}">${mainHtml}</main>
 ${isFlatFullScreen ? "" : renderMobileBottomNav()}
 ${renderHeaderModals()}
-${renderSettingsModal()}
 ${renderGlobalSearchProfileModal()}
 ${renderReceiptModal()}
 ${renderPhotoZoomModal()}
@@ -16100,6 +16601,12 @@ ${renderAccountBlockedModal()}
 <div id="kh-private-chat-host"></div>
 <div id="kh-toast-host"></div>
 </div>`;
+if (addRenterSnap && document.getElementById("kh-add-renter-form") && state.headerModal === "addRenter") {
+for (const [id, val] of Object.entries(addRenterSnap)) {
+const el = document.getElementById(id);
+if (el && "value" in el) el.value = val;
+}
+}
 if (cuSnap && document.getElementById("kh-create-user-form") && !state.resetCuFormOnRender) {
 for (const [id, val] of Object.entries(cuSnap)) {
 const el = document.getElementById(id);
@@ -16111,6 +16618,10 @@ state.resetCuFormOnRender = false;
 renderToast();
 renderPrivateChatWidget({ preserveFocus: true });
 refreshIcons();
+const nextMainEl = document.getElementById("kh-main-content");
+if (nextMainEl && inlineViewMode) {
+nextMainEl.scrollTop = preserveMainScroll;
+}
 const propBar = document.getElementById("kh-property-scroll-bar");
 if (propBar) {
 propBar.addEventListener(
@@ -16543,8 +17054,28 @@ state.profileFormError = null;
 state.profileNameDraft = null;
 if (modal === "addRenter") {
 state.addRenterUniqueId = "";
+state.addRenterAadhaarMatched = null;
 state.uniqueIdStatus = "idle";
 state.uniqueIdFeedback = "";
+if (getFirebaseDb()) {
+fetchFirebaseUsers(state.users)
+.then((liveUsers) => {
+if (Array.isArray(liveUsers) && liveUsers.length > 0) {
+const merged = new Map();
+for (const u of [...liveUsers, ...(state.users || [])]) {
+if (u && u.id) merged.set(u.id, u);
+}
+state.users = Array.from(merged.values());
+if (state.headerModal === "addRenter") {
+const aadhaarEl = document.getElementById("kh-renter-aadhaar");
+if (aadhaarEl && normalizeAadhaarDigits(aadhaarEl.value).length === 12 && !state.addRenterAadhaarMatched) {
+handleAddRenterAadhaarInput(aadhaarEl.value);
+}
+}
+}
+})
+.catch(() => {});
+}
 }
 if (modal === "notifications") {
 loadAdminPanelSheetData("all", state.adminPanel.sheetLoadedOnce).catch(() => {});
@@ -17919,6 +18450,9 @@ if (!actionEl) return;
 const action = actionEl.getAttribute("data-action");
 if (action === "brand-home" || action === "back-to-flats") {
 state.selectedFlatId = null;
+state.headerModal = null;
+state.settingsOpen = false;
+state.profilePopoverOpen = false;
 state.editingBill = null;
 state.calcDraft = null;
 state.profileDraft = null;
@@ -18267,6 +18801,16 @@ if (action === "save-utility-rates" && hasDuplicateFlatName(state.workspace.flat
 showToast(DUPLICATE_FLAT_ERROR);
 return;
 }
+if (action === "save-renter-profile") {
+const profAadhaarCheck = validateOptionalAadhaar(d.aadhaarNumber);
+if (!profAadhaarCheck.valid) {
+const profAadhaarEl = document.querySelector('[data-prof-field="aadhaarNumber"]');
+if (profAadhaarEl) profAadhaarEl.focus();
+showToast(profAadhaarCheck.error);
+return;
+}
+d.aadhaarNumber = profAadhaarCheck.formatted;
+}
 const nowSaveMs = Date.now();
 const isArchivingOnLeft = action === "save-renter-profile" && d.renterStatus === "Left";
 const isMarkingLeft = d.renterStatus === "Left" && flat.renterStatus !== "Left";
@@ -18296,6 +18840,7 @@ renterStatus: "Left",
 },
 prop: updatedProp || prop,
 isNewAssignment: false,
+syncAadhaarByUniqueId: true,
 historyOnly: true,
 recordId: archivedRecord.id,
 files: {
@@ -18327,11 +18872,26 @@ aadhaarBackUrl: archivedRecord.aadhaarBackUrl,
 d.renterPhotoFile = null;
 d.aadhaarFrontFile = null;
 d.aadhaarBackFile = null;
+const archUid = String(archivedRecord.uniqueId || archivedRecord.renterId || "").trim();
+const prevUsedRecs = Array.isArray(state.workspace.usedUniqueIdRecords) ? state.workspace.usedUniqueIdRecords : [];
+const nextUsedRecsArchive = archUid
+? [
+...prevUsedRecs.filter((r) => String(r.uniqueId || "").trim() !== archUid),
+{
+uniqueId: archUid,
+renterName: archivedRecord.renterName || "",
+aadhaarNumber: formatAadhaarNumber(archivedRecord.aadhaarNumber || ""),
+propertyName: (updatedProp || prop)?.name || "",
+flatName: archivedRecord.flatName || flat.flatName || "",
+},
+]
+: prevUsedRecs;
 state.workspace = {
 ...state.workspace,
 flats: state.workspace.flats.map((f) => (f.id === flat.id ? resetFlat : f)),
 properties: updatedProp ? state.workspace.properties.map((p) => (p.id === updatedProp.id ? updatedProp : p)) : state.workspace.properties,
 renterHistory: nextHistory,
+usedUniqueIdRecords: nextUsedRecsArchive,
 };
 state.profileDraft = null;
 state.calcDraft = null;
@@ -18349,7 +18909,7 @@ const baseUpdatedFlat = {
 renterName: d.renterName,
 mobileNumber: d.mobileNumber,
 altMobileNumber: d.altMobileNumber,
-aadhaarNumber: d.aadhaarNumber,
+aadhaarNumber: formatAadhaarNumber(d.aadhaarNumber),
 address: d.address,
 rentPaymentMode: d.rentPaymentMode,
 totalFamilyMembers: Number(d.totalFamilyMembers) || 0,
@@ -18418,6 +18978,7 @@ buildRenterFormData({
 flat: updatedFlat,
 prop: updatedProp || prop,
 isNewAssignment: false,
+syncAadhaarByUniqueId: true,
 files: {
 renterPhoto: d.renterPhotoFile,
 aadhaarFront: d.aadhaarFrontFile,
@@ -18436,20 +18997,66 @@ await submitFormDataToAppsScript(buildPropertyFormData(updatedProp));
 }
 const activeUid = String(updatedFlat.uniqueId || updatedFlat.renterId || "").trim();
 const matchedHistExists = activeUid && state.workspace.renterHistory.some((h) => h.flatId === flat.id && String(h.uniqueId || h.renterId || "").trim() === activeUid);
-const nextHistory = !activeUid
+const syncedHistory = !activeUid
 ? state.workspace.renterHistory
-: matchedHistExists
-? state.workspace.renterHistory.map((h) =>
-h.flatId === flat.id && String(h.uniqueId || h.renterId || "").trim() === activeUid
-? { ...h, renterName: updatedFlat.renterName, status: updatedFlat.renterStatus, endDate: updatedFlat.endDate, rentAmount: updatedFlat.rentAmount, electricityFixedRate: updatedFlat.electricityFixedRate, pngFixedRate: updatedFlat.pngFixedRate, waterFixedRate: updatedFlat.waterFixedRate, mobileNumber: updatedFlat.mobileNumber, altMobileNumber: updatedFlat.altMobileNumber, aadhaarNumber: updatedFlat.aadhaarNumber, address: updatedFlat.address, renterPhotoUrl: updatedFlat.renterPhotoUrl, aadhaarFrontUrl: updatedFlat.aadhaarFrontUrl, aadhaarBackUrl: updatedFlat.aadhaarBackUrl }
-: h
-)
-: state.workspace.renterHistory;
+: state.workspace.renterHistory.map((h) => {
+const hUid = String(h.uniqueId || h.renterId || "").trim();
+if (h.flatId === flat.id && hUid === activeUid) {
+return { ...h, renterName: updatedFlat.renterName, status: updatedFlat.renterStatus, endDate: updatedFlat.endDate, rentAmount: updatedFlat.rentAmount, electricityFixedRate: updatedFlat.electricityFixedRate, pngFixedRate: updatedFlat.pngFixedRate, waterFixedRate: updatedFlat.waterFixedRate, mobileNumber: updatedFlat.mobileNumber, altMobileNumber: updatedFlat.altMobileNumber, aadhaarNumber: updatedFlat.aadhaarNumber, address: updatedFlat.address, renterPhotoUrl: updatedFlat.renterPhotoUrl, aadhaarFrontUrl: updatedFlat.aadhaarFrontUrl, aadhaarBackUrl: updatedFlat.aadhaarBackUrl };
+}
+if (hUid === activeUid && updatedFlat.aadhaarNumber) {
+return { ...h, aadhaarNumber: updatedFlat.aadhaarNumber };
+}
+return h;
+});
+const nextHistory =
+activeUid && !matchedHistExists && String(updatedFlat.renterName || "").trim()
+? [
+{
+id: `hist_${flat.id}_${activeUid}`,
+propertyId: updatedFlat.propertyId || "",
+propertyName: (updatedProp || prop)?.name || "",
+flatId: flat.id,
+flatName: updatedFlat.flatName || "",
+uniqueId: activeUid,
+renterId: activeUid,
+renterName: updatedFlat.renterName,
+status: updatedFlat.renterStatus || "Active",
+mobileNumber: updatedFlat.mobileNumber || "",
+altMobileNumber: updatedFlat.altMobileNumber || "",
+aadhaarNumber: updatedFlat.aadhaarNumber || "",
+address: updatedFlat.address || "",
+joinDate: updatedFlat.joinDate || "",
+endDate: updatedFlat.endDate || "",
+rentPaymentMode: updatedFlat.rentPaymentMode || "Advance",
+totalFamilyMembers: updatedFlat.totalFamilyMembers || 1,
+rentAmount: updatedFlat.rentAmount || 0,
+renterPhotoUrl: updatedFlat.renterPhotoUrl || "",
+aadhaarFrontUrl: updatedFlat.aadhaarFrontUrl || "",
+aadhaarBackUrl: updatedFlat.aadhaarBackUrl || "",
+},
+...syncedHistory,
+]
+: syncedHistory;
+const existingUsedRecs = Array.isArray(state.workspace.usedUniqueIdRecords) ? state.workspace.usedUniqueIdRecords : [];
+const nextUsedIdRecords = activeUid
+? [
+...existingUsedRecs.filter((r) => String(r.uniqueId || "").trim() !== activeUid),
+{
+uniqueId: activeUid,
+renterName: updatedFlat.renterName || "",
+aadhaarNumber: updatedFlat.aadhaarNumber || "",
+propertyName: (updatedProp || prop)?.name || "",
+flatName: updatedFlat.flatName || "",
+},
+]
+: existingUsedRecs;
 state.workspace = {
 ...state.workspace,
 flats: state.workspace.flats.map((f) => (f.id === flat.id ? updatedFlat : f)),
 properties: updatedProp ? state.workspace.properties.map((p) => (p.id === updatedProp.id ? updatedProp : p)) : state.workspace.properties,
 renterHistory: nextHistory,
+usedUniqueIdRecords: nextUsedIdRecords,
 };
 if (state.calcDraft && state.calcDraft.flatId === flat.id) {
 state.calcDraft = null;
@@ -19861,8 +20468,21 @@ main.innerHTML = renderPropertyAndFlatView();
 refreshIcons();
 return;
 }
+// Add Renter Aadhaar strict 12-digit formatting (XXXX-XXXX-XXXX) + live lookup & auto-fill
+if (el.id === "kh-renter-aadhaar") {
+const formatted = applyAadhaarMaskToInput(el);
+el.classList.remove("border-red-500", "ring-1", "ring-red-500/40");
+el.classList.add("border-white/20");
+el.setAttribute("aria-invalid", "false");
+handleAddRenterAadhaarInput(formatted);
+return;
+}
 // Add Renter Unique ID real-time check
 if (el.id === "renter-unique-id") {
+if (state.addRenterAadhaarMatched && String(el.value || "").trim() === state.addRenterAadhaarMatched.uniqueId) {
+return;
+}
+state.addRenterAadhaarMatched = null;
 const digits = normalizeUniqueId(el.value);
 if (el.value !== digits) el.value = digits;
 triggerUniqueIdCheck(digits);
@@ -19920,6 +20540,10 @@ return;
 // Profile draft fields
 const profField = el.getAttribute("data-prof-field");
 if (profField && state.profileDraft) {
+if (profField === "aadhaarNumber") {
+state.profileDraft.aadhaarNumber = applyAadhaarMaskToInput(el);
+return;
+}
 state.profileDraft[profField] = el.value;
 return;
 }
@@ -21139,16 +21763,44 @@ elecRateInput.focus();
 showToast(elecRateParsed.error);
 return;
 }
-const cleanedUid = normalizeUniqueId(state.addRenterUniqueId);
+const aadhaarInputEl = document.getElementById("kh-renter-aadhaar");
+const aadhaarValidation = validateOptionalAadhaar(aadhaarInputEl?.value || "");
+if (!aadhaarValidation.valid) {
+if (aadhaarInputEl) {
+aadhaarInputEl.classList.remove("border-white/20");
+aadhaarInputEl.classList.add("border-red-500", "ring-1", "ring-red-500/40");
+aadhaarInputEl.setAttribute("aria-invalid", "true");
+aadhaarInputEl.focus();
+}
+showToast(aadhaarValidation.error);
+return;
+}
+const formattedAadhaar = aadhaarValidation.formatted;
+if (aadhaarInputEl && aadhaarInputEl.value !== formattedAadhaar) {
+aadhaarInputEl.value = formattedAadhaar;
+}
+const enteredUidRaw = String(document.getElementById("renter-unique-id")?.value || state.addRenterUniqueId || "").trim();
+const isAadhaarMatched = Boolean(
+state.uniqueIdStatus === "matched_aadhaar" &&
+state.addRenterAadhaarMatched &&
+aadhaarValidation.digits === state.addRenterAadhaarMatched.aadhaarDigits &&
+enteredUidRaw.replace(/\s+/g, "").toUpperCase() === String(state.addRenterAadhaarMatched.uniqueId || "").trim().replace(/\s+/g, "").toUpperCase()
+);
+const matchedReturning = isAadhaarMatched ? state.addRenterAadhaarMatched : null;
+const cleanedUid = isAadhaarMatched
+? String(matchedReturning.uniqueId || "").trim()
+: normalizeUniqueId(state.addRenterUniqueId);
 if (!flatId || !name || !canSubmitWithUniqueId({ uniqueId: cleanedUid, status: state.uniqueIdStatus, hasFlats: state.workspace.flats.some((f) => isFlatVacantForRenter(f)), isSubmitting: state.submittingRenter })) return;
 state.submittingRenter = true;
 updateUniqueIdUI();
 try {
+if (!isAadhaarMatched) {
 const liveCheck = await checkUniqueIdAvailability(cleanedUid);
 if (liveCheck.ok && liveCheck.taken) {
 state.uniqueIdStatus = "taken";
 state.uniqueIdFeedback = UNIQUE_ID_TAKEN_MESSAGE;
 return;
+}
 }
 const targetFlat = state.workspace.flats.find((f) => f.id === flatId);
 if (!targetFlat) return;
@@ -21180,19 +21832,56 @@ pngMeterNumber: targetFlat.pngMeterNumber,
 waterMeterNumber: targetFlat.waterMeterNumber,
 }
 : null;
-const updatedFlat = buildAssignedFlatWithRent(targetFlat, {
+const nowAssignMs = Date.now();
+const baseAssignedFlat = buildAssignedFlatWithRent(targetFlat, {
 renterName: name,
 uniqueId: cleanedUid,
 rentAmount: rentParsed.value,
-aadhaarNumber: (document.getElementById("kh-renter-aadhaar")?.value || "").trim(),
-address: "",
+aadhaarNumber: formattedAadhaar,
+address: matchedReturning?.address || "",
 joinDate: document.getElementById("kh-renter-join")?.value || getISTDateString(),
 rentPaymentMode: document.getElementById("kh-renter-mode")?.value || "Advance",
 electricityFixedRate: elecRateParsed.value,
 pngFixedRate: parseOptionalRateAmount(document.getElementById("kh-renter-png-rate")?.value),
 waterFixedRate: parseOptionalRateAmount(document.getElementById("kh-renter-water-rate")?.value),
-});
-const initRentSchedule = recordForwardRentChange([], updatedFlat, rentParsed.value, updatedFlat.joinDate || getISTDateString(), Date.now());
+}, nowAssignMs);
+const updatedFlat = matchedReturning
+? {
+...baseAssignedFlat,
+mobileNumber: matchedReturning.mobileNumber || "",
+altMobileNumber: matchedReturning.altMobileNumber || "",
+renterPhotoUrl: matchedReturning.renterPhotoUrl || "",
+aadhaarFrontUrl: matchedReturning.aadhaarFrontUrl || "",
+aadhaarBackUrl: matchedReturning.aadhaarBackUrl || "",
+}
+: baseAssignedFlat;
+const newActiveHistoryId = isAadhaarMatched
+? `hist_${flatId}_${cleanedUid}_${nowAssignMs}`
+: `hist_${flatId}_${cleanedUid}`;
+const newActiveHistoryEntry = {
+id: newActiveHistoryId,
+propertyId: updatedFlat.propertyId || prop?.id || "",
+propertyName: prop?.name || "",
+flatId: updatedFlat.id,
+flatName: updatedFlat.flatName || "",
+uniqueId: cleanedUid,
+renterId: cleanedUid,
+renterName: updatedFlat.renterName,
+status: "Active",
+mobileNumber: updatedFlat.mobileNumber || "",
+altMobileNumber: updatedFlat.altMobileNumber || "",
+aadhaarNumber: formattedAadhaar,
+address: updatedFlat.address || "",
+joinDate: updatedFlat.joinDate || "",
+endDate: "",
+rentPaymentMode: updatedFlat.rentPaymentMode || "Advance",
+totalFamilyMembers: updatedFlat.totalFamilyMembers || 1,
+rentAmount: updatedFlat.rentAmount || 0,
+renterPhotoUrl: updatedFlat.renterPhotoUrl || "",
+aadhaarFrontUrl: updatedFlat.aadhaarFrontUrl || "",
+aadhaarBackUrl: updatedFlat.aadhaarBackUrl || "",
+};
+const initRentSchedule = recordForwardRentChange([], updatedFlat, rentParsed.value, updatedFlat.joinDate || getISTDateString(), nowAssignMs);
 updatedFlat.rentHistory = initRentSchedule;
 saveFlatRentSchedule(updatedFlat, initRentSchedule);
 saveFlatUtilityRates(
@@ -21210,26 +21899,52 @@ flat: updatedFlat,
 prop,
 archived,
 isNewAssignment: true,
+allowExistingUniqueId: isAadhaarMatched,
+syncAadhaarByUniqueId: Boolean(formattedAadhaar),
+recordId: newActiveHistoryId,
 })
 );
 form.reset();
 state.headerModal = null;
 state.addRenterUniqueId = "";
+state.addRenterAadhaarMatched = null;
 state.uniqueIdStatus = "idle";
 state.uniqueIdFeedback = "";
 if (state.selectedFlatId === flatId) {
 state.calcDraft = null;
 state.profileDraft = null;
 }
+const prevHist = state.workspace.renterHistory || [];
+const nextHistWithNew = [
+newActiveHistoryEntry,
+...(archived ? [archived] : []),
+...prevHist.filter((h) => h.id !== newActiveHistoryId),
+];
+const prevUsedRecs = Array.isArray(state.workspace.usedUniqueIdRecords) ? state.workspace.usedUniqueIdRecords : [];
+const nextUsedRecs = [
+...prevUsedRecs.filter((r) => String(r.uniqueId || "").trim() !== cleanedUid),
+{
+uniqueId: cleanedUid,
+renterName: name,
+aadhaarNumber: formattedAadhaar,
+propertyName: prop?.name || "",
+flatName: updatedFlat.flatName || "",
+},
+];
 state.workspace = {
 ...state.workspace,
 flats: state.workspace.flats.map((f) => (f.id === flatId ? updatedFlat : f)),
-renterHistory: archived ? [archived, ...state.workspace.renterHistory] : state.workspace.renterHistory,
+renterHistory: nextHistWithNew,
 usedUniqueIds: Array.from(new Set([...(state.workspace.usedUniqueIds || []), cleanedUid])),
+usedUniqueIdRecords: nextUsedRecs,
 };
 state.lastSheetSyncMs = Date.now();
 renderApp();
-showToast(`Renter ${name} (Unique ID: ${cleanedUid}, Rent: ₹${formatINR(rentParsed.value)}) saved to Google Sheets.`);
+showToast(
+isAadhaarMatched
+? `Returning renter ${name} (Unique ID: ${cleanedUid}) reactivated & assigned to ${updatedFlat.flatName}!`
+: `Renter ${name} (Unique ID: ${cleanedUid}, Rent: ₹${formatINR(rentParsed.value)}) saved to Google Sheets.`
+);
 } catch (err) {
 showToast(err instanceof Error ? err.message : "Failed to save renter to Google Sheets.");
 } finally {
@@ -21822,7 +22537,10 @@ renderApp();
 state.globalSearchProfileKey = null;
 state.globalSearchProfileFallback = null;
 renderApp();
-} else if (state.headerModal === "notifications") {
+} else if (state.settingsOpen) {
+state.settingsOpen = false;
+renderApp();
+} else if (state.headerModal === "notifications" || state.headerModal === "expenses" || state.headerModal === "landFd") {
 state.headerModal = null;
 renderApp();
 } else if (state.profilePopoverOpen) {
