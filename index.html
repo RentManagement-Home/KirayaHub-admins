@@ -89,20 +89,25 @@ COMPREHENSIVE WHITE MODE (LIGHT THEME) — Dynamic Contrast & Surface System
 ============================================================================ */
 .kh-app-shell[data-theme="light"] {
 color-scheme: light;
+background-color: transparent;
 color: #0f172a;
 }
-/* 1. Outer & Nested Dark Containers -> Crisp Clean Translucent Surfaces (No Hazy Blur) */
+.kh-app-shell[data-theme="light"].kh-inline-view-shell,
+.kh-app-shell[data-theme="light"].kh-flat-shell {
+background-color: #ffffff;
+}
+/* 1. Outer & Nested Dark Containers -> Pure Crisp White Surfaces in Light Mode */
 .kh-app-shell[data-theme="light"] [class*="bg-slate-950"],
 .kh-app-shell[data-theme="light"] [class*="bg-slate-900"],
 .kh-app-shell[data-theme="light"] [class*="bg-slate-600"] {
-background-color: rgba(255, 255, 255, 0.86) !important;
+background-color: #ffffff !important;
 color: #0f172a !important;
 }
 /* Subtle surface hierarchy for nested boxes inside cards/modals */
 .kh-app-shell[data-theme="light"] [role="dialog"] [class*="bg-slate-950"],
 .kh-app-shell[data-theme="light"] [data-testid="settings-modal"] [class*="bg-slate-950"],
 .kh-app-shell[data-theme="light"] [data-testid="admin-profile-modal"] [class*="bg-slate-950"] {
-background-color: #f8fafc !important;
+background-color: #ffffff !important;
 color: #0f172a !important;
 }
 .kh-app-shell[data-theme="light"] main section [class*="bg-slate-950/7"],
@@ -110,11 +115,11 @@ color: #0f172a !important;
 .kh-app-shell[data-theme="light"] main section [class*="bg-slate-950/6"],
 .kh-app-shell[data-theme="light"] main section [class*="bg-slate-950/5"],
 .kh-app-shell[data-theme="light"] main section [class*="bg-slate-950/4"] {
-background-color: rgba(255, 255, 255, 0.82) !important;
+background-color: #ffffff !important;
 color: #0f172a !important;
 }
 .kh-app-shell[data-theme="light"] header {
-background-color: rgba(255, 255, 255, 0.86) !important;
+background-color: #ffffff !important;
 border-color: rgba(15, 23, 42, 0.12) !important;
 box-shadow: 0 4px 20px rgba(15, 23, 42, 0.06);
 }
@@ -155,54 +160,60 @@ background-color: rgba(15, 23, 42, 0.56) !important;
 /* Keep modal inner dialogs pure crisp white */
 .kh-app-shell[data-theme="light"] .fixed.inset-0[class*="bg-slate-950"] > div,
 .kh-app-shell[data-theme="light"] [role="dialog"].fixed > div,
-.kh-app-shell[data-theme="light"] [role="alertdialog"].fixed > div,
-.kh-app-shell[data-theme="light"] [data-testid="settings-modal"] > div {
+.kh-app-shell[data-theme="light"] [role="alertdialog"].fixed > div {
 background-color: #ffffff !important;
 border-color: rgba(15, 23, 42, 0.14) !important;
 box-shadow: 0 24px 60px rgba(15, 23, 42, 0.22) !important;
 color: #0f172a !important;
 }
-/* Admin Control Overlay Panel — Frosted Glassmorphism Theme (Consistent in Dark & Light Mode) */
-.kh-app-shell [role="dialog"].kh-admin-overlay-backdrop {
+.kh-app-shell[data-theme="light"] [data-testid="settings-modal"] > div {
+background-color: #ffffff !important;
+border: none !important;
+border-radius: 0 !important;
+box-shadow: none !important;
+color: #0f172a !important;
+}
+/* Admin Control Overlay Panel — Theme-Aware (Light Mode Scoped) */
+.kh-app-shell[data-theme="light"] [role="dialog"].kh-admin-overlay-backdrop {
 background-color: rgba(15, 23, 42, 0.48) !important;
 backdrop-filter: blur(10px) !important;
 -webkit-backdrop-filter: blur(10px) !important;
 }
-.kh-app-shell [role="dialog"].kh-admin-overlay-backdrop > .kh-admin-overlay-panel,
-.kh-app-shell .kh-admin-overlay-panel {
-background: linear-gradient(155deg, rgba(255, 255, 255, 0.86) 0%, rgba(241, 245, 249, 0.82) 100%) !important;
-backdrop-filter: blur(24px) saturate(160%) !important;
--webkit-backdrop-filter: blur(24px) saturate(160%) !important;
-border: 1px solid rgba(255, 255, 255, 0.78) !important;
-box-shadow: 0 32px 80px rgba(15, 23, 42, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
+.kh-app-shell[data-theme="light"] [role="dialog"].kh-admin-overlay-backdrop > .kh-admin-overlay-panel,
+.kh-app-shell[data-theme="light"] .kh-admin-overlay-panel {
+background: #ffffff !important;
+background-color: #ffffff !important;
+backdrop-filter: none !important;
+-webkit-backdrop-filter: none !important;
+border: none !important;
+border-radius: 0 !important;
+box-shadow: none !important;
 color: #0f172a !important;
 }
-.kh-admin-overlay-panel .kh-ap-card {
-background: rgba(255, 255, 255, 0.78) !important;
-backdrop-filter: blur(16px);
--webkit-backdrop-filter: blur(16px);
-border: 1px solid rgba(255, 255, 255, 0.9) !important;
-box-shadow: 0 8px 24px rgba(15, 23, 42, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+.kh-app-shell[data-theme="light"] .kh-admin-overlay-panel .kh-ap-card {
+background: #ffffff !important;
+border: 1px solid #e2e8f0 !important;
+box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
 color: #0f172a !important;
 }
-.kh-admin-overlay-panel .kh-ap-subcard {
-background: rgba(255, 255, 255, 0.68) !important;
-border: 1px solid rgba(148, 163, 184, 0.28) !important;
+.kh-app-shell[data-theme="light"] .kh-admin-overlay-panel .kh-ap-subcard {
+background: #ffffff !important;
+border: 1px solid #cbd5e1 !important;
 color: #0f172a !important;
 }
-.kh-admin-overlay-panel input:not([type="file"]):not([type="checkbox"]):not([type="radio"]),
-.kh-admin-overlay-panel select,
-.kh-admin-overlay-panel textarea {
-background-color: rgba(255, 255, 255, 0.94) !important;
-border: 1px solid rgba(148, 163, 184, 0.42) !important;
+.kh-app-shell[data-theme="light"] .kh-admin-overlay-panel input:not([type="file"]):not([type="checkbox"]):not([type="radio"]),
+.kh-app-shell[data-theme="light"] .kh-admin-overlay-panel select,
+.kh-app-shell[data-theme="light"] .kh-admin-overlay-panel textarea {
+background-color: #ffffff !important;
+border: 1px solid #cbd5e1 !important;
 color: #0f172a !important;
 }
-.kh-admin-overlay-panel input::placeholder,
-.kh-admin-overlay-panel textarea::placeholder {
+.kh-app-shell[data-theme="light"] .kh-admin-overlay-panel input::placeholder,
+.kh-app-shell[data-theme="light"] .kh-admin-overlay-panel textarea::placeholder {
 color: #64748b !important;
 opacity: 1 !important;
 }
-.kh-admin-overlay-panel select option {
+.kh-app-shell[data-theme="light"] .kh-admin-overlay-panel select option {
 background-color: #ffffff !important;
 color: #0f172a !important;
 }
@@ -211,22 +222,26 @@ color: #0f172a !important;
 .kh-app-shell .kh-admin-overlay-panel .kh-ap-solid-text i {
 color: #ffffff !important;
 }
-.kh-app-shell .kh-admin-overlay-panel .kh-ap-tab-idle {
-background: rgba(255, 255, 255, 0.65) !important;
-border: 1px solid rgba(148, 163, 184, 0.28) !important;
+.kh-app-shell[data-theme="light"] .kh-admin-overlay-panel .kh-ap-tab-idle {
+background: #ffffff !important;
+border: 1px solid #cbd5e1 !important;
 color: #334155 !important;
 }
-.kh-app-shell .kh-admin-overlay-panel .kh-ap-tab-idle:hover {
-background: rgba(255, 255, 255, 0.92) !important;
+.kh-app-shell[data-theme="light"] .kh-admin-overlay-panel .kh-ap-tab-idle:hover {
+background: #f8fafc !important;
 color: #0f172a !important;
 }
-.kh-app-shell .kh-admin-overlay-panel .kh-ap-tab-active {
-background: rgba(255, 255, 255, 0.98) !important;
-border: 1px solid rgba(15, 23, 42, 0.14) !important;
-color: #0f172a !important;
-box-shadow: 0 6px 18px rgba(15, 23, 42, 0.10) !important;
+.kh-app-shell[data-theme="light"] .kh-admin-overlay-panel .kh-ap-tab-active {
+background: #0f172a !important;
+border: 1px solid #0f172a !important;
+color: #ffffff !important;
+box-shadow: 0 6px 18px rgba(15, 23, 42, 0.14) !important;
 }
-/* Private Live Chat (End-to-End) — Draggable Floating Widget (Crisp in Dark & Light Modes) */
+.kh-app-shell[data-theme="light"] .kh-admin-overlay-panel .kh-ap-tab-active span,
+.kh-app-shell[data-theme="light"] .kh-admin-overlay-panel .kh-ap-tab-active svg {
+color: #ffffff !important;
+}
+/* Private Live Chat (End-to-End) — Draggable Floating Widget (Theme-Aware) */
 .kh-app-shell .kh-header-chat-btn {
 background: linear-gradient(135deg, #0284c7 0%, #2563eb 100%) !important;
 border-color: rgba(125, 211, 252, 0.65) !important;
@@ -244,7 +259,7 @@ box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.38), 0 8px 22px rgba(37, 99, 235, 0.5
 .kh-app-shell .kh-header-chat-btn svg {
 color: #ffffff !important;
 }
-.kh-app-shell .kh-private-chat-widget,
+.kh-app-shell[data-theme="light"] .kh-private-chat-widget,
 .kh-app-shell[data-theme="light"] .kh-private-chat-widget[role="dialog"].fixed {
 background: #ffffff !important;
 background-color: #ffffff !important;
@@ -277,44 +292,44 @@ border-color: rgba(255, 255, 255, 0.25) !important;
 .kh-app-shell[data-theme="light"] .kh-private-chat-widget[role="dialog"].fixed > div:not(.kh-chat-header) {
 box-shadow: none !important;
 }
-.kh-app-shell .kh-private-chat-widget .kh-chat-subheader,
+.kh-app-shell[data-theme="light"] .kh-private-chat-widget .kh-chat-subheader,
 .kh-app-shell[data-theme="light"] .kh-private-chat-widget[role="dialog"].fixed > .kh-chat-subheader {
-background: #f8fafc !important;
-background-color: #f8fafc !important;
+background: #ffffff !important;
+background-color: #ffffff !important;
 border-top: none !important;
 border-left: none !important;
 border-right: none !important;
 border-bottom: 1px solid #e2e8f0 !important;
 color: #0f172a !important;
 }
-.kh-private-chat-widget .kh-chat-search-input,
-.kh-private-chat-widget .kh-chat-msg-input {
-background-color: #f8fafc !important;
+.kh-app-shell[data-theme="light"] .kh-private-chat-widget .kh-chat-search-input,
+.kh-app-shell[data-theme="light"] .kh-private-chat-widget .kh-chat-msg-input {
+background-color: #ffffff !important;
 border: 1px solid #cbd5e1 !important;
 color: #0f172a !important;
 }
-.kh-private-chat-widget .kh-chat-search-input::placeholder,
-.kh-private-chat-widget .kh-chat-msg-input::placeholder {
+.kh-app-shell[data-theme="light"] .kh-private-chat-widget .kh-chat-search-input::placeholder,
+.kh-app-shell[data-theme="light"] .kh-private-chat-widget .kh-chat-msg-input::placeholder {
 color: #64748b !important;
 opacity: 1 !important;
 }
-.kh-private-chat-widget .kh-chat-search-input:focus,
-.kh-private-chat-widget .kh-chat-msg-input:focus {
+.kh-app-shell[data-theme="light"] .kh-private-chat-widget .kh-chat-search-input:focus,
+.kh-app-shell[data-theme="light"] .kh-private-chat-widget .kh-chat-msg-input:focus {
 background-color: #ffffff !important;
 border-color: #0d9488 !important;
 box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.16) !important;
 }
-.kh-private-chat-widget .kh-chat-contact-row {
+.kh-app-shell[data-theme="light"] .kh-private-chat-widget .kh-chat-contact-row {
 background: #ffffff !important;
 border: 1px solid #e2e8f0 !important;
 color: #0f172a !important;
 }
-.kh-private-chat-widget .kh-chat-contact-row:hover {
+.kh-app-shell[data-theme="light"] .kh-private-chat-widget .kh-chat-contact-row:hover {
 background: #f0fdfa !important;
 border-color: #99f6e4 !important;
 }
-.kh-private-chat-widget .kh-chat-feed {
-background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%) !important;
+.kh-app-shell[data-theme="light"] .kh-private-chat-widget .kh-chat-feed {
+background: #ffffff !important;
 }
 .kh-private-chat-widget .kh-chat-bubble-sent {
 background: linear-gradient(135deg, #0d9488 0%, #0f766e 100%) !important;
@@ -323,7 +338,7 @@ color: #ffffff !important;
 .kh-private-chat-widget .kh-chat-bubble-sent * {
 color: #ffffff !important;
 }
-.kh-private-chat-widget .kh-chat-bubble-received {
+.kh-app-shell[data-theme="light"] .kh-private-chat-widget .kh-chat-bubble-received {
 background: #ffffff !important;
 border: 1px solid #e2e8f0 !important;
 color: #0f172a !important;
@@ -338,33 +353,33 @@ background: linear-gradient(135deg, #0f766e 0%, #047857 100%) !important;
 .kh-private-chat-widget .kh-chat-send-btn svg {
 color: #ffffff !important;
 }
-.kh-private-chat-widget .kh-chat-clear-btn {
+.kh-app-shell[data-theme="light"] .kh-private-chat-widget .kh-chat-clear-btn {
 background: #fef2f2 !important;
 border: 1px solid #fecaca !important;
 color: #dc2626 !important;
 }
-.kh-private-chat-widget .kh-chat-clear-btn:hover {
+.kh-app-shell[data-theme="light"] .kh-private-chat-widget .kh-chat-clear-btn:hover {
 background: #fee2e2 !important;
 border-color: #f87171 !important;
 color: #b91c1c !important;
 }
-.kh-private-chat-widget .kh-chat-clear-btn svg {
+.kh-app-shell[data-theme="light"] .kh-private-chat-widget .kh-chat-clear-btn svg {
 color: #dc2626 !important;
 }
-/* Global Search Dropdown & Full-View Renter Profile Modal (Crisp in Dark & Light Modes) */
-.kh-app-shell .kh-gs-dropdown {
+/* Global Search Dropdown & Full-View Renter Profile Modal (Theme-Aware) */
+.kh-app-shell[data-theme="light"] .kh-gs-dropdown {
 background: #ffffff !important;
 background-color: #ffffff !important;
 border: 1px solid #cbd5e1 !important;
 color: #0f172a !important;
 box-shadow: 0 24px 60px rgba(2, 6, 23, 0.36), 0 8px 24px rgba(15, 23, 42, 0.14) !important;
 }
-.kh-app-shell .kh-gs-dropdown .kh-gs-card {
+.kh-app-shell[data-theme="light"] .kh-gs-dropdown .kh-gs-card {
 background: #ffffff !important;
 border: 1px solid #e2e8f0 !important;
 color: #0f172a !important;
 }
-.kh-app-shell .kh-gs-dropdown .kh-gs-card:hover {
+.kh-app-shell[data-theme="light"] .kh-gs-dropdown .kh-gs-card:hover {
 background: #f8fafc !important;
 border-color: #93c5fd !important;
 }
@@ -373,7 +388,7 @@ background-color: rgba(15, 23, 42, 0.72) !important;
 backdrop-filter: blur(8px) !important;
 -webkit-backdrop-filter: blur(8px) !important;
 }
-.kh-app-shell [role="dialog"].kh-gs-profile-backdrop > .kh-gs-profile-modal {
+.kh-app-shell[data-theme="light"] [role="dialog"].kh-gs-profile-backdrop > .kh-gs-profile-modal {
 background: #ffffff !important;
 background-color: #ffffff !important;
 border: 1px solid rgba(15, 23, 42, 0.14) !important;
@@ -395,22 +410,22 @@ color: #ffffff !important;
 .kh-app-shell .kh-gs-profile-modal .kh-gs-profile-header .kh-gs-hdr-sub {
 color: #cbd5e1 !important;
 }
-.kh-app-shell .kh-gs-badge-active {
+.kh-app-shell[data-theme="light"] .kh-gs-badge-active {
 background-color: #dcfce7 !important;
 border: 1px solid #bbf7d0 !important;
 color: #166534 !important;
 }
-.kh-app-shell .kh-gs-badge-left {
+.kh-app-shell[data-theme="light"] .kh-gs-badge-left {
 background-color: #fee2e2 !important;
 border: 1px solid #fecaca !important;
 color: #b91c1c !important;
 }
-.kh-app-shell .kh-gs-badge-settled {
+.kh-app-shell[data-theme="light"] .kh-gs-badge-settled {
 background-color: #ecfdf5 !important;
 border: 1px solid #a7f3d0 !important;
 color: #047857 !important;
 }
-.kh-app-shell .kh-gs-badge-due {
+.kh-app-shell[data-theme="light"] .kh-gs-badge-due {
 background-color: #fef2f2 !important;
 border: 1px solid #fecaca !important;
 color: #b91c1c !important;
@@ -649,12 +664,16 @@ border-top: 1px solid rgba(255, 255, 255, 0.14);
 box-shadow: 0 -10px 32px rgba(2, 6, 23, 0.45);
 }
 .kh-app-shell[data-theme="light"] .kh-mobile-bottom-nav {
-background: rgba(255, 255, 255, 0.92) !important;
+background: #ffffff !important;
+background-color: #ffffff !important;
 border-top: 1px solid rgba(15, 23, 42, 0.12) !important;
 box-shadow: 0 -8px 28px rgba(15, 23, 42, 0.1) !important;
 }
 #kh-main-content.kh-dashboard-main-pad {
-padding-bottom: 90px !important;
+padding-bottom: calc(108px + env(safe-area-inset-bottom)) !important;
+}
+.kh-header-modal-backdrop {
+padding-bottom: calc(100px + env(safe-area-inset-bottom)) !important;
 }
 .kh-profile-popover {
 bottom: calc(74px + env(safe-area-inset-bottom));
@@ -668,18 +687,80 @@ display: flex;
 flex-direction: column;
 height: 100vh;
 height: 100dvh;
+max-height: 100dvh;
+width: 100%;
+max-width: 100vw;
 min-height: 0 !important;
 overflow: hidden !important;
+box-sizing: border-box;
+}
+.kh-app-shell.kh-inline-view-shell *,
+.kh-app-shell.kh-inline-view-shell *::before,
+.kh-app-shell.kh-inline-view-shell *::after {
+box-sizing: border-box;
 }
 .kh-app-shell.kh-inline-view-shell > header {
 position: relative !important;
 top: auto !important;
 flex-shrink: 0;
+width: 100%;
+z-index: 40;
 }
-.kh-app-shell.kh-inline-view-shell > #kh-main-content {
+.kh-app-shell.kh-inline-view-shell > #kh-main-content.kh-inline-bounded-main {
 flex: 1 1 0%;
 min-height: 0;
 width: 100%;
+max-width: 100%;
+box-sizing: border-box;
+overflow: hidden !important;
+display: flex;
+flex-direction: column;
+align-items: stretch;
+padding: 0 !important;
+margin: 0 !important;
+}
+@media (min-width: 640px) {
+.kh-app-shell.kh-inline-view-shell > #kh-main-content.kh-inline-bounded-main {
+padding: 0 !important;
+margin: 0 !important;
+}
+}
+.kh-inline-panel-section {
+box-sizing: border-box;
+width: 100%;
+max-width: none !important;
+height: 100%;
+max-height: 100%;
+min-height: 0;
+margin: 0 !important;
+padding: 0 !important;
+flex: 1 1 0%;
+display: flex;
+flex-direction: column;
+overflow: hidden;
+}
+.kh-inline-panel-card {
+box-sizing: border-box;
+width: 100%;
+max-width: none !important;
+height: 100%;
+max-height: 100%;
+margin: 0 !important;
+border: none !important;
+border-radius: 0 !important;
+box-shadow: none !important;
+min-height: 0;
+flex: 1 1 0%;
+display: flex;
+flex-direction: column;
+overflow: hidden;
+}
+.kh-inline-panel-body {
+box-sizing: border-box;
+flex: 1 1 0%;
+min-height: 0;
+width: 100%;
+max-width: 100%;
 overflow-y: auto;
 overflow-x: hidden;
 scroll-behavior: smooth;
@@ -688,14 +769,19 @@ overscroll-behavior-y: contain;
 }
 @media (max-width: 991px) {
 .kh-app-shell.kh-inline-view-shell > .kh-mobile-bottom-nav {
-position: relative !important;
-bottom: auto !important;
-left: auto !important;
-flex-shrink: 0;
+position: fixed !important;
+bottom: 0 !important;
+left: 0 !important;
 width: 100%;
+z-index: 1000;
+box-sizing: border-box;
 }
-.kh-app-shell.kh-inline-view-shell > #kh-main-content.kh-dashboard-main-pad {
-padding-bottom: 1.75rem !important;
+.kh-app-shell.kh-inline-view-shell > #kh-main-content.kh-dashboard-main-pad.kh-inline-bounded-main {
+padding: 0 !important;
+margin: 0 !important;
+}
+.kh-inline-panel-body {
+padding-bottom: calc(108px + env(safe-area-inset-bottom)) !important;
 }
 }
 .kh-app-shell .kh-inline-close-btn,
@@ -903,7 +989,7 @@ color: #0f172a !important;
 }
 /* 10. Dynamic 5-State Flat Cards (Slightly Translucent so Crisp Background Shows Through) */
 .kh-app-shell[data-theme="light"] .kh-flat-card[data-flat-status="vacant"] {
-background-color: rgba(255, 255, 255, 0.80) !important;
+background-color: #ffffff !important;
 border-color: #cbd5e1 !important;
 color: #0f172a !important;
 }
@@ -1038,8 +1124,7 @@ color: #ffffff !important;
 .kh-app-shell[data-theme="light"] .kh-profile-logout-btn:hover * {
 color: #ffffff !important;
 }
-/* 12. Redesigned Print-Ready Rent Receipt Voucher (Consistent in Dark & Light Mode) */
-.kh-receipt-sheet,
+/* 12. Redesigned Print-Ready Rent Receipt Voucher (Theme-Aware in Dark & Light Mode) */
 .kh-app-shell[data-theme="light"] .kh-receipt-sheet {
 background-color: #ffffff !important;
 color: #0f172a !important;
@@ -1073,14 +1158,12 @@ background-color: rgba(255, 255, 255, 0.22) !important;
 .kh-app-shell[data-theme="light"] .kh-receipt-masthead .kh-rm-close * {
 color: #ffffff !important;
 }
-.kh-receipt-sheet .kh-receipt-strip,
 .kh-app-shell[data-theme="light"] .kh-receipt-sheet .kh-receipt-strip {
-background-color: #f8fafc !important;
+background-color: #ffffff !important;
 border-bottom: 1px solid #e2e8f0 !important;
 }
-.kh-receipt-sheet .kh-receipt-footer,
 .kh-app-shell[data-theme="light"] .kh-receipt-sheet .kh-receipt-footer {
-background-color: #f8fafc !important;
+background-color: #ffffff !important;
 border-top: 1px solid #e2e8f0 !important;
 }
 .kh-receipt-sheet .kh-receipt-btn-primary,
@@ -1122,143 +1205,146 @@ border-radius: 0 !important;
 display: none !important;
 }
 }
-/* 13. Full-Screen Solid White Flat Details & Calculation Page (Consistent in Dark & Light Mode) */
+/* 13. Full-Screen Flat Details & Calculation Page (Theme-Aware: Light Mode Scoped) */
 .kh-flat-fullscreen-page {
-background-color: #ffffff !important;
-color: #0f172a !important;
 min-height: 100vh;
 width: 100%;
 }
-.kh-flat-fullscreen-page .kh-flat-sticky-header {
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page {
+background-color: #ffffff !important;
+color: #0f172a !important;
+}
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .kh-flat-sticky-header {
 background-color: #ffffff !important;
 border-bottom: 1px solid #e2e8f0 !important;
 color: #0f172a !important;
 box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
 }
-.kh-flat-fullscreen-page [class*="bg-slate-950"],
-.kh-flat-fullscreen-page [class*="bg-slate-900"],
-.kh-flat-fullscreen-page [class*="bg-slate-800"],
-.kh-flat-fullscreen-page [class*="bg-slate-600"],
-.kh-flat-fullscreen-page [class*="from-slate-950"] {
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page [class*="bg-slate-950"],
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page [class*="bg-slate-900"],
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page [class*="bg-slate-800"],
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page [class*="bg-slate-600"],
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page [class*="from-slate-950"] {
 background-color: #ffffff !important;
 background-image: none !important;
 color: #0f172a !important;
 backdrop-filter: none !important;
 -webkit-backdrop-filter: none !important;
 }
-.kh-flat-fullscreen-page .kh-calc-grand-card {
-background-color: #f8fafc !important;
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .kh-calc-grand-card {
+background-color: #ffffff !important;
 background-image: none !important;
 border: 1px solid #cbd5e1 !important;
 color: #0f172a !important;
 }
-.kh-flat-fullscreen-page [class*="bg-white/5"],
-.kh-flat-fullscreen-page [class*="bg-white/10"],
-.kh-flat-fullscreen-page [class*="bg-white/15"],
-.kh-flat-fullscreen-page [class*="bg-white/20"] {
-background-color: #f8fafc !important;
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page [class*="bg-white/5"],
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page [class*="bg-white/10"],
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page [class*="bg-white/15"],
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page [class*="bg-white/20"] {
+background-color: #ffffff !important;
 color: #0f172a !important;
 }
-.kh-flat-fullscreen-page [class*="border-white/"] {
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page [class*="border-white/"] {
 border-color: #e2e8f0 !important;
 }
-.kh-flat-fullscreen-page [class*="divide-white/"] > :not([hidden]) ~ :not([hidden]) {
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page [class*="divide-white/"] > :not([hidden]) ~ :not([hidden]) {
 border-color: #e2e8f0 !important;
 }
-.kh-flat-fullscreen-page input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]),
-.kh-flat-fullscreen-page select,
-.kh-flat-fullscreen-page textarea {
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]),
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page select,
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page textarea {
 background-color: #ffffff !important;
 border-color: #cbd5e1 !important;
 color: #0f172a !important;
 }
-.kh-flat-fullscreen-page input[readonly],
-.kh-flat-fullscreen-page input:disabled,
-.kh-flat-fullscreen-page select:disabled,
-.kh-flat-fullscreen-page textarea[readonly],
-.kh-flat-fullscreen-page textarea:disabled {
-background-color: #f1f5f9 !important;
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page input[readonly],
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page input:disabled,
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page select:disabled,
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page textarea[readonly],
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page textarea:disabled {
+background-color: #f8fafc !important;
 border-color: #e2e8f0 !important;
 color: #475569 !important;
 cursor: not-allowed !important;
 }
-.kh-flat-fullscreen-page input::placeholder,
-.kh-flat-fullscreen-page textarea::placeholder {
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page input::placeholder,
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page textarea::placeholder {
 color: #64748b !important;
 opacity: 1 !important;
 }
-.kh-flat-fullscreen-page select option {
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page select option {
 background-color: #ffffff !important;
 color: #0f172a !important;
 }
-.kh-flat-fullscreen-page .text-white,
-.kh-flat-fullscreen-page [class*="text-white/9"],
-.kh-flat-fullscreen-page [class*="text-white/8"],
-.kh-flat-fullscreen-page .text-slate-100 {
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .text-white,
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page [class*="text-white/9"],
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page [class*="text-white/8"],
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .text-slate-100 {
 color: #0f172a !important;
 }
-.kh-flat-fullscreen-page .text-slate-200,
-.kh-flat-fullscreen-page .text-slate-300 {
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .text-slate-200,
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .text-slate-300 {
 color: #334155 !important;
 }
-.kh-flat-fullscreen-page .text-slate-400 {
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .text-slate-400 {
 color: #64748b !important;
 }
-.kh-flat-fullscreen-page .text-amber-300,
-.kh-flat-fullscreen-page .text-amber-200,
-.kh-flat-fullscreen-page .text-amber-100 {
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .text-amber-300,
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .text-amber-200,
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .text-amber-100,
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .text-amber-400 {
 color: #b45309 !important;
 }
-.kh-flat-fullscreen-page .text-sky-300,
-.kh-flat-fullscreen-page .text-sky-200,
-.kh-flat-fullscreen-page .text-sky-100 {
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .text-sky-300,
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .text-sky-200,
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .text-sky-100 {
 color: #0369a1 !important;
 }
-.kh-flat-fullscreen-page .text-emerald-300,
-.kh-flat-fullscreen-page .text-emerald-200,
-.kh-flat-fullscreen-page .text-emerald-400 {
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .text-emerald-300,
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .text-emerald-200,
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .text-emerald-400 {
 color: #15803d !important;
 }
-.kh-flat-fullscreen-page .text-rose-300,
-.kh-flat-fullscreen-page .text-rose-200,
-.kh-flat-fullscreen-page .text-rose-400 {
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .text-rose-300,
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .text-rose-200,
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .text-rose-400 {
 color: #be123c !important;
 }
-.kh-flat-fullscreen-page .border-amber-400\/30,
-.kh-flat-fullscreen-page .border-amber-400\/40 {
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .border-amber-400\/30,
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .border-amber-400\/40 {
 border-color: #fcd34d !important;
 }
-.kh-flat-fullscreen-page .border-orange-400\/30 {
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .border-orange-400\/30 {
 border-color: #fdba74 !important;
 }
-.kh-flat-fullscreen-page .border-sky-400\/30,
-.kh-flat-fullscreen-page .border-sky-400\/35,
-.kh-flat-fullscreen-page .border-sky-400\/40 {
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .border-sky-400\/30,
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .border-sky-400\/35,
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .border-sky-400\/40 {
 border-color: #7dd3fc !important;
 }
-.kh-flat-fullscreen-page .border-emerald-400\/40 {
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .border-emerald-400\/40 {
 border-color: #86efac !important;
 }
-.kh-flat-fullscreen-page .border-rose-400\/40 {
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .border-rose-400\/40 {
 border-color: #fda4af !important;
 }
-.kh-flat-fullscreen-page .bg-sky-500\/20,
-.kh-flat-fullscreen-page .bg-sky-500\/15 {
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .bg-sky-500\/20,
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .bg-sky-500\/15 {
 background-color: #e0f2fe !important;
 }
-.kh-flat-fullscreen-page .bg-emerald-500\/20,
-.kh-flat-fullscreen-page .bg-emerald-500\/15 {
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .bg-emerald-500\/20,
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .bg-emerald-500\/15 {
 background-color: #dcfce7 !important;
 }
-.kh-flat-fullscreen-page .bg-amber-500\/20,
-.kh-flat-fullscreen-page .bg-amber-500\/15 {
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .bg-amber-500\/20,
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .bg-amber-500\/15 {
 background-color: #fef3c7 !important;
 }
-.kh-flat-fullscreen-page .bg-rose-500\/20,
-.kh-flat-fullscreen-page .bg-rose-500\/15 {
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .bg-rose-500\/20,
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .bg-rose-500\/15 {
 background-color: #ffe4e6 !important;
 }
-/* Keep primary saturated buttons crisp white ink inside full-screen white flat page */
+/* Keep primary saturated buttons crisp white ink inside full-screen flat page */
 .kh-flat-fullscreen-page button[data-testid="save-generate-bill-btn"],
 .kh-flat-fullscreen-page button[data-testid="save-generate-bill-btn"] *,
 .kh-flat-fullscreen-page button[aria-selected="true"],
@@ -1277,7 +1363,7 @@ background-color: #ffe4e6 !important;
 .kh-flat-fullscreen-page button.bg-amber-600 * {
 color: #ffffff !important;
 }
-.kh-flat-fullscreen-page button[data-testid="save-generate-bill-btn"]:disabled {
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page button[data-testid="save-generate-bill-btn"]:disabled {
 background: #e2e8f0 !important;
 background-image: none !important;
 border: 1px solid #cbd5e1 !important;
@@ -1285,77 +1371,78 @@ color: #64748b !important;
 box-shadow: none !important;
 cursor: not-allowed !important;
 }
-.kh-flat-fullscreen-page button[data-testid="save-generate-bill-btn"]:disabled * {
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page button[data-testid="save-generate-bill-btn"]:disabled * {
 color: #64748b !important;
 }
-/* Keep nested split modal dark backdrop clean when opened inside white flat page */
-.kh-flat-fullscreen-page .fixed.inset-0 {
+/* Keep nested split modal dark backdrop clean when opened inside light flat page */
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .fixed.inset-0 {
 background-color: rgba(15, 23, 42, 0.56) !important;
 }
-.kh-flat-fullscreen-page .fixed.inset-0 > div {
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .fixed.inset-0 > div {
 background-color: #ffffff !important;
 border: 1px solid #cbd5e1 !important;
 color: #0f172a !important;
 }
-/* 14. Land Records (Khyat) & Fixed Deposit (FD) Full-View Modal (Crisp in Dark & Light Mode) */
-.kh-app-shell [role="dialog"].kh-land-fd-backdrop {
+/* 14. Land Records (Khyat) & Fixed Deposit (FD) Full-View Panel (Light Mode Scoped) */
+.kh-app-shell[data-theme="light"] [role="dialog"].kh-land-fd-backdrop {
 background-color: rgba(15, 23, 42, 0.62) !important;
 backdrop-filter: blur(10px) !important;
 -webkit-backdrop-filter: blur(10px) !important;
 }
-.kh-app-shell [role="dialog"].kh-land-fd-backdrop > .kh-land-fd-panel,
-.kh-app-shell .kh-land-fd-panel {
-background: #f8fafc !important;
-background-color: #f8fafc !important;
-border: 1px solid rgba(15, 23, 42, 0.16) !important;
-box-shadow: 0 32px 84px rgba(2, 6, 23, 0.45) !important;
+.kh-app-shell[data-theme="light"] [role="dialog"].kh-land-fd-backdrop > .kh-land-fd-panel,
+.kh-app-shell[data-theme="light"] .kh-land-fd-panel {
+background: #ffffff !important;
+background-color: #ffffff !important;
+border: none !important;
+border-radius: 0 !important;
+box-shadow: none !important;
 color: #0f172a !important;
 }
-.kh-land-fd-panel .kh-lfd-header {
-background: transparent !important;
-background-color: transparent !important;
+.kh-app-shell[data-theme="light"] .kh-land-fd-panel .kh-lfd-header {
+background: #ffffff !important;
+background-color: #ffffff !important;
 color: #0f172a !important;
 border-bottom: 1px solid #e2e8f0 !important;
 }
-.kh-land-fd-panel .kh-lfd-header h2,
-.kh-land-fd-panel .kh-lfd-header .kh-lfd-hdr-icon {
+.kh-app-shell[data-theme="light"] .kh-land-fd-panel .kh-lfd-header h2,
+.kh-app-shell[data-theme="light"] .kh-land-fd-panel .kh-lfd-header .kh-lfd-hdr-icon {
 color: #0f172a !important;
 }
-.kh-land-fd-panel .kh-lfd-header p {
+.kh-app-shell[data-theme="light"] .kh-land-fd-panel .kh-lfd-header p {
 color: #475569 !important;
 }
-.kh-land-fd-panel .kh-lfd-card {
+.kh-app-shell[data-theme="light"] .kh-land-fd-panel .kh-lfd-card {
 background: #ffffff !important;
 background-color: #ffffff !important;
 border: 1px solid #e2e8f0 !important;
 box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05) !important;
 color: #0f172a !important;
 }
-.kh-land-fd-panel .kh-lfd-subcard {
-background: #f8fafc !important;
-background-color: #f8fafc !important;
-border: 1px solid #e2e8f0 !important;
-color: #0f172a !important;
-}
-.kh-land-fd-panel input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]),
-.kh-land-fd-panel select,
-.kh-land-fd-panel textarea {
+.kh-app-shell[data-theme="light"] .kh-land-fd-panel .kh-lfd-subcard {
+background: #ffffff !important;
 background-color: #ffffff !important;
 border: 1px solid #cbd5e1 !important;
 color: #0f172a !important;
 }
-.kh-land-fd-panel input:focus,
-.kh-land-fd-panel select:focus,
-.kh-land-fd-panel textarea:focus {
+.kh-app-shell[data-theme="light"] .kh-land-fd-panel input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]),
+.kh-app-shell[data-theme="light"] .kh-land-fd-panel select,
+.kh-app-shell[data-theme="light"] .kh-land-fd-panel textarea {
+background-color: #ffffff !important;
+border: 1px solid #cbd5e1 !important;
+color: #0f172a !important;
+}
+.kh-app-shell[data-theme="light"] .kh-land-fd-panel input:focus,
+.kh-app-shell[data-theme="light"] .kh-land-fd-panel select:focus,
+.kh-app-shell[data-theme="light"] .kh-land-fd-panel textarea:focus {
 border-color: #007bff !important;
 box-shadow: 0 0 0 3px rgba(0, 123, 255, 0.14) !important;
 }
-.kh-land-fd-panel input::placeholder,
-.kh-land-fd-panel textarea::placeholder {
+.kh-app-shell[data-theme="light"] .kh-land-fd-panel input::placeholder,
+.kh-app-shell[data-theme="light"] .kh-land-fd-panel textarea::placeholder {
 color: #64748b !important;
 opacity: 1 !important;
 }
-.kh-land-fd-panel select option {
+.kh-app-shell[data-theme="light"] .kh-land-fd-panel select option {
 background-color: #ffffff !important;
 color: #0f172a !important;
 }
@@ -1365,23 +1452,23 @@ color: #0f172a !important;
 .kh-app-shell .kh-land-fd-panel .kh-lfd-solid-text i {
 color: #ffffff !important;
 }
-.kh-app-shell .kh-land-fd-panel .kh-lfd-tab-idle {
+.kh-app-shell[data-theme="light"] .kh-land-fd-panel .kh-lfd-tab-idle {
 background: #ffffff !important;
 border: 1px solid #cbd5e1 !important;
 color: #334155 !important;
 }
-.kh-app-shell .kh-land-fd-panel .kh-lfd-tab-idle:hover {
-background: #f1f5f9 !important;
+.kh-app-shell[data-theme="light"] .kh-land-fd-panel .kh-lfd-tab-idle:hover {
+background: #f8fafc !important;
 color: #0f172a !important;
 }
-.kh-app-shell .kh-land-fd-panel .kh-lfd-tab-active {
+.kh-app-shell[data-theme="light"] .kh-land-fd-panel .kh-lfd-tab-active {
 background: #0f172a !important;
 border: 1px solid #0f172a !important;
 color: #ffffff !important;
 box-shadow: 0 6px 16px rgba(15, 23, 42, 0.18) !important;
 }
-.kh-app-shell .kh-land-fd-panel .kh-lfd-tab-active span,
-.kh-app-shell .kh-land-fd-panel .kh-lfd-tab-active svg {
+.kh-app-shell[data-theme="light"] .kh-land-fd-panel .kh-lfd-tab-active span,
+.kh-app-shell[data-theme="light"] .kh-land-fd-panel .kh-lfd-tab-active svg {
 color: #ffffff !important;
 }
 /* 15. Smooth Horizontal Scroll Container & Visible Scrollbar for Flat History Ledger Table */
@@ -1406,25 +1493,20 @@ background-color: #cbd5e1;
 .kh-history-hscroll-thumb:active {
 background-color: #e2e8f0;
 }
-.kh-app-shell[data-theme="light"] .kh-history-hscroll-bar,
-.kh-flat-fullscreen-page .kh-history-hscroll-bar {
-background-color: #f8fafc !important;
+.kh-app-shell[data-theme="light"] .kh-history-hscroll-bar {
+background-color: #ffffff !important;
 border-top: 1px solid #e2e8f0 !important;
 }
-.kh-app-shell[data-theme="light"] .kh-history-hscroll-track,
-.kh-flat-fullscreen-page .kh-history-hscroll-track {
+.kh-app-shell[data-theme="light"] .kh-history-hscroll-track {
 background-color: #e2e8f0 !important;
 }
-.kh-app-shell[data-theme="light"] .kh-history-hscroll-thumb,
-.kh-flat-fullscreen-page .kh-history-hscroll-thumb {
+.kh-app-shell[data-theme="light"] .kh-history-hscroll-thumb {
 background-color: #64748b !important;
 }
-.kh-app-shell[data-theme="light"] .kh-history-hscroll-thumb:hover,
-.kh-flat-fullscreen-page .kh-history-hscroll-thumb:hover {
+.kh-app-shell[data-theme="light"] .kh-history-hscroll-thumb:hover {
 background-color: #475569 !important;
 }
-.kh-app-shell[data-theme="light"] .kh-history-hscroll-thumb:active,
-.kh-flat-fullscreen-page .kh-history-hscroll-thumb:active {
+.kh-app-shell[data-theme="light"] .kh-history-hscroll-thumb:active {
 background-color: #334155 !important;
 }
 /* 16. Stacked Utility Cell Breakdown & Theme-Adaptive History Billing Table (Light & Dark Modes) */
@@ -1671,6 +1753,326 @@ border-color: #475569 !important;
 }
 .kh-app-shell[data-theme="dark"] .kh-flat-fullscreen-page .kh-history-ledger .kh-history-empty-cell {
 color: #cbd5e1 !important;
+}
+/* ============================================================================
+17. COMPREHENSIVE 100% DARK MODE SYSTEM — Zero Hardcoded White Surfaces
+============================================================================ */
+.kh-app-shell[data-theme="dark"] {
+color-scheme: dark;
+background-color: transparent;
+color: #f8fafc;
+}
+.kh-app-shell[data-theme="dark"].kh-inline-view-shell,
+.kh-app-shell[data-theme="dark"].kh-flat-shell {
+background-color: #020617;
+}
+/* Dark Mode: Embedded Views (Control Center, Land & FD, Settings, Inside-Flat) */
+.kh-app-shell[data-theme="dark"] .kh-admin-overlay-panel,
+.kh-app-shell[data-theme="dark"] .kh-land-fd-panel,
+.kh-app-shell[data-theme="dark"] [data-testid="settings-modal"] > div,
+.kh-app-shell[data-theme="dark"] .kh-flat-fullscreen-page {
+background: #020617 !important;
+background-color: #020617 !important;
+color: #f8fafc !important;
+}
+.kh-app-shell[data-theme="dark"] .kh-flat-fullscreen-page .kh-flat-sticky-header,
+.kh-app-shell[data-theme="dark"] .kh-land-fd-panel .kh-lfd-header {
+background: #0f172a !important;
+background-color: #0f172a !important;
+border-bottom: 1px solid #1e293b !important;
+color: #f8fafc !important;
+}
+.kh-app-shell[data-theme="dark"] .kh-admin-overlay-panel .kh-ap-card,
+.kh-app-shell[data-theme="dark"] .kh-land-fd-panel .kh-lfd-card,
+.kh-app-shell[data-theme="dark"] .kh-flat-fullscreen-page .kh-calc-grand-card {
+background: #0f172a !important;
+background-color: #0f172a !important;
+border: 1px solid #1e293b !important;
+box-shadow: 0 8px 24px rgba(2, 6, 23, 0.45) !important;
+color: #f8fafc !important;
+}
+.kh-app-shell[data-theme="dark"] .kh-admin-overlay-panel .kh-ap-subcard,
+.kh-app-shell[data-theme="dark"] .kh-land-fd-panel .kh-lfd-subcard {
+background: #1e293b !important;
+background-color: #1e293b !important;
+border: 1px solid #334155 !important;
+color: #f8fafc !important;
+}
+.kh-app-shell[data-theme="dark"] .kh-admin-overlay-panel .kh-ap-tab-idle,
+.kh-app-shell[data-theme="dark"] .kh-land-fd-panel .kh-lfd-tab-idle {
+background: #0f172a !important;
+border: 1px solid #334155 !important;
+color: #cbd5e1 !important;
+}
+.kh-app-shell[data-theme="dark"] .kh-admin-overlay-panel .kh-ap-tab-idle:hover,
+.kh-app-shell[data-theme="dark"] .kh-land-fd-panel .kh-lfd-tab-idle:hover {
+background: #1e293b !important;
+color: #ffffff !important;
+}
+.kh-app-shell[data-theme="dark"] .kh-admin-overlay-panel .kh-ap-tab-active,
+.kh-app-shell[data-theme="dark"] .kh-land-fd-panel .kh-lfd-tab-active {
+background: #2563eb !important;
+border: 1px solid #3b82f6 !important;
+color: #ffffff !important;
+box-shadow: 0 6px 18px rgba(37, 99, 235, 0.35) !important;
+}
+.kh-app-shell[data-theme="dark"] .kh-admin-overlay-panel .kh-ap-tab-active *,
+.kh-app-shell[data-theme="dark"] .kh-land-fd-panel .kh-lfd-tab-active * {
+color: #ffffff !important;
+}
+/* Dark Mode: Private Chat Widget, Global Search Dropdown & Profile Modal, Rent Receipt Sheet */
+.kh-app-shell[data-theme="dark"] .kh-private-chat-widget,
+.kh-app-shell[data-theme="dark"] .kh-gs-dropdown,
+.kh-app-shell[data-theme="dark"] [role="dialog"].kh-gs-profile-backdrop > .kh-gs-profile-modal,
+.kh-app-shell[data-theme="dark"] .kh-receipt-sheet {
+background: #0f172a !important;
+background-color: #0f172a !important;
+border: 1px solid #334155 !important;
+color: #f8fafc !important;
+}
+.kh-app-shell[data-theme="dark"] .kh-private-chat-widget .kh-chat-subheader,
+.kh-app-shell[data-theme="dark"] .kh-receipt-sheet .kh-receipt-strip,
+.kh-app-shell[data-theme="dark"] .kh-receipt-sheet .kh-receipt-footer {
+background: #1e293b !important;
+background-color: #1e293b !important;
+border-color: #334155 !important;
+color: #f8fafc !important;
+}
+.kh-app-shell[data-theme="dark"] .kh-private-chat-widget .kh-chat-feed {
+background: #020617 !important;
+}
+.kh-app-shell[data-theme="dark"] .kh-private-chat-widget .kh-chat-contact-row,
+.kh-app-shell[data-theme="dark"] .kh-private-chat-widget .kh-chat-bubble-received,
+.kh-app-shell[data-theme="dark"] .kh-gs-dropdown .kh-gs-card {
+background: #1e293b !important;
+background-color: #1e293b !important;
+border: 1px solid #334155 !important;
+color: #f8fafc !important;
+}
+.kh-app-shell[data-theme="dark"] .kh-private-chat-widget .kh-chat-contact-row:hover,
+.kh-app-shell[data-theme="dark"] .kh-gs-dropdown .kh-gs-card:hover {
+background: #334155 !important;
+border-color: #38bdf8 !important;
+}
+.kh-app-shell[data-theme="dark"] .kh-private-chat-widget .kh-chat-clear-btn {
+background: rgba(244, 63, 94, 0.16) !important;
+border: 1px solid rgba(251, 113, 133, 0.4) !important;
+color: #fda4af !important;
+}
+.kh-app-shell[data-theme="dark"] .kh-private-chat-widget .kh-chat-clear-btn svg {
+color: #fda4af !important;
+}
+.kh-app-shell[data-theme="dark"] .kh-gs-badge-active,
+.kh-app-shell[data-theme="dark"] .kh-gs-badge-settled {
+background-color: rgba(16, 185, 129, 0.2) !important;
+border: 1px solid rgba(52, 211, 153, 0.4) !important;
+color: #6ee7b7 !important;
+}
+.kh-app-shell[data-theme="dark"] .kh-gs-badge-left,
+.kh-app-shell[data-theme="dark"] .kh-gs-badge-due {
+background-color: rgba(244, 63, 94, 0.2) !important;
+border: 1px solid rgba(251, 113, 133, 0.4) !important;
+color: #fda4af !important;
+}
+/* Dark Mode: Override ANY Hardcoded White or Light Tailwind Background Classes Globally */
+.kh-app-shell[data-theme="dark"] .bg-white,
+.kh-app-shell[data-theme="dark"] [class*="bg-white/9"],
+.kh-app-shell[data-theme="dark"] [class*="bg-white/8"],
+.kh-app-shell[data-theme="dark"] [class*="bg-white/7"],
+.kh-app-shell[data-theme="dark"] [class*="bg-white/6"],
+.kh-app-shell[data-theme="dark"] [class*="bg-white/5"] {
+background-color: #0f172a !important;
+color: #f8fafc !important;
+}
+.kh-app-shell[data-theme="dark"] .bg-slate-50,
+.kh-app-shell[data-theme="dark"] [class*="bg-slate-50/"],
+.kh-app-shell[data-theme="dark"] .bg-slate-100,
+.kh-app-shell[data-theme="dark"] [class*="bg-slate-100/"],
+.kh-app-shell[data-theme="dark"] .bg-slate-200,
+.kh-app-shell[data-theme="dark"] [class*="bg-slate-200/"] {
+background-color: #1e293b !important;
+color: #f8fafc !important;
+}
+/* Keep QR Code box crisp white even in dark mode so phone cameras can scan UPI QR reliably */
+.kh-app-shell[data-theme="dark"] #kh-receipt-qr-box {
+background-color: #ffffff !important;
+border-color: #475569 !important;
+}
+/* Dark Mode: Override Light Pastel Backgrounds (-50 and -100) to Rich Dark Translucent Tints */
+.kh-app-shell[data-theme="dark"] .bg-blue-50,
+.kh-app-shell[data-theme="dark"] .bg-blue-100,
+.kh-app-shell[data-theme="dark"] [class*="bg-blue-50/"],
+.kh-app-shell[data-theme="dark"] .bg-sky-50,
+.kh-app-shell[data-theme="dark"] .bg-sky-100,
+.kh-app-shell[data-theme="dark"] [class*="bg-sky-50/"],
+.kh-app-shell[data-theme="dark"] .bg-indigo-50,
+.kh-app-shell[data-theme="dark"] .bg-indigo-100,
+.kh-app-shell[data-theme="dark"] [class*="bg-indigo-50/"] {
+background-color: rgba(14, 165, 233, 0.16) !important;
+border-color: rgba(56, 189, 248, 0.35) !important;
+color: #bae6fd !important;
+}
+.kh-app-shell[data-theme="dark"] .bg-emerald-50,
+.kh-app-shell[data-theme="dark"] .bg-emerald-100,
+.kh-app-shell[data-theme="dark"] [class*="bg-emerald-50/"],
+.kh-app-shell[data-theme="dark"] .bg-teal-50,
+.kh-app-shell[data-theme="dark"] .bg-teal-100,
+.kh-app-shell[data-theme="dark"] [class*="bg-teal-50/"],
+.kh-app-shell[data-theme="dark"] .bg-green-50,
+.kh-app-shell[data-theme="dark"] .bg-green-100 {
+background-color: rgba(16, 185, 129, 0.16) !important;
+border-color: rgba(52, 211, 153, 0.35) !important;
+color: #a7f3d0 !important;
+}
+.kh-app-shell[data-theme="dark"] .bg-amber-50,
+.kh-app-shell[data-theme="dark"] .bg-amber-100,
+.kh-app-shell[data-theme="dark"] [class*="bg-amber-50/"],
+.kh-app-shell[data-theme="dark"] .bg-orange-50,
+.kh-app-shell[data-theme="dark"] .bg-orange-100,
+.kh-app-shell[data-theme="dark"] .bg-yellow-50,
+.kh-app-shell[data-theme="dark"] .bg-yellow-100 {
+background-color: rgba(245, 158, 11, 0.16) !important;
+border-color: rgba(251, 191, 36, 0.35) !important;
+color: #fde68a !important;
+}
+.kh-app-shell[data-theme="dark"] .bg-rose-50,
+.kh-app-shell[data-theme="dark"] .bg-rose-100,
+.kh-app-shell[data-theme="dark"] [class*="bg-rose-50/"],
+.kh-app-shell[data-theme="dark"] .bg-red-50,
+.kh-app-shell[data-theme="dark"] .bg-red-100 {
+background-color: rgba(244, 63, 94, 0.16) !important;
+border-color: rgba(251, 113, 133, 0.35) !important;
+color: #fecdd3 !important;
+}
+.kh-app-shell[data-theme="dark"] .bg-purple-50,
+.kh-app-shell[data-theme="dark"] .bg-purple-100,
+.kh-app-shell[data-theme="dark"] [class*="bg-purple-50/"],
+.kh-app-shell[data-theme="dark"] .bg-violet-50,
+.kh-app-shell[data-theme="dark"] .bg-violet-100 {
+background-color: rgba(168, 85, 247, 0.16) !important;
+border-color: rgba(192, 132, 252, 0.35) !important;
+color: #e9d5ff !important;
+}
+/* Dark Mode: Override Dark Text Classes to High-Contrast Light Colors */
+.kh-app-shell[data-theme="dark"] .text-slate-950,
+.kh-app-shell[data-theme="dark"] .text-slate-900,
+.kh-app-shell[data-theme="dark"] .text-slate-800,
+.kh-app-shell[data-theme="dark"] .text-black {
+color: #f8fafc !important;
+}
+.kh-app-shell[data-theme="dark"] .text-slate-700,
+.kh-app-shell[data-theme="dark"] .text-slate-600 {
+color: #cbd5e1 !important;
+}
+.kh-app-shell[data-theme="dark"] .text-slate-500 {
+color: #94a3b8 !important;
+}
+.kh-app-shell[data-theme="dark"] .text-blue-950,
+.kh-app-shell[data-theme="dark"] .text-blue-900,
+.kh-app-shell[data-theme="dark"] .text-blue-800,
+.kh-app-shell[data-theme="dark"] .text-blue-700,
+.kh-app-shell[data-theme="dark"] .text-sky-950,
+.kh-app-shell[data-theme="dark"] .text-sky-900,
+.kh-app-shell[data-theme="dark"] .text-sky-800,
+.kh-app-shell[data-theme="dark"] .text-sky-700,
+.kh-app-shell[data-theme="dark"] .text-indigo-900,
+.kh-app-shell[data-theme="dark"] .text-indigo-800,
+.kh-app-shell[data-theme="dark"] .text-indigo-700 {
+color: #7dd3fc !important;
+}
+.kh-app-shell[data-theme="dark"] .text-emerald-950,
+.kh-app-shell[data-theme="dark"] .text-emerald-900,
+.kh-app-shell[data-theme="dark"] .text-emerald-800,
+.kh-app-shell[data-theme="dark"] .text-emerald-700,
+.kh-app-shell[data-theme="dark"] .text-teal-900,
+.kh-app-shell[data-theme="dark"] .text-teal-800,
+.kh-app-shell[data-theme="dark"] .text-teal-700,
+.kh-app-shell[data-theme="dark"] .text-green-800,
+.kh-app-shell[data-theme="dark"] .text-green-700 {
+color: #6ee7b7 !important;
+}
+.kh-app-shell[data-theme="dark"] .text-amber-950,
+.kh-app-shell[data-theme="dark"] .text-amber-900,
+.kh-app-shell[data-theme="dark"] .text-amber-800,
+.kh-app-shell[data-theme="dark"] .text-amber-700,
+.kh-app-shell[data-theme="dark"] .text-orange-900,
+.kh-app-shell[data-theme="dark"] .text-orange-800,
+.kh-app-shell[data-theme="dark"] .text-orange-700 {
+color: #fcd34d !important;
+}
+.kh-app-shell[data-theme="dark"] .text-rose-950,
+.kh-app-shell[data-theme="dark"] .text-rose-900,
+.kh-app-shell[data-theme="dark"] .text-rose-800,
+.kh-app-shell[data-theme="dark"] .text-rose-700,
+.kh-app-shell[data-theme="dark"] .text-red-900,
+.kh-app-shell[data-theme="dark"] .text-red-800,
+.kh-app-shell[data-theme="dark"] .text-red-700 {
+color: #fda4af !important;
+}
+.kh-app-shell[data-theme="dark"] .text-purple-900,
+.kh-app-shell[data-theme="dark"] .text-purple-800,
+.kh-app-shell[data-theme="dark"] .text-purple-700 {
+color: #d8b4fe !important;
+}
+/* Dark Mode: Override Light Borders & Dividers */
+.kh-app-shell[data-theme="dark"] .border-slate-100,
+.kh-app-shell[data-theme="dark"] .border-slate-200,
+.kh-app-shell[data-theme="dark"] .border-slate-300,
+.kh-app-shell[data-theme="dark"] [class*="border-slate-200/"],
+.kh-app-shell[data-theme="dark"] [class*="border-slate-300/"] {
+border-color: #334155 !important;
+}
+.kh-app-shell[data-theme="dark"] .divide-slate-100 > :not([hidden]) ~ :not([hidden]),
+.kh-app-shell[data-theme="dark"] .divide-slate-200 > :not([hidden]) ~ :not([hidden]) {
+border-color: #1e293b !important;
+}
+/* Dark Mode: Universal Form Inputs, Selects, and Textareas */
+.kh-app-shell[data-theme="dark"] input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]),
+.kh-app-shell[data-theme="dark"] select,
+.kh-app-shell[data-theme="dark"] textarea {
+background-color: #0f172a !important;
+border-color: #334155 !important;
+color: #f8fafc !important;
+}
+.kh-app-shell[data-theme="dark"] input[readonly],
+.kh-app-shell[data-theme="dark"] input:disabled,
+.kh-app-shell[data-theme="dark"] select:disabled,
+.kh-app-shell[data-theme="dark"] textarea[readonly],
+.kh-app-shell[data-theme="dark"] textarea:disabled {
+background-color: #1e293b !important;
+border-color: #334155 !important;
+color: #94a3b8 !important;
+}
+.kh-app-shell[data-theme="dark"] input::placeholder,
+.kh-app-shell[data-theme="dark"] textarea::placeholder {
+color: #64748b !important;
+opacity: 1 !important;
+}
+.kh-app-shell[data-theme="dark"] select option {
+background-color: #0f172a !important;
+color: #f8fafc !important;
+}
+/* ============================================================================
+18. UNIVERSAL ACTION BUTTON LOADING SPINNER & DOUBLE-CLICK GUARD
+============================================================================ */
+@keyframes kh-btn-spin {
+from { transform: rotate(0deg); }
+to { transform: rotate(360deg); }
+}
+.kh-btn-spinner {
+display: inline-block;
+width: 1em;
+height: 1em;
+min-width: 14px;
+min-height: 14px;
+animation: kh-btn-spin 0.72s linear infinite;
+flex-shrink: 0;
+vertical-align: middle;
+}
+[data-kh-loading="true"] {
+pointer-events: none !important;
+cursor: wait !important;
+opacity: 0.88 !important;
 }
 </style>
 </head>
@@ -3508,6 +3910,121 @@ valid: false,
 digits,
 formatted,
 error: "Please enter a complete 12-digit Aadhaar Number (XXXX-XXXX-XXXX) or leave it blank.",
+};
+}
+const INDIAN_PHONE_PREFIX = "+91 ";
+const INDIAN_PHONE_STORAGE_PREFIX = "+91";
+const INDIAN_PHONE_DIGIT_LENGTH = 10;
+function extractIndianPhoneDigits(raw) {
+const str = String(raw ?? "").trim();
+if (!str) return "";
+if (/^\+\s*9?1?$/.test(str)) return "";
+const plus91Match = str.match(/^\+\s*91[\s-]*(.*)$/);
+if (plus91Match) {
+return plus91Match[1].replace(/\D/g, "").slice(0, INDIAN_PHONE_DIGIT_LENGTH);
+}
+const brokenPrefixMatch = str.match(/^\+9\s+(.*)$/);
+if (brokenPrefixMatch) {
+return brokenPrefixMatch[1].replace(/\D/g, "").slice(0, INDIAN_PHONE_DIGIT_LENGTH);
+}
+const allDigits = str.replace(/\D/g, "");
+if (!allDigits) return "";
+if (allDigits.length === 12 && allDigits.startsWith("91")) {
+return allDigits.slice(2, 12);
+}
+if (allDigits.length === 11 && allDigits.startsWith("0")) {
+return allDigits.slice(1, 11);
+}
+return allDigits.slice(0, INDIAN_PHONE_DIGIT_LENGTH);
+}
+function formatIndianPhoneDisplay(raw) {
+return `${INDIAN_PHONE_PREFIX}${extractIndianPhoneDigits(raw)}`;
+}
+function formatIndianPhoneForStorage(raw) {
+const digits = extractIndianPhoneDigits(raw);
+return digits ? `${INDIAN_PHONE_STORAGE_PREFIX}${digits}` : "";
+}
+function formatIndianPhoneInputWithCursor(rawValue, selectionStart) {
+const raw = String(rawValue ?? "");
+const digits = extractIndianPhoneDigits(raw);
+const value = `${INDIAN_PHONE_PREFIX}${digits}`;
+if (selectionStart === null || selectionStart === undefined) {
+return { value, digits, cursorPos: value.length };
+}
+const prefixMatch = raw.match(/^\s*\+\s*91[\s-]*/);
+const subscriberStartIdx = prefixMatch ? prefixMatch[0].length : 0;
+if (selectionStart <= subscriberStartIdx) {
+return { value, digits, cursorPos: INDIAN_PHONE_PREFIX.length };
+}
+const digitsBeforeCaret = raw
+.slice(subscriberStartIdx, selectionStart)
+.replace(/\D/g, "")
+.slice(0, INDIAN_PHONE_DIGIT_LENGTH).length;
+const cursorPos = Math.min(value.length, INDIAN_PHONE_PREFIX.length + digitsBeforeCaret);
+return { value, digits, cursorPos };
+}
+function applyIndianPhoneMaskToInput(inputEl) {
+if (!(inputEl instanceof HTMLInputElement)) return INDIAN_PHONE_PREFIX;
+const sel = typeof inputEl.selectionStart === "number" ? inputEl.selectionStart : null;
+const { value, cursorPos } = formatIndianPhoneInputWithCursor(inputEl.value, sel);
+if (inputEl.value !== value) {
+inputEl.value = value;
+}
+try {
+if (document.activeElement === inputEl && typeof inputEl.setSelectionRange === "function") {
+inputEl.setSelectionRange(cursorPos, cursorPos);
+}
+} catch {}
+return value;
+}
+function clampIndianPhoneCaret(inputEl) {
+if (!(inputEl instanceof HTMLInputElement)) return;
+if (!inputEl.value.startsWith(INDIAN_PHONE_PREFIX)) {
+applyIndianPhoneMaskToInput(inputEl);
+}
+try {
+if (typeof inputEl.selectionStart === "number" && typeof inputEl.selectionEnd === "number") {
+const minPos = INDIAN_PHONE_PREFIX.length;
+if (inputEl.selectionStart < minPos || inputEl.selectionEnd < minPos) {
+const nextStart = Math.max(minPos, inputEl.selectionStart);
+const nextEnd = Math.max(nextStart, inputEl.selectionEnd);
+inputEl.setSelectionRange(nextStart, nextEnd);
+}
+}
+} catch {}
+}
+function validateIndianPhone(raw, options = {}) {
+const label = options.label || "Mobile Number";
+const required = Boolean(options.required);
+const digits = extractIndianPhoneDigits(raw);
+const formattedDisplay = `${INDIAN_PHONE_PREFIX}${digits}`;
+if (digits.length === 0) {
+if (required) {
+return {
+valid: false,
+digits: "",
+formattedDisplay,
+formattedStorage: "",
+error: `${label} is required (enter 10 digits after +91).`,
+};
+}
+return { valid: true, digits: "", formattedDisplay, formattedStorage: "", error: "" };
+}
+if (digits.length !== INDIAN_PHONE_DIGIT_LENGTH) {
+return {
+valid: false,
+digits,
+formattedDisplay,
+formattedStorage: "",
+error: `${label} must be exactly 10 numeric digits after +91.`,
+};
+}
+return {
+valid: true,
+digits,
+formattedDisplay,
+formattedStorage: `${INDIAN_PHONE_STORAGE_PREFIX}${digits}`,
+error: "",
 };
 }
 function normalizeUniqueId(raw) {
@@ -6269,7 +6786,7 @@ appendFormField(fd, "name", prop.name);
 appendFormField(fd, "address", prop.address || "");
 appendFormField(fd, "upiId", prop.upiId || "");
 appendFormField(fd, "upiDisplayName", prop.upiDisplayName || prop.name || "");
-appendFormField(fd, "ownerPhone", prop.ownerPhone || "");
+appendFormField(fd, "ownerPhone", formatIndianPhoneForStorage(prop.ownerPhone || ""));
 appendFormField(fd, "createdAt", prop.createdAt || getISTDateString());
 appendFormField(fd, "createdAtMs", prop.createdAtMs || Date.now());
 return fd;
@@ -6286,8 +6803,8 @@ appendFormField(fd, "renterName", flat.renterName || "");
 appendFormField(fd, "uniqueId", flat.uniqueId || flat.renterId || "");
 appendFormField(fd, "renterId", flat.renterId || flat.uniqueId || "");
 appendFormField(fd, "aadhaarNumber", flat.aadhaarNumber || "");
-appendFormField(fd, "mobileNumber", flat.mobileNumber || "");
-appendFormField(fd, "altMobileNumber", flat.altMobileNumber || "");
+appendFormField(fd, "mobileNumber", formatIndianPhoneForStorage(flat.mobileNumber || ""));
+appendFormField(fd, "altMobileNumber", formatIndianPhoneForStorage(flat.altMobileNumber || ""));
 appendFormField(fd, "address", flat.address || "");
 appendFormField(fd, "rentPaymentMode", flat.rentPaymentMode || "Advance");
 appendFormField(fd, "totalFamilyMembers", Number(flat.totalFamilyMembers) || 0);
@@ -6363,8 +6880,8 @@ appendFormField(fd, "propertyName", prop?.name || "");
 appendFormField(fd, "renterName", flat.renterName || "");
 appendFormField(fd, "uniqueId", uid);
 appendFormField(fd, "renterId", uid);
-appendFormField(fd, "mobileNumber", flat.mobileNumber || "");
-appendFormField(fd, "altMobileNumber", flat.altMobileNumber || "");
+appendFormField(fd, "mobileNumber", formatIndianPhoneForStorage(flat.mobileNumber || ""));
+appendFormField(fd, "altMobileNumber", formatIndianPhoneForStorage(flat.altMobileNumber || ""));
 appendFormField(fd, "aadhaarNumber", formatAadhaarNumber(flat.aadhaarNumber || ""));
 appendFormField(fd, "address", flat.address || "");
 appendFormField(fd, "joinDate", flat.joinDate || "");
@@ -6389,15 +6906,15 @@ appendFormField(fd, `family_${idx}_id`, fm.id || `fm_${flat.id}_${idx}`);
 appendFormField(fd, `family_${idx}_name`, fm.name || "");
 appendFormField(fd, `family_${idx}_relation`, fm.relation || "Family");
 appendFormField(fd, `family_${idx}_age`, fm.age || "");
-appendFormField(fd, `family_${idx}_mobile`, fm.mobile || "");
+appendFormField(fd, `family_${idx}_mobile`, formatIndianPhoneForStorage(fm.mobile || ""));
 appendFormField(fd, `family_${idx}_aadhaar`, fm.aadhaar || "");
 });
 if (archived && archived.renterName) {
 appendFormField(fd, "archivedId", archived.id || `hist_${Date.now()}`);
 appendFormField(fd, "archivedUniqueId", archived.uniqueId || archived.renterId || "");
 appendFormField(fd, "archivedRenterName", archived.renterName || "");
-appendFormField(fd, "archivedMobileNumber", archived.mobileNumber || "");
-appendFormField(fd, "archivedAltMobileNumber", archived.altMobileNumber || "");
+appendFormField(fd, "archivedMobileNumber", formatIndianPhoneForStorage(archived.mobileNumber || ""));
+appendFormField(fd, "archivedAltMobileNumber", formatIndianPhoneForStorage(archived.altMobileNumber || ""));
 appendFormField(fd, "archivedAadhaarNumber", archived.aadhaarNumber || "");
 appendFormField(fd, "archivedAddress", archived.address || "");
 appendFormField(fd, "archivedJoinDate", archived.joinDate || "");
@@ -9108,17 +9625,20 @@ state.sheetsSyncInFlight = false;
 function commitWorkspace(updater, appsScriptAction, payload) {
 const next = updater(state.workspace);
 state.workspace = next;
+let syncPromise = Promise.resolve();
 if (appsScriptAction) {
-callAppsScript(appsScriptAction, payload || {}).then((res) => {
+syncPromise = callAppsScript(appsScriptAction, payload || {}).then((res) => {
 if (!res.ok) {
 if (res.error) showToast(`Sync warning: ${res.error}`);
 refreshWorkspaceFromSheets(true);
 } else {
 state.lastSheetSyncMs = Date.now();
 }
+return res;
 });
 }
 renderApp();
+return syncPromise;
 }
 function stopSessionMonitors() {
 if (state.unsubSession) {
@@ -10612,10 +11132,10 @@ else if (state.flatActiveTab === "renterHistory") panelHtml = renderTabRenterHis
 else if (state.flatActiveTab === "graph") panelHtml = renderTabGraph(flatBills);
 return `
 <div class="kh-flat-fullscreen-page w-full min-h-screen max-w-none bg-white text-slate-900 flex flex-col" data-testid="inside-flat-view">
-<div class="kh-flat-sticky-header sticky top-0 z-30 w-full bg-white border-b border-slate-200 px-5 sm:px-8 py-4 flex flex-wrap items-center justify-between gap-3" data-testid="flat-sticky-header">
+<div class="kh-flat-sticky-header sticky top-0 z-30 w-full bg-white border-b border-slate-200 px-5 sm:px-8 pt-3.5 pb-2.5 sm:py-3 flex flex-wrap items-center justify-between gap-3" data-testid="flat-sticky-header">
 <div class="min-w-0">
 <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight truncate">${esc(property.name)} – ${esc(flat.flatName)}</h2>
-<p class="text-xs sm:text-sm font-semibold mt-0.5 truncate" style="color:#b45309">${esc(property.name)} - ${esc(flat.renterName || "Vacant Unit")}</p>
+<p class="text-xs sm:text-sm font-semibold mt-0.5 truncate text-amber-400">${esc(property.name)} - ${esc(flat.renterName || "Vacant Unit")}</p>
 </div>
 <button type="button" data-action="back-to-flats" data-testid="back-to-flats-btn" class="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-slate-100 hover:bg-slate-200 px-4 py-2 text-sm font-bold text-slate-900 transition cursor-pointer shrink-0">
 ${iconHtml("arrow-left", "h-4 w-4")}
@@ -11533,11 +12053,11 @@ return `
 <div class="grid grid-cols-2 gap-2.5">
 <div>
 <label class="block text-[11px] text-slate-300 mb-1">Mobile Number (+91)</label>
-<input type="text" data-prof-field="mobileNumber" value="${esc(p.mobileNumber)}" placeholder="+91 98XXXXXXXX" class="w-full h-9 rounded-lg border border-white/20 bg-slate-900/80 px-3 font-mono text-xs text-white outline-none focus:border-[#007BFF]" />
+<input type="tel" inputmode="numeric" maxlength="14" autocomplete="tel" data-kh-phone-input="true" data-prof-field="mobileNumber" data-testid="profile-mobile-input" value="${esc(formatIndianPhoneDisplay(p.mobileNumber))}" placeholder="+91 9876543210" class="w-full h-9 rounded-lg border border-white/20 bg-slate-900/80 px-3 font-mono text-xs text-white outline-none focus:border-[#007BFF]" />
 </div>
 <div>
 <label class="block text-[11px] text-slate-300 mb-1">Alternative Mobile</label>
-<input type="text" data-prof-field="altMobileNumber" value="${esc(p.altMobileNumber)}" placeholder="+91 ..." class="w-full h-9 rounded-lg border border-white/20 bg-slate-900/80 px-3 font-mono text-xs text-white outline-none focus:border-[#007BFF]" />
+<input type="tel" inputmode="numeric" maxlength="14" autocomplete="tel" data-kh-phone-input="true" data-prof-field="altMobileNumber" data-testid="profile-alt-mobile-input" value="${esc(formatIndianPhoneDisplay(p.altMobileNumber))}" placeholder="+91 9876543210" class="w-full h-9 rounded-lg border border-white/20 bg-slate-900/80 px-3 font-mono text-xs text-white outline-none focus:border-[#007BFF]" />
 </div>
 </div>
 <div>
@@ -11686,7 +12206,7 @@ ${iconHtml("camera", "h-3 w-3")}
 <div class="col-span-2"><label class="block text-[11px] text-slate-300 mb-1">Property Location Address</label><input type="text" data-prof-field="propAddress" value="${esc(p.propAddress)}" class="w-full h-9 rounded-lg border border-white/20 bg-slate-900/80 px-2.5 text-white" /></div>
 <div><label class="block text-[11px] text-slate-300 mb-1">Property UPI ID / VPA</label><input type="text" data-prof-field="propUpiId" value="${esc(p.propUpiId)}" class="w-full h-9 rounded-lg border border-white/20 bg-slate-900/80 px-2.5 font-mono text-amber-200" /></div>
 <div><label class="block text-[11px] text-slate-300 mb-1">Property UPI Display Name</label><input type="text" data-prof-field="propUpiName" value="${esc(p.propUpiName)}" class="w-full h-9 rounded-lg border border-white/20 bg-slate-900/80 px-2.5 text-white" /></div>
-<div class="col-span-2"><label class="block text-[11px] text-slate-300 mb-1">Owner Contact Phone (+91)</label><input type="text" data-prof-field="propPhone" value="${esc(p.propPhone)}" class="w-full h-9 rounded-lg border border-white/20 bg-slate-900/80 px-2.5 font-mono text-white" /></div>
+<div class="col-span-2"><label class="block text-[11px] text-slate-300 mb-1">Owner Contact Phone (+91)</label><input type="tel" inputmode="numeric" maxlength="14" autocomplete="tel" data-kh-phone-input="true" data-prof-field="propPhone" data-testid="profile-owner-phone-input" value="${esc(formatIndianPhoneDisplay(p.propPhone))}" placeholder="+91 9876543210" class="w-full h-9 rounded-lg border border-white/20 bg-slate-900/80 px-2.5 font-mono text-white" /></div>
 </div>
 <button type="button" data-action="save-utility-rates" class="mt-2 w-full h-10 rounded-xl bg-[#007BFF] hover:bg-blue-500 text-xs font-bold text-white flex items-center justify-center gap-1.5 cursor-pointer transition">${iconHtml("save", "h-4 w-4")}<span>Save Utility &amp; Rates</span></button>
 </div>
@@ -11764,7 +12284,7 @@ state.profileFamilyModalOpen
 <input id="kh-fm-name" type="text" placeholder="Member Name *" class="h-9 rounded-lg border border-white/20 bg-slate-950 px-3 text-white" />
 <input id="kh-fm-rel" type="text" placeholder="Relation (e.g. Spouse)" class="h-9 rounded-lg border border-white/20 bg-slate-950 px-3 text-white" />
 <input id="kh-fm-age" type="text" placeholder="Age" class="h-9 rounded-lg border border-white/20 bg-slate-950 px-3 text-white" />
-<input id="kh-fm-mob" type="text" placeholder="Mobile (+91)" class="h-9 rounded-lg border border-white/20 bg-slate-950 px-3 font-mono text-white" />
+<input id="kh-fm-mob" type="tel" inputmode="numeric" maxlength="14" autocomplete="tel" data-kh-phone-input="true" value="+91 " placeholder="+91 9876543210" class="h-9 rounded-lg border border-white/20 bg-slate-950 px-3 font-mono text-white" />
 <input id="kh-fm-aadhaar" type="text" placeholder="Aadhaar (XXXX-XXXX-XXXX)" class="col-span-2 h-9 rounded-lg border border-white/20 bg-slate-950 px-3 font-mono text-white" />
 </div>
 <button type="button" data-action="add-family-member" class="w-full h-9 rounded-xl bg-[#007BFF] hover:bg-blue-500 text-xs font-bold text-white cursor-pointer">Add Family Member</button>
@@ -12133,11 +12653,11 @@ ${iconHtml("pencil", "h-5 w-5 text-sky-400")}
 <div class="grid grid-cols-2 gap-2.5">
 <div>
 <label class="block text-[11px] text-slate-300 mb-1">Mobile Number (+91)</label>
-<input type="text" data-rh-edit-field="mobileNumber" data-testid="rh-edit-mobileNumber" value="${esc(editing.mobileNumber)}" class="w-full h-9 rounded-lg border border-white/20 bg-slate-950 px-3 font-mono text-white outline-none focus:border-[#007BFF]" />
+<input type="tel" inputmode="numeric" maxlength="14" autocomplete="tel" data-kh-phone-input="true" data-rh-edit-field="mobileNumber" data-testid="rh-edit-mobileNumber" value="${esc(formatIndianPhoneDisplay(editing.mobileNumber))}" placeholder="+91 9876543210" class="w-full h-9 rounded-lg border border-white/20 bg-slate-950 px-3 font-mono text-white outline-none focus:border-[#007BFF]" />
 </div>
 <div>
 <label class="block text-[11px] text-slate-300 mb-1">Alternative Mobile</label>
-<input type="text" data-rh-edit-field="altMobileNumber" data-testid="rh-edit-altMobileNumber" value="${esc(editing.altMobileNumber)}" class="w-full h-9 rounded-lg border border-white/20 bg-slate-950 px-3 font-mono text-white outline-none focus:border-[#007BFF]" />
+<input type="tel" inputmode="numeric" maxlength="14" autocomplete="tel" data-kh-phone-input="true" data-rh-edit-field="altMobileNumber" data-testid="rh-edit-altMobileNumber" value="${esc(formatIndianPhoneDisplay(editing.altMobileNumber))}" placeholder="+91 9876543210" class="w-full h-9 rounded-lg border border-white/20 bg-slate-950 px-3 font-mono text-white outline-none focus:border-[#007BFF]" />
 </div>
 </div>
 <div>
@@ -13187,7 +13707,7 @@ ${iconHtml("refresh-cw", `h-3.5 w-3.5 ${ap.sheetLoading ? "animate-spin" : ""}`)
 </div>
 <div>
 <label for="kh-ap-contact-phone" class="block text-xs font-bold text-slate-700 mb-1.5">Primary Phone *</label>
-<input id="kh-ap-contact-phone" type="text" required value="${esc(cd.phone)}" placeholder="+91 98765 43210" data-testid="ap-contact-phone" class="w-full h-11 rounded-xl px-3.5 text-sm font-mono outline-none focus:ring-2 focus:ring-blue-900/30" />
+<input id="kh-ap-contact-phone" type="tel" inputmode="numeric" maxlength="14" autocomplete="tel" data-kh-phone-input="true" required value="${esc(formatIndianPhoneDisplay(cd.phone))}" placeholder="+91 9876543210" data-testid="ap-contact-phone" class="w-full h-11 rounded-xl px-3.5 text-sm font-mono outline-none focus:ring-2 focus:ring-blue-900/30" />
 </div>
 <div>
 <label for="kh-ap-contact-email" class="block text-xs font-bold text-slate-700 mb-1.5">Support Email</label>
@@ -13195,7 +13715,7 @@ ${iconHtml("refresh-cw", `h-3.5 w-3.5 ${ap.sheetLoading ? "animate-spin" : ""}`)
 </div>
 <div>
 <label for="kh-ap-contact-phone2" class="block text-xs font-bold text-slate-700 mb-1.5">Secondary / Emergency Phone</label>
-<input id="kh-ap-contact-phone2" type="text" value="${esc(cd.secondaryPhone)}" placeholder="+91 91234 56789 (Optional)" data-testid="ap-contact-phone2" class="w-full h-11 rounded-xl px-3.5 text-sm font-mono outline-none focus:ring-2 focus:ring-blue-900/30" />
+<input id="kh-ap-contact-phone2" type="tel" inputmode="numeric" maxlength="14" autocomplete="tel" data-kh-phone-input="true" value="${esc(formatIndianPhoneDisplay(cd.secondaryPhone))}" placeholder="+91 9123456789" data-testid="ap-contact-phone2" class="w-full h-11 rounded-xl px-3.5 text-sm font-mono outline-none focus:ring-2 focus:ring-blue-900/30" />
 </div>
 <div class="sm:col-span-2">
 <label for="kh-ap-contact-address" class="block text-xs font-bold text-slate-700 mb-1.5">Office / Property Address</label>
@@ -13312,14 +13832,14 @@ ${iconHtml("link-2", "h-4 w-4")}
 </div>`;
 }
 return `
-<section aria-label="KirayaHub Admin Control Panel" data-testid="admin-control-overlay" class="w-full max-w-6xl mx-auto pb-6">
-<div class="kh-admin-overlay-panel w-full rounded-3xl overflow-hidden">
-<div class="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-4 border-b border-slate-200/75 bg-white/45">
-<div class="flex items-center gap-3 min-w-[220px] flex-1">
-<span class="h-10 w-10 rounded-2xl bg-orange-500 kh-ap-solid-text flex items-center justify-center shadow-md shadow-orange-500/25 shrink-0">${iconHtml("bell", "h-5 w-5")}</span>
-<div class="min-w-0">
-<h2 class="text-base sm:text-lg font-extrabold tracking-tight text-slate-900 truncate">KirayaHub Control Center</h2>
-<p class="text-xs text-slate-600 truncate">Broadcast notices, verify media &amp; UTR payments, manage maintenance tickets, contact info &amp; app links</p>
+<div role="region" aria-label="KirayaHub Admin Control Panel" data-testid="admin-control-overlay" class="kh-inline-panel-section w-full">
+<div class="kh-admin-overlay-panel kh-inline-panel-card w-full overflow-hidden">
+<div class="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 px-3.5 sm:px-6 py-3.5 sm:py-4 border-b border-slate-200/75 bg-white/45 shrink-0">
+<div class="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
+<span class="h-9 w-9 sm:h-10 sm:w-10 rounded-2xl bg-orange-500 kh-ap-solid-text flex items-center justify-center shadow-md shadow-orange-500/25 shrink-0">${iconHtml("bell", "h-5 w-5")}</span>
+<div class="min-w-0 flex-1">
+<h2 class="text-sm sm:text-lg font-extrabold tracking-tight text-slate-900 truncate">KirayaHub Control Center</h2>
+<p class="text-[11px] sm:text-xs text-slate-600 truncate">Broadcast notices, verify media &amp; UTR payments, manage maintenance tickets, contact info &amp; app links</p>
 </div>
 </div>
 <div class="flex items-center gap-2 shrink-0 ml-auto">
@@ -13333,7 +13853,7 @@ ${iconHtml("x", "h-4 w-4")}
 </button>
 </div>
 </div>
-<div class="px-4 sm:px-6 py-3 border-b border-slate-200/70 bg-white/30">
+<div class="px-3.5 sm:px-6 py-2.5 sm:py-3 border-b border-slate-200/70 bg-white/30 shrink-0">
 <div id="kh-admin-panel-tabs-bar" class="flex items-center gap-2 overflow-x-auto pb-0.5" role="tablist" aria-label="Admin control sections">
 ${tabDefs
 .map((t) => {
@@ -13347,11 +13867,11 @@ ${t.count !== null ? `<span class="rounded-full ${t.badgeBg} kh-ap-solid-text px
 .join("")}
 </div>
 </div>
-<div class="p-4 sm:p-6 pb-8">
+<div class="kh-inline-panel-body p-3.5 sm:p-6 pb-28 sm:pb-8">
 ${tabContent}
 </div>
 </div>
-</section>`;
+</div>`;
 }
 function renderPrivateChatDirectoryListHtml(filteredContacts, totalCount, query) {
 if (filteredContacts.length === 0) {
@@ -14011,7 +14531,7 @@ formHtml = `
 <form id="kh-lfd-partner-form" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
 <div><label for="kh-lfd-partner-name" class="block font-bold text-slate-700 mb-1">Partner Name (Farmer) *</label><input id="kh-lfd-partner-name" type="text" required value="${esc(prd.partnerName)}" placeholder="e.g. Suresh Mahto" class="w-full h-10 rounded-xl px-3 text-sm" /></div>
 <div><label for="kh-lfd-partner-aadhaar" class="block font-bold text-slate-700 mb-1">Aadhaar Number (XXXX-XXXX-XXXX)</label><input id="kh-lfd-partner-aadhaar" type="text" value="${esc(prd.aadhaarNumber)}" placeholder="XXXX-XXXX-XXXX" class="w-full h-10 rounded-xl px-3 text-sm font-mono" /></div>
-<div><label for="kh-lfd-partner-mobile" class="block font-bold text-slate-700 mb-1">Mobile Number (10-digit)</label><input id="kh-lfd-partner-mobile" type="text" value="${esc(prd.mobileNumber)}" placeholder="9876543210" class="w-full h-10 rounded-xl px-3 text-sm font-mono" /></div>
+<div><label for="kh-lfd-partner-mobile" class="block font-bold text-slate-700 mb-1">Mobile Number (+91, 10-digit)</label><input id="kh-lfd-partner-mobile" type="tel" inputmode="numeric" maxlength="14" autocomplete="tel" data-kh-phone-input="true" value="${esc(formatIndianPhoneDisplay(prd.mobileNumber))}" placeholder="+91 9876543210" class="w-full h-10 rounded-xl px-3 text-sm font-mono" /></div>
 <div class="sm:col-span-2"><label for="kh-lfd-partner-address" class="block font-bold text-slate-700 mb-1">Complete Address (Village, Post, PS, District)</label><input id="kh-lfd-partner-address" type="text" value="${esc(prd.completeAddress)}" placeholder="Village, Post, PS, District" class="w-full h-10 rounded-xl px-3 text-sm" /></div>
 <div><label for="kh-lfd-partner-notes" class="block font-bold text-slate-700 mb-1">Notes (Optional)</label><input id="kh-lfd-partner-notes" type="text" value="${esc(prd.notes)}" placeholder="Optional remarks" class="w-full h-10 rounded-xl px-3 text-sm" /></div>
 <div class="sm:col-span-2 lg:col-span-3 flex items-center justify-end gap-2.5 pt-1">
@@ -14488,45 +15008,45 @@ function renderLandAndFdModal(properties, bills) {
 const lfd = state.landFd;
 const activeTab = lfd.activeTab === "fd" ? "fd" : "land";
 return `
-<section aria-label="Land Records and Fixed Deposit (FD)" data-testid="land-fd-modal" class="w-full max-w-7xl mx-auto pb-6">
-<div class="kh-land-fd-panel w-full rounded-3xl overflow-hidden flex flex-col">
-<div class="kh-lfd-header flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-4 shrink-0">
-<div class="flex items-center gap-3 min-w-[220px] flex-1">
-<span class="kh-lfd-hdr-icon h-10 w-10 rounded-2xl bg-slate-200/75 border border-slate-300 flex items-center justify-center shrink-0">${iconHtml("indian-rupee", "h-5 w-5")}</span>
-<div class="min-w-0">
-<h2 class="text-base sm:text-lg font-extrabold tracking-tight truncate">Land Records &amp; Fixed Deposit (FD)</h2>
-<p class="text-xs text-slate-600 truncate">Pure Row/Column Google Sheets Storage · Khyat Registry, Farming Partners, Allotments &amp; FD Portfolio</p>
+<div role="region" aria-label="Land Records and Fixed Deposit (FD)" data-testid="land-fd-modal" class="kh-inline-panel-section w-full">
+<div class="kh-land-fd-panel kh-inline-panel-card w-full overflow-hidden flex flex-col">
+<div class="kh-lfd-header flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 px-3.5 sm:px-6 py-3.5 sm:py-4 shrink-0">
+<div class="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
+<span class="kh-lfd-hdr-icon h-9 w-9 sm:h-10 sm:w-10 rounded-2xl bg-slate-200/75 border border-slate-300 flex items-center justify-center shrink-0">${iconHtml("indian-rupee", "h-5 w-5")}</span>
+<div class="min-w-0 flex-1">
+<h2 class="text-sm sm:text-lg font-extrabold tracking-tight truncate">Land Records &amp; Fixed Deposit (FD)</h2>
+<p class="text-[11px] sm:text-xs text-slate-600 truncate">Pure Row/Column Google Sheets Storage · Khyat Registry, Farming Partners, Allotments &amp; FD Portfolio</p>
 </div>
 </div>
 <div class="flex items-center gap-2 shrink-0 ml-auto">
-<button type="button" data-lfd-action="sync-sheets" data-testid="lfd-sync-btn" class="h-9 px-3.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-xs font-bold text-slate-800 inline-flex items-center gap-1.5 cursor-pointer transition">
+<button type="button" data-lfd-action="sync-sheets" data-testid="lfd-sync-btn" title="Sync Sheets" aria-label="Sync Sheets" class="h-9 px-3 sm:px-3.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-xs font-bold text-slate-800 inline-flex items-center gap-1.5 cursor-pointer transition">
 ${iconHtml("refresh-cw", `h-3.5 w-3.5 ${lfd.loading ? "animate-spin" : ""}`)}
-<span>${lfd.loading ? "Syncing..." : "Sync Sheets"}</span>
+<span class="hidden sm:inline">${lfd.loading ? "Syncing..." : "Sync Sheets"}</span>
 </button>
-<button type="button" data-action="close-header-modal" data-testid="lfd-close-btn" aria-label="Close Land Records and Fixed Deposit view" class="h-9 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 kh-lfd-solid-text kh-inline-close-btn text-xs font-extrabold inline-flex items-center gap-1.5 shadow-md shadow-rose-600/30 cursor-pointer transition">
+<button type="button" data-action="close-header-modal" data-testid="lfd-close-btn" aria-label="Close Land Records and Fixed Deposit view" class="h-9 px-3.5 sm:px-4 rounded-xl bg-rose-600 hover:bg-rose-700 kh-lfd-solid-text kh-inline-close-btn text-xs font-extrabold inline-flex items-center gap-1.5 shadow-md shadow-rose-600/30 cursor-pointer transition">
 ${iconHtml("x", "h-4 w-4")}
 <span>Close</span>
 </button>
 </div>
 </div>
-<div class="px-4 sm:px-6 py-3 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 shrink-0">
-<div class="flex flex-wrap items-center gap-2.5" role="tablist" aria-label="Land Records and Fixed Deposit sections">
-<button type="button" role="tab" aria-selected="${activeTab === "land"}" data-lfd-tab="land" data-testid="lfd-tab-land" class="h-10 px-4 sm:px-5 rounded-xl text-xs sm:text-sm font-extrabold inline-flex items-center gap-2 transition cursor-pointer ${activeTab === "land" ? "kh-lfd-tab-active" : "kh-lfd-tab-idle"}">
+<div class="px-3.5 sm:px-6 py-2.5 sm:py-3 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
+<div class="flex flex-wrap items-center gap-2" role="tablist" aria-label="Land Records and Fixed Deposit sections">
+<button type="button" role="tab" aria-selected="${activeTab === "land"}" data-lfd-tab="land" data-testid="lfd-tab-land" class="h-9 sm:h-10 px-3.5 sm:px-5 rounded-xl text-xs sm:text-sm font-extrabold inline-flex items-center gap-2 transition cursor-pointer ${activeTab === "land" ? "kh-lfd-tab-active" : "kh-lfd-tab-idle"}">
 ${iconHtml("map", "h-4 w-4")}
 <span>Land Records (Khyat)</span>
 </button>
-<button type="button" role="tab" aria-selected="${activeTab === "fd"}" data-lfd-tab="fd" data-testid="lfd-tab-fd" class="h-10 px-4 sm:px-5 rounded-xl text-xs sm:text-sm font-extrabold inline-flex items-center gap-2 transition cursor-pointer ${activeTab === "fd" ? "kh-lfd-tab-active" : "kh-lfd-tab-idle"}">
+<button type="button" role="tab" aria-selected="${activeTab === "fd"}" data-lfd-tab="fd" data-testid="lfd-tab-fd" class="h-9 sm:h-10 px-3.5 sm:px-5 rounded-xl text-xs sm:text-sm font-extrabold inline-flex items-center gap-2 transition cursor-pointer ${activeTab === "fd" ? "kh-lfd-tab-active" : "kh-lfd-tab-idle"}">
 ${iconHtml("landmark", "h-4 w-4")}
 <span>Fixed Deposit (FD)</span>
 </button>
 </div>
 ${lfd.error ? `<div class="rounded-xl border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800">${esc(lfd.error)}</div>` : ""}
 </div>
-<div class="p-4 sm:p-6 pb-8">
+<div class="kh-inline-panel-body p-3.5 sm:p-6 pb-28 sm:pb-8">
 ${activeTab === "land" ? renderLandRecordsTabHtml() : renderFixedDepositTabHtml(properties, bills)}
 </div>
 </div>
-</section>`;
+</div>`;
 }
 function renderHeaderModals() {
 const m = state.headerModal;
@@ -14585,11 +15105,11 @@ ${iconHtml("chevron-right", "h-4 w-4 text-slate-400")}
 } else if (m === "addProperty") {
 body = `
 <div class="w-full max-w-lg rounded-3xl border border-white/20 bg-slate-900/95 text-white shadow-2xl overflow-hidden my-auto" data-testid="add-property-modal">
-<div class="flex items-center justify-between border-b border-white/15 bg-slate-950/80 px-5 py-4">
+<div class="flex items-center justify-between border-b border-white/15 bg-slate-950/80 px-5 py-4 shrink-0">
 <div class="flex items-center gap-2 font-bold">${iconHtml("building-2", "h-4.5 w-4.5 text-sky-400")}<span>Add New Property (Google Sheets)</span></div>
 <button type="button" data-action="close-header-modal" aria-label="Close add property" class="h-8 w-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer">${iconHtml("x", "h-4 w-4")}</button>
 </div>
-<form id="kh-add-prop-form" class="p-5 space-y-3 text-sm">
+<form id="kh-add-prop-form" class="p-5 pb-6 space-y-3 text-sm">
 <div id="kh-add-prop-error"></div>
 <div><label class="block text-xs text-slate-300 mb-1">Building / Property Name *</label><input id="kh-prop-name" type="text" required placeholder="e.g. Sapphire Residency" data-testid="add-property-name-input" class="w-full h-10 rounded-xl border border-white/20 bg-slate-950 px-3 text-white" /></div>
 <div><label class="block text-xs text-slate-300 mb-1">Property Location Address</label><input id="kh-prop-addr" type="text" placeholder="Plot, Sector, City" class="w-full h-10 rounded-xl border border-white/20 bg-slate-950 px-3 text-white" /></div>
@@ -14597,8 +15117,8 @@ body = `
 <div><label class="block text-xs text-slate-300 mb-1">Property UPI ID / VPA</label><input id="kh-prop-upi" type="text" placeholder="building@okhdfcbank" data-testid="add-property-upi-input" class="w-full h-10 rounded-xl border border-white/20 bg-slate-950 px-3 font-mono text-amber-200" /></div>
 <div><label class="block text-xs text-slate-300 mb-1">UPI Display Name</label><input id="kh-prop-upiname" type="text" placeholder="Owner / Estate Name" class="w-full h-10 rounded-xl border border-white/20 bg-slate-950 px-3 text-white" /></div>
 </div>
-<div><label class="block text-xs text-slate-300 mb-1">Owner Contact Phone (+91)</label><input id="kh-prop-phone" type="text" value="+91 " class="w-full h-10 rounded-xl border border-white/20 bg-slate-950 px-3 font-mono text-white" /></div>
-<button type="submit" data-testid="add-property-submit-btn" class="w-full h-11 rounded-xl bg-[#007BFF] hover:bg-blue-500 font-bold text-white cursor-pointer mt-2">Save Property</button>
+<div><label class="block text-xs text-slate-300 mb-1">Owner Contact Phone (+91)</label><input id="kh-prop-phone" type="tel" inputmode="numeric" maxlength="14" autocomplete="tel" data-kh-phone-input="true" value="+91 " placeholder="+91 9876543210" class="w-full h-10 rounded-xl border border-white/20 bg-slate-950 px-3 font-mono text-white" /></div>
+<button type="submit" data-testid="add-property-submit-btn" class="w-full h-11 rounded-xl bg-[#007BFF] hover:bg-blue-500 disabled:opacity-60 disabled:cursor-not-allowed font-bold text-white cursor-pointer mt-2">Save Property</button>
 </form>
 </div>`;
 } else if (m === "addFlat") {
@@ -14609,7 +15129,7 @@ body = `
 <div class="flex items-center gap-2 font-bold">${iconHtml("door-open", "h-4.5 w-4.5 text-indigo-400")}<span>Add New Flat Unit (Google Sheets)</span></div>
 <button type="button" data-action="close-header-modal" aria-label="Close add flat" class="h-8 w-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer">${iconHtml("x", "h-4 w-4")}</button>
 </div>
-<form id="kh-add-flat-form" class="p-5 space-y-3 text-sm">
+<form id="kh-add-flat-form" class="p-5 pb-6 space-y-3 text-sm">
 <div id="kh-add-flat-error"></div>
 <div><label class="block text-xs text-slate-300 mb-1">Select Property *</label><select id="kh-flat-prop" data-testid="add-flat-property-select" class="w-full h-10 rounded-xl border border-white/20 bg-slate-950 px-3 text-white">${properties.map((p) => `<option value="${esc(p.id)}" ${p.id === defPropId ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</select></div>
 <div><label class="block text-xs text-slate-300 mb-1">Flat Name / Number *</label><input id="kh-flat-name" type="text" required placeholder="e.g. Flat 305" data-testid="add-flat-name-input" class="w-full h-10 rounded-xl border border-white/20 bg-slate-950 px-3 text-white" /></div>
@@ -14631,7 +15151,7 @@ body = `
 <div class="flex items-center gap-2 font-bold">${iconHtml("user-plus", "h-4.5 w-4.5 text-emerald-400")}<span>Add Renter to Flat (Google Sheets)</span></div>
 <button type="button" data-action="close-header-modal" aria-label="Close add renter" class="h-8 w-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer">${iconHtml("x", "h-4 w-4")}</button>
 </div>
-<form id="kh-add-renter-form" class="p-5 space-y-3 text-sm">
+<form id="kh-add-renter-form" class="p-5 pb-6 space-y-3 text-sm">
 <div>
 <label class="block text-xs text-slate-300 mb-1">Assign to Property &amp; Flat *</label>
 <select id="kh-renter-flat" class="w-full h-10 rounded-xl border border-white/20 bg-slate-950 px-3 text-white">
@@ -14689,7 +15209,7 @@ body = `
 <div class="flex items-center gap-2 font-bold">${iconHtml("pencil", "h-4.5 w-4.5 text-amber-400")}<span>Edit Property Details (Google Sheets)</span></div>
 <button type="button" data-action="close-header-modal" aria-label="Close edit property" class="h-8 w-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer">${iconHtml("x", "h-4 w-4")}</button>
 </div>
-<form id="kh-edit-prop-form" class="p-5 space-y-3 text-sm">
+<form id="kh-edit-prop-form" class="p-5 pb-6 space-y-3 text-sm">
 <div id="kh-edit-prop-error"></div>
 <div>
 <label class="block text-xs text-slate-300 mb-1">Select Property to Edit *</label>
@@ -14703,7 +15223,7 @@ ${properties.map((p) => `<option value="${esc(p.id)}" ${targetProp?.id === p.id 
 <div><label class="block text-xs text-slate-300 mb-1">Owner UPI ID *</label><input id="kh-edit-prop-upi" type="text" required value="${esc(targetProp?.upiId || "")}" class="w-full h-10 rounded-xl border border-white/20 bg-slate-950 px-3 font-mono text-white" /></div>
 <div><label class="block text-xs text-slate-300 mb-1">Owner UPI Name</label><input id="kh-edit-prop-upiname" type="text" value="${esc(targetProp?.upiDisplayName || "")}" class="w-full h-10 rounded-xl border border-white/20 bg-slate-950 px-3 text-white" /></div>
 </div>
-<div><label class="block text-xs text-slate-300 mb-1">Owner Phone</label><input id="kh-edit-prop-phone" type="text" value="${esc(targetProp?.ownerPhone || "")}" class="w-full h-10 rounded-xl border border-white/20 bg-slate-950 px-3 font-mono text-white" /></div>
+<div><label class="block text-xs text-slate-300 mb-1">Owner Phone (+91)</label><input id="kh-edit-prop-phone" type="tel" inputmode="numeric" maxlength="14" autocomplete="tel" data-kh-phone-input="true" value="${esc(formatIndianPhoneDisplay(targetProp?.ownerPhone || ""))}" placeholder="+91 9876543210" class="w-full h-10 rounded-xl border border-white/20 bg-slate-950 px-3 font-mono text-white" /></div>
 <button type="submit" ${properties.length === 0 ? "disabled" : ""} class="w-full h-11 rounded-xl bg-amber-600 hover:bg-amber-500 disabled:opacity-50 font-bold text-white cursor-pointer mt-2">Save Property Changes</button>
 </form>
 </div>`;
@@ -14849,7 +15369,7 @@ return `<button type="button" data-theme-option="${id}" data-testid="theme-optio
 </div>`;
 }
 if (!body) return "";
-return `<div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-md p-4 overflow-y-auto" role="dialog" aria-modal="true">${body}</div>`;
+return `<div class="kh-header-modal-backdrop fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-slate-950/80 backdrop-blur-md p-4 pb-28 sm:pb-4 overflow-y-auto" role="dialog" aria-modal="true">${body}</div>`;
 }
 function renderSettingsModal() {
 if (!state.settingsOpen) return "";
@@ -14902,7 +15422,7 @@ return [u.name, u.username, u.uniqueId, u.renterId, u.aadhaar, u.mobile, u.assig
 });
 content = `
 <div class="space-y-4">
-<div class="relative flex-1 min-w-[240px]">
+<div class="relative flex-1 min-w-0">
 ${iconHtml("search", "pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400")}
 <input id="kh-reg-search" type="text" value="${esc(state.registerUserSearch)}" placeholder="Search by Name, Username, Unique ID, Mobile, Flat..." class="w-full h-10 rounded-xl border border-white/20 bg-slate-950 pl-10 pr-4 text-sm text-white placeholder:text-slate-400 outline-none focus:border-[#007BFF]" />
 </div>
@@ -15049,18 +15569,18 @@ ${flats.map((f) => { const p = props.find((pr) => pr.id === f.propertyId); retur
 </div>`;
 }
 return `
-<section aria-label="KirayaHub Settings" data-testid="settings-modal" class="w-full max-w-5xl mx-auto pb-6">
-<div class="w-full rounded-3xl border border-white/20 bg-slate-900/95 text-white shadow-2xl overflow-hidden">
-<div class="flex flex-wrap items-center justify-between gap-3 border-b border-white/15 bg-slate-950/80 px-5 sm:px-6 py-4">
-<div class="min-w-0 flex-1"><h2 class="text-base sm:text-lg font-extrabold tracking-tight truncate">KirayaHub Control Settings</h2><p class="text-xs text-slate-300 truncate">Firebase (Auth, Users, Background, Logs) &amp; Google Apps Script (Bills, Properties, Flats)</p></div>
+<div role="region" aria-label="KirayaHub Settings" data-testid="settings-modal" class="kh-inline-panel-section w-full">
+<div class="kh-inline-panel-card w-full bg-slate-900 text-white overflow-hidden">
+<div class="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 border-b border-white/15 bg-slate-950/80 px-3.5 sm:px-6 py-3.5 sm:py-4 shrink-0">
+<div class="min-w-0 flex-1"><h2 class="text-sm sm:text-lg font-extrabold tracking-tight truncate">KirayaHub Control Settings</h2><p class="text-[11px] sm:text-xs text-slate-300 truncate">Firebase (Auth, Users, Background, Logs) &amp; Google Apps Script (Bills, Properties, Flats)</p></div>
 <button type="button" data-action="close-settings" data-testid="settings-close-btn" aria-label="Close settings" class="h-9 px-3.5 rounded-xl bg-rose-600 hover:bg-rose-700 kh-inline-close-btn text-xs font-extrabold inline-flex items-center gap-1.5 shadow-md shadow-rose-600/30 shrink-0 cursor-pointer transition">${iconHtml("x", "h-4 w-4")}<span>Close</span></button>
 </div>
-<div id="kh-settings-tabs-bar" class="flex items-center gap-1.5 overflow-x-auto border-b border-white/15 bg-slate-950/50 px-4 py-2.5">
+<div id="kh-settings-tabs-bar" class="flex items-center gap-1.5 overflow-x-auto border-b border-white/15 bg-slate-950/50 px-3.5 sm:px-4 py-2.5 shrink-0">
 ${tabs.map(([k, lbl, ic]) => `<button type="button" data-settings-tab="${k}" data-testid="settings-tab-${k}" class="shrink-0 inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition cursor-pointer ${tab === k ? "bg-[#007BFF] text-white shadow-md shadow-blue-600/30" : "bg-white/5 text-slate-300 hover:bg-white/15 hover:text-white"}">${iconHtml(ic, "h-4 w-4")}<span>${lbl}</span></button>`).join("")}
 </div>
-<div class="p-4 sm:p-6 pb-8">${content}</div>
+<div class="kh-inline-panel-body p-3.5 sm:p-6 pb-28 sm:pb-8">${content}</div>
 </div>
-</section>`;
+</div>`;
 }
 function buildReceiptWhatsAppItems(b) {
 const statusText =
@@ -15560,20 +16080,20 @@ Monthly Rent Statement
 
 <div class="kh-receipt-strip px-6 py-3.5 grid grid-cols-2 sm:grid-cols-12 gap-x-5 gap-y-2.5 text-xs">
 <div class="sm:col-span-3 min-w-0">
-<div class="text-[11px] font-medium" style="color:#64748b">Tenant</div>
-<div class="font-bold text-sm truncate mt-0.5" style="color:#0f172a" data-testid="receipt-tenant-name">${esc(bill.renterName)}</div>
+<div class="text-[11px] font-medium text-slate-500">Tenant</div>
+<div class="font-bold text-sm truncate mt-0.5 text-slate-900" data-testid="receipt-tenant-name">${esc(bill.renterName)}</div>
 </div>
 <div class="sm:col-span-4 min-w-0">
-<div class="text-[11px] font-medium" style="color:#64748b">Property &amp; Unit</div>
-<div class="font-semibold text-sm truncate mt-0.5" style="color:#0f172a">${esc(bill.propertyName)} · ${esc(bill.flatName)}</div>
+<div class="text-[11px] font-medium text-slate-500">Property &amp; Unit</div>
+<div class="font-semibold text-sm truncate mt-0.5 text-slate-900">${esc(bill.propertyName)} · ${esc(bill.flatName)}</div>
 </div>
 <div class="sm:col-span-2 min-w-0">
-<div class="text-[11px] font-medium" style="color:#64748b">Payment Mode</div>
-<div class="font-semibold text-sm truncate mt-0.5" style="color:#0f172a">${esc(bill.paymentMode || "UPI")}</div>
+<div class="text-[11px] font-medium text-slate-500">Payment Mode</div>
+<div class="font-semibold text-sm truncate mt-0.5 text-slate-900">${esc(bill.paymentMode || "UPI")}</div>
 </div>
 <div class="sm:col-span-3 min-w-0 sm:text-right">
-<div class="text-[11px] font-medium" style="color:#64748b">Account Status</div>
-<div class="font-bold text-sm mt-0.5" style="color:${statusMeta.textColor}">${esc(statusMeta.short)}</div>
+<div class="text-[11px] font-medium text-slate-500">Account Status</div>
+<div class="font-bold text-sm mt-0.5 ${bill.closingBalance > 0 ? "text-rose-700" : bill.closingBalance < 0 ? "text-sky-700" : "text-emerald-700"}">${esc(statusMeta.short)}</div>
 </div>
 </div>
 
@@ -15581,125 +16101,125 @@ Monthly Rent Statement
 <div class="grid grid-cols-1 md:grid-cols-12">
 <div class="md:col-span-7 p-6 flex flex-col justify-between gap-5">
 <div>
-<div class="text-xs font-semibold mb-3" style="color:#475569">Itemized Charges</div>
+<div class="text-xs font-semibold mb-3 text-slate-700">Itemized Charges</div>
 <table class="w-full text-sm border-collapse">
 <thead>
-<tr style="border-bottom:1px solid #cbd5e1;color:#64748b" class="text-[11px] font-semibold">
+<tr class="text-[11px] font-semibold border-b border-slate-300 text-slate-500">
 <th class="text-left pb-2 font-semibold">Description</th>
 <th class="text-right pb-2 font-semibold">Amount (₹)</th>
 </tr>
 </thead>
-<tbody class="font-mono tabular-nums">
-<tr style="border-bottom:1px solid #f1f5f9">
+<tbody class="font-mono tabular-nums divide-y divide-slate-100">
+<tr>
 <td class="py-2.5 pr-3 font-sans">
-<div class="font-semibold" style="color:#0f172a">Base Monthly Rent</div>
-<div class="text-[11px]" style="color:#64748b">Fixed flat rent for ${esc(bill.billingMonth)}</div>
+<div class="font-semibold text-slate-900">Base Monthly Rent</div>
+<div class="text-[11px] text-slate-500">Fixed flat rent for ${esc(bill.billingMonth)}</div>
 </td>
-<td class="py-2.5 text-right font-semibold align-top whitespace-nowrap" style="color:#0f172a" data-testid="receipt-base-rent">₹${formatINR(bill.baseRent)}</td>
+<td class="py-2.5 text-right font-semibold align-top whitespace-nowrap text-slate-900" data-testid="receipt-base-rent">₹${formatINR(bill.baseRent)}</td>
 </tr>
-<tr style="border-bottom:1px solid #f1f5f9">
+<tr>
 <td class="py-2.5 pr-3 font-sans">
-<div class="font-semibold" style="color:#0f172a">Electricity</div>
-<div class="text-[11px] font-mono" style="color:#64748b">${esc(formatMeterDetail(bill.electricity))}</div>
+<div class="font-semibold text-slate-900">Electricity</div>
+<div class="text-[11px] font-mono text-slate-500">${esc(formatMeterDetail(bill.electricity))}</div>
 </td>
-<td class="py-2.5 text-right font-semibold align-top whitespace-nowrap" style="color:#0f172a">₹${formatINR(bill.electricity?.charge)}</td>
+<td class="py-2.5 text-right font-semibold align-top whitespace-nowrap text-slate-900">₹${formatINR(bill.electricity?.charge)}</td>
 </tr>
-<tr style="border-bottom:1px solid #f1f5f9">
+<tr>
 <td class="py-2.5 pr-3 font-sans">
-<div class="font-semibold" style="color:#0f172a">PNG Gas</div>
-<div class="text-[11px] font-mono" style="color:#64748b">${esc(formatMeterDetail(bill.pngGas))}</div>
+<div class="font-semibold text-slate-900">PNG Gas</div>
+<div class="text-[11px] font-mono text-slate-500">${esc(formatMeterDetail(bill.pngGas))}</div>
 </td>
-<td class="py-2.5 text-right font-semibold align-top whitespace-nowrap" style="color:#0f172a">₹${formatINR(bill.pngGas?.charge)}</td>
+<td class="py-2.5 text-right font-semibold align-top whitespace-nowrap text-slate-900">₹${formatINR(bill.pngGas?.charge)}</td>
 </tr>
-<tr style="border-bottom:1px solid #f1f5f9">
+<tr>
 <td class="py-2.5 pr-3 font-sans">
-<div class="font-semibold" style="color:#0f172a">Water</div>
-<div class="text-[11px] font-mono" style="color:#64748b">${esc(formatMeterDetail(bill.water))}</div>
+<div class="font-semibold text-slate-900">Water</div>
+<div class="text-[11px] font-mono text-slate-500">${esc(formatMeterDetail(bill.water))}</div>
 </td>
-<td class="py-2.5 text-right font-semibold align-top whitespace-nowrap" style="color:#0f172a">₹${formatINR(bill.water?.charge)}</td>
+<td class="py-2.5 text-right font-semibold align-top whitespace-nowrap text-slate-900">₹${formatINR(bill.water?.charge)}</td>
 </tr>
-<tr style="border-bottom:1px solid #f1f5f9">
+<tr>
 <td class="py-2.5 pr-3 font-sans">
-<div class="font-semibold" style="color:#0f172a">${esc(bill.customChargeName || "Additional Charge / Late Fee")}</div>
-<div class="text-[11px]" style="color:#64748b">Monthly adjustment</div>
+<div class="font-semibold text-slate-900">${esc(bill.customChargeName || "Additional Charge / Late Fee")}</div>
+<div class="text-[11px] text-slate-500">Monthly adjustment</div>
 </td>
-<td class="py-2.5 text-right font-semibold align-top whitespace-nowrap" style="color:#0f172a" data-testid="receipt-additional-charge">${formatBillAmtCell(bill.netAdditional, true)}</td>
+<td class="py-2.5 text-right font-semibold align-top whitespace-nowrap text-slate-900" data-testid="receipt-additional-charge">${formatBillAmtCell(bill.netAdditional, true)}</td>
 </tr>
-<tr style="border-bottom:1px solid #f1f5f9">
+<tr>
 <td class="py-2.5 pr-3 font-sans">
-<div class="font-semibold" style="color:#0f172a">${bill.carryForwardAmount ? `Carry-Forward Balance (${bill.carryForwardType === "advance" ? "Advance" : "Pending Due"})` : "Carry-Forward Balance"}</div>
-<div class="text-[11px]" style="color:#64748b">Carried forward from prior month</div>
+<div class="font-semibold text-slate-900">${bill.carryForwardAmount ? `Carry-Forward Balance (${bill.carryForwardType === "advance" ? "Advance" : "Pending Due"})` : "Carry-Forward Balance"}</div>
+<div class="text-[11px] text-slate-500">Carried forward from prior month</div>
 </td>
-<td class="py-2.5 text-right font-semibold align-top whitespace-nowrap" style="color:${bill.carryForwardAmount ? (bill.carryForwardType === "advance" ? "#0369a1" : "#b91c1c") : "#0f172a"}" data-testid="receipt-carry-forward">${bill.carryForwardAmount ? `${bill.carryForwardType === "advance" ? "-" : "+"}₹${formatINR(bill.carryForwardAmount)}` : "₹0"}</td>
+<td class="py-2.5 text-right font-semibold align-top whitespace-nowrap ${bill.carryForwardAmount ? (bill.carryForwardType === "advance" ? "text-sky-700" : "text-rose-700") : "text-slate-900"}" data-testid="receipt-carry-forward">${bill.carryForwardAmount ? `${bill.carryForwardType === "advance" ? "-" : "+"}₹${formatINR(bill.carryForwardAmount)}` : "₹0"}</td>
 </tr>
 </tbody>
 </table>
 </div>
 
-<div class="space-y-2.5 pt-3" style="border-top:2px solid #0f172a">
+<div class="space-y-2.5 pt-3 border-t-2 border-slate-300">
 <div class="flex items-baseline justify-between text-base font-extrabold">
-<span style="color:#0f172a">Grand Total Billed</span>
-<span class="font-mono tabular-nums" style="color:#0f172a" data-testid="receipt-grand-total">₹${formatINR(bill.grandTotalBilled)}</span>
+<span class="text-slate-900">Grand Total Billed</span>
+<span class="font-mono tabular-nums text-slate-900" data-testid="receipt-grand-total">₹${formatINR(bill.grandTotalBilled)}</span>
 </div>
 <div class="flex items-baseline justify-between text-sm font-semibold">
-<span style="color:#475569">Amount Paid (${esc(bill.paymentMode || "UPI")})</span>
-<span class="font-mono tabular-nums" style="color:#15803d">₹${formatINR(bill.totalAmountPaid)}</span>
+<span class="text-slate-700">Amount Paid (${esc(bill.paymentMode || "UPI")})</span>
+<span class="font-mono tabular-nums text-emerald-700">₹${formatINR(bill.totalAmountPaid)}</span>
 </div>
-<div class="rounded-xl px-3.5 py-2.5 flex items-center justify-between text-sm font-bold" style="background-color:${statusMeta.rowBg};border:1px solid ${statusMeta.rowBorder};color:${statusMeta.textColor}">
+<div class="rounded-xl px-3.5 py-2.5 flex items-center justify-between text-sm font-bold border ${bill.closingBalance > 0 ? "bg-rose-50 border-rose-200 text-rose-800" : bill.closingBalance < 0 ? "bg-sky-50 border-sky-200 text-sky-800" : "bg-emerald-50 border-emerald-200 text-emerald-800"}">
 <span>Closing Balance</span>
 <span class="font-mono tabular-nums" data-testid="receipt-balance">${esc(statusMeta.label)}</span>
 </div>
 ${
 bill.notes
-? `<div class="pt-1 text-xs" style="color:#475569"><span class="font-semibold" style="color:#0f172a">Note:</span> ${esc(bill.notes)}</div>`
+? `<div class="pt-1 text-xs text-slate-700"><span class="font-semibold text-slate-900">Note:</span> ${esc(bill.notes)}</div>`
 : ""
 }
 </div>
 </div>
 
-<div class="md:col-span-5 p-6 flex flex-col items-center justify-between text-center gap-4 border-t md:border-t-0 md:border-l" style="border-color:#e2e8f0;background-color:#fafbfc">
+<div class="md:col-span-5 p-6 flex flex-col items-center justify-between text-center gap-4 border-t md:border-t-0 md:border-l border-slate-200 bg-slate-50">
 <div class="w-full space-y-1">
-<div class="text-xs font-semibold" style="color:#475569">Scan to Pay via UPI</div>
-<div class="text-[11px]" style="color:#64748b">Works with GPay, PhonePe, Paytm &amp; BHIM</div>
+<div class="text-xs font-semibold text-slate-700">Scan to Pay via UPI</div>
+<div class="text-[11px] text-slate-500">Works with GPay, PhonePe, Paytm &amp; BHIM</div>
 </div>
 
-<div class="rounded-xl p-3 bg-white" style="border:1px solid #cbd5e1" id="kh-receipt-qr-box">
+<div class="rounded-xl p-3 bg-white border border-slate-300" id="kh-receipt-qr-box">
 ${
 state.receiptQrUrl
 ? `<img src="${state.receiptQrUrl}" alt="UPI QR Code" class="h-44 w-44 object-contain" data-testid="receipt-qr-img" />`
-: `<div class="h-44 w-44 flex items-center justify-center text-xs" style="color:#64748b">Generating QR...</div>`
+: `<div class="h-44 w-44 flex items-center justify-center text-xs text-slate-500">Generating QR...</div>`
 }
 </div>
 
 <div class="w-full">
-<div class="text-[11px] font-medium" style="color:#64748b">${bill.closingBalance > 0 ? "Amount Payable Now" : "Billed Statement Total"}</div>
-<div class="text-2xl font-extrabold font-mono tabular-nums tracking-tight mt-0.5" style="color:#0f172a">₹${formatINR(payable)}</div>
+<div class="text-[11px] font-medium text-slate-500">${bill.closingBalance > 0 ? "Amount Payable Now" : "Billed Statement Total"}</div>
+<div class="text-2xl font-extrabold font-mono tabular-nums tracking-tight mt-0.5 text-slate-900">₹${formatINR(payable)}</div>
 </div>
 
-<div class="w-full text-left text-xs space-y-2 pt-3" style="border-top:1px solid #e2e8f0">
+<div class="w-full text-left text-xs space-y-2 pt-3 border-t border-slate-200">
 <div class="flex items-center justify-between gap-2">
-<span style="color:#64748b">UPI ID</span>
-<span class="font-mono font-semibold truncate" style="color:#0369a1">${esc(bill.upiId || "Not configured")}</span>
+<span class="text-slate-500">UPI ID</span>
+<span class="font-mono font-semibold truncate text-sky-700">${esc(bill.upiId || "Not configured")}</span>
 </div>
 <div class="flex items-center justify-between gap-2">
-<span style="color:#64748b">Payee Name</span>
-<span class="font-semibold truncate" style="color:#0f172a">${esc(bill.upiDisplayName || bill.propertyName)}</span>
+<span class="text-slate-500">Payee Name</span>
+<span class="font-semibold truncate text-slate-900">${esc(bill.upiDisplayName || bill.propertyName)}</span>
 </div>
 <div class="flex items-center justify-between gap-2">
-<span style="color:#64748b">Contact</span>
-<span class="font-mono font-medium" style="color:#0f172a">${esc(bill.ownerPhone || "—")}</span>
+<span class="text-slate-500">Contact</span>
+<span class="font-mono font-medium text-slate-900">${esc(bill.ownerPhone || "—")}</span>
 </div>
 </div>
 </div>
 </div>
 
-<div class="px-6 py-3 text-center text-[11px]" style="border-top:1px solid #e2e8f0;color:#64748b">
+<div class="px-6 py-3 text-center text-[11px] border-t border-slate-200 text-slate-500">
 This receipt is for personal use only and is not valid for government or official purposes.
 </div>
 </div>
 
 <div class="kh-receipt-footer kh-receipt-no-print flex flex-wrap items-center justify-between gap-2.5 px-6 py-3.5">
-<button type="button" data-action="close-receipt" class="rounded-lg border px-4 py-2 text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0" style="border-color:#cbd5e1;background-color:#ffffff;color:#334155">Close</button>
+<button type="button" data-action="close-receipt" class="rounded-lg border border-slate-300 bg-white hover:bg-slate-100 px-4 py-2 text-xs font-semibold text-slate-800 transition cursor-pointer whitespace-nowrap shrink-0">Close</button>
 <div class="flex flex-wrap items-center gap-2">
 <button type="button" data-action="receipt-whatsapp" data-testid="receipt-whatsapp-btn" class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 px-4 py-2 text-xs font-semibold text-white transition cursor-pointer whitespace-nowrap shrink-0">${iconHtml("share-2", "h-3.5 w-3.5")}<span>WhatsApp</span></button>
 <button type="button" data-action="receipt-download" class="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 px-4 py-2 text-xs font-semibold text-white transition cursor-pointer whitespace-nowrap shrink-0">${iconHtml("download", "h-3.5 w-3.5")}<span>Download</span></button>
@@ -15715,19 +16235,19 @@ const previewMsg = buildSelectedWhatsAppMessage(bill, state.receiptWhatsAppSelec
 const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(previewMsg)}`;
 return `
 <div class="kh-receipt-no-print fixed inset-0 z-[75] flex items-center justify-center bg-slate-950/70 backdrop-blur-xs p-3 sm:p-5" data-testid="whatsapp-share-menu">
-<div class="w-full max-w-xl rounded-2xl bg-white shadow-2xl overflow-hidden flex flex-col max-h-[90vh]" style="border:1px solid #cbd5e1;color:#0f172a">
-<div class="flex items-center justify-between gap-3 px-5 py-4" style="background-color:#0f172a;color:#ffffff">
+<div class="w-full max-w-xl rounded-2xl bg-white border border-slate-300 text-slate-900 shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+<div class="flex items-center justify-between gap-3 px-5 py-4 bg-slate-900 text-white border-b border-slate-800">
 <div>
-<h3 class="text-sm font-bold flex items-center gap-2">${iconHtml("share-2", "h-4 w-4 text-emerald-400")}<span>Select Receipt Details for WhatsApp</span></h3>
-<p class="text-[11px] mt-0.5" style="color:#cbd5e1">Tick only the items you want included in text or image sharing (${selectedCount}/${waItems.length} selected).</p>
+<h3 class="text-sm font-bold flex items-center gap-2 text-white">${iconHtml("share-2", "h-4 w-4 text-emerald-400")}<span>Select Receipt Details for WhatsApp</span></h3>
+<p class="text-[11px] mt-0.5 text-slate-300">Tick only the items you want included in text or image sharing (${selectedCount}/${waItems.length} selected).</p>
 </div>
-<button type="button" data-action="close-whatsapp-menu" aria-label="Close WhatsApp selector" class="h-8 w-8 rounded-lg flex items-center justify-center cursor-pointer transition shrink-0" style="background-color:rgba(255,255,255,0.12);color:#ffffff">${iconHtml("x", "h-4 w-4")}</button>
+<button type="button" data-action="close-whatsapp-menu" aria-label="Close WhatsApp selector" class="h-8 w-8 rounded-lg flex items-center justify-center cursor-pointer transition shrink-0 bg-white/10 hover:bg-white/20 text-white">${iconHtml("x", "h-4 w-4")}</button>
 </div>
-<div class="px-5 py-3 flex items-center justify-between gap-2" style="background-color:#f8fafc;border-bottom:1px solid #e2e8f0">
-<span class="text-xs font-semibold" style="color:#475569">Receipt Items &amp; Details</span>
+<div class="px-5 py-3 flex items-center justify-between gap-2 bg-slate-50 border-b border-slate-200">
+<span class="text-xs font-semibold text-slate-700">Receipt Items &amp; Details</span>
 <div class="flex items-center gap-2">
-<button type="button" data-action="wa-select-all" data-testid="wa-select-all-btn" class="rounded-md px-2.5 py-1 text-[11px] font-bold cursor-pointer transition" style="background-color:#e0f2fe;color:#0369a1;border:1px solid #bae6fd">Select All</button>
-<button type="button" data-action="wa-clear-all" data-testid="wa-clear-all-btn" class="rounded-md px-2.5 py-1 text-[11px] font-bold cursor-pointer transition" style="background-color:#f1f5f9;color:#475569;border:1px solid #cbd5e1">Clear All</button>
+<button type="button" data-action="wa-select-all" data-testid="wa-select-all-btn" class="rounded-md px-2.5 py-1 text-[11px] font-bold cursor-pointer transition bg-sky-100 text-sky-800 border border-sky-200">Select All</button>
+<button type="button" data-action="wa-clear-all" data-testid="wa-clear-all-btn" class="rounded-md px-2.5 py-1 text-[11px] font-bold cursor-pointer transition bg-slate-100 text-slate-700 border border-slate-300">Clear All</button>
 </div>
 </div>
 <div class="p-4 sm:p-5 overflow-y-auto space-y-4">
@@ -15736,23 +16256,23 @@ ${waItems
 .map((item) => {
 const checked = state.receiptWhatsAppSelected[item.key] !== false;
 return `
-<label class="flex items-start gap-2.5 rounded-xl p-2.5 cursor-pointer transition select-none" style="border:1px solid ${checked ? "#10b981" : "#e2e8f0"};background-color:${checked ? "#ecfdf5" : "#ffffff"}">
+<label class="flex items-start gap-2.5 rounded-xl p-2.5 cursor-pointer transition select-none border ${checked ? "border-emerald-500 bg-emerald-50" : "border-slate-200 bg-white"}">
 <input type="checkbox" data-wa-field="${esc(item.key)}" data-testid="wa-check-${esc(item.key)}" ${checked ? "checked" : ""} class="mt-0.5 h-4 w-4 rounded accent-emerald-600 cursor-pointer shrink-0" />
 <span class="min-w-0 flex-1">
-<span class="block text-xs font-bold leading-tight" style="color:#0f172a">${esc(item.label)}</span>
-<span class="block text-[11px] font-mono truncate mt-0.5" style="color:#475569">${esc(item.preview)}</span>
+<span class="block text-xs font-bold leading-tight text-slate-900">${esc(item.label)}</span>
+<span class="block text-[11px] font-mono truncate mt-0.5 text-slate-700">${esc(item.preview)}</span>
 </span>
 </label>`;
 })
 .join("")}
 </div>
-<div class="rounded-xl p-3 space-y-1.5" style="background-color:#f8fafc;border:1px solid #e2e8f0">
-<div class="text-[11px] font-bold uppercase tracking-wider" style="color:#475569">Selected Text Preview (Highlight any portion to send only that part)</div>
-<pre data-testid="whatsapp-message-preview" class="whitespace-pre-wrap font-mono text-[11px] leading-relaxed m-0 max-h-36 overflow-y-auto select-text" style="color:#0f172a">${esc(previewMsg || "No items selected. Tick at least one detail above.")}</pre>
+<div class="rounded-xl p-3 space-y-1.5 bg-slate-50 border border-slate-200">
+<div class="text-[11px] font-bold uppercase tracking-wider text-slate-700">Selected Text Preview (Highlight any portion to send only that part)</div>
+<pre data-testid="whatsapp-message-preview" class="whitespace-pre-wrap font-mono text-[11px] leading-relaxed m-0 max-h-36 overflow-y-auto select-text text-slate-900">${esc(previewMsg || "No items selected. Tick at least one detail above.")}</pre>
 </div>
 </div>
-<div class="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5" style="background-color:#f8fafc;border-top:1px solid #e2e8f0">
-<button type="button" data-action="close-whatsapp-menu" class="rounded-lg border px-4 py-2 text-xs font-semibold cursor-pointer transition" style="border-color:#cbd5e1;background-color:#ffffff;color:#334155">Cancel</button>
+<div class="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 bg-slate-50 border-t border-slate-200">
+<button type="button" data-action="close-whatsapp-menu" class="rounded-lg border border-slate-300 bg-white hover:bg-slate-100 px-4 py-2 text-xs font-semibold text-slate-800 cursor-pointer transition">Cancel</button>
 <div class="flex flex-wrap items-center gap-2">
 <button type="button" data-action="wa-send-text" data-testid="wa-send-text-btn" data-wa-url="${esc(waUrl)}" onmousedown="event.preventDefault()" ${selectedCount === 0 ? "disabled" : ""} class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-45 disabled:cursor-not-allowed px-4 py-2 text-xs font-bold text-white cursor-pointer transition whitespace-nowrap">${iconHtml("send", "h-3.5 w-3.5")}<span>Send Text</span></button>
 <button type="button" data-action="wa-send-image" data-testid="wa-send-image-btn" ${selectedCount === 0 ? "disabled" : ""} class="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 disabled:opacity-45 disabled:cursor-not-allowed px-4 py-2 text-xs font-bold text-white cursor-pointer transition whitespace-nowrap">${iconHtml("image", "h-3.5 w-3.5")}<span>Send Image</span></button>
@@ -16517,6 +17037,135 @@ bgEl.style.backgroundImage = safeCssUrl;
 };
 preload.src = nextUrl;
 }
+/* ============================================================================
+* UNIVERSAL ACTION BUTTON LOADING STATE MANAGER
+* ========================================================================== */
+const khActiveButtonLoaders = new Map();
+const KH_SPINNER_SVG = `<svg class="kh-btn-spinner" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="3" opacity="0.28"></circle><path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="3" stroke-linecap="round"></path></svg>`;
+
+function getStableButtonSelector(btn) {
+if (!(btn instanceof HTMLElement)) return "";
+if (btn.id) return `#${CSS.escape(btn.id)}`;
+const testId = btn.getAttribute("data-testid");
+if (testId) return `[data-testid="${CSS.escape(testId)}"]`;
+const form = btn.closest("form");
+if (form && form.id && (btn.getAttribute("type") === "submit" || btn.tagName === "BUTTON")) {
+return `#${CSS.escape(form.id)} button[type="submit"]`;
+}
+const dataAttrs = [
+"data-action",
+"data-ap-action",
+"data-ap-approve-utr",
+"data-ap-reject-utr",
+"data-lfd-action",
+"data-mv-action",
+"data-mv-personal-request",
+"data-mv-personal-close",
+"data-mv-download-url",
+"data-mv-recapture",
+"data-chat-action",
+"data-toggle-block",
+"data-doc-download",
+];
+for (const attr of dataAttrs) {
+if (btn.hasAttribute(attr)) {
+const val = btn.getAttribute(attr) || "";
+return `[${attr}="${CSS.escape(val)}"]`;
+}
+}
+return "";
+}
+
+function inferButtonLoadingLabel(btn, customLabel) {
+if (customLabel) return customLabel;
+const rawText = ((btn && btn.textContent) || "").replace(/\s+/g, " ").trim();
+const lower = rawText.toLowerCase();
+if (!rawText) return "Processing...";
+if (lower.includes("create") || lower.includes("generate")) return "Creating...";
+if (lower.includes("save") || lower.includes("lock")) return "Saving...";
+if (lower.includes("add") || lower.includes("assign") || lower.includes("record")) return "Adding...";
+if (lower.includes("update") || lower.includes("edit") || lower.includes("apply")) return "Updating...";
+if (lower.includes("delete") || lower.includes("remove") || lower.includes("clear")) return "Deleting...";
+if (lower.includes("approve") || lower.includes("verify")) return "Approving...";
+if (lower.includes("reject")) return "Rejecting...";
+if (lower.includes("send") || lower.includes("broadcast") || lower.includes("share") || lower.includes("push")) return "Sending...";
+if (lower.includes("sync") || lower.includes("refresh")) return "Syncing...";
+if (lower.includes("sign in") || lower.includes("login") || lower.includes("unlock")) return "Signing In...";
+if (lower.includes("logout") || lower.includes("sign out")) return "Signing Out...";
+if (lower.includes("download") || lower.includes("export")) return "Downloading...";
+if (lower.includes("shift")) return "Shifting...";
+if (lower.includes("reactivate") || lower.includes("restore")) return "Reactivating...";
+if (lower.includes("block") || lower.includes("unblock")) return "Updating...";
+if (lower.includes("upload") || lower.includes("capture") || lower.includes("scan") || lower.includes("request")) return "Processing...";
+if (lower.includes("submit") || lower.includes("confirm")) return "Submitting...";
+return "Processing...";
+}
+
+function applyButtonLoaderToDom(btn, labelText) {
+if (!(btn instanceof HTMLElement)) return;
+btn.setAttribute("data-kh-loading", "true");
+btn.setAttribute("aria-busy", "true");
+if ("disabled" in btn) btn.disabled = true;
+btn.innerHTML = `<span class="inline-flex items-center justify-center gap-2">${KH_SPINNER_SVG}<span>${esc(labelText)}</span></span>`;
+}
+
+function startButtonLoading(btn, customLabel) {
+if (!(btn instanceof HTMLElement)) return () => {};
+if (btn.getAttribute("data-kh-loading") === "true") return () => {};
+const selector = getStableButtonSelector(btn);
+const origHtml = btn.innerHTML;
+const origDisabled = Boolean("disabled" in btn && btn.disabled);
+const labelText = inferButtonLoadingLabel(btn, customLabel);
+applyButtonLoaderToDom(btn, labelText);
+const key = selector || `__btn_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+khActiveButtonLoaders.set(key, {
+selector,
+btnRef: btn,
+origHtml,
+origDisabled,
+labelText,
+});
+let stopped = false;
+return () => {
+if (stopped) return;
+stopped = true;
+const entry = khActiveButtonLoaders.get(key);
+khActiveButtonLoaders.delete(key);
+const targets = new Set();
+if (btn && btn.isConnected) targets.add(btn);
+if (selector) {
+try {
+const found = document.querySelector(selector);
+if (found instanceof HTMLElement) targets.add(found);
+} catch {}
+}
+for (const el of targets) {
+el.removeAttribute("data-kh-loading");
+el.removeAttribute("aria-busy");
+if ("disabled" in el) el.disabled = entry ? entry.origDisabled : false;
+if (entry && entry.origHtml) {
+el.innerHTML = entry.origHtml;
+}
+}
+if (khActiveButtonLoaders.size === 0 && typeof refreshIcons === "function") {
+refreshIcons();
+}
+};
+}
+
+function reapplyActiveButtonLoaders() {
+if (khActiveButtonLoaders.size === 0) return;
+for (const entry of khActiveButtonLoaders.values()) {
+if (!entry.selector) continue;
+try {
+const found = document.querySelector(entry.selector);
+if (found instanceof HTMLElement) {
+applyButtonLoaderToDom(found, entry.labelText);
+}
+} catch {}
+}
+}
+
 function renderApp() {
 const root = document.getElementById("root");
 if (!root) return;
@@ -16528,6 +17177,7 @@ syncPersistentBackground("login");
 root.innerHTML = `${renderLoginScreen()}<div id="kh-toast-host"></div>`;
 renderToast();
 refreshIcons();
+reapplyActiveButtonLoaders();
 return;
 }
 const allSortedProps = sortPropertiesByName(state.workspace.properties);
@@ -16548,12 +17198,13 @@ const isFlatFullScreen = Boolean(activeFlat && activeProp);
 const inlineViewMode = isFlatFullScreen ? null : resolveInlineMainViewMode();
 const prevMainEl = document.getElementById("kh-main-content");
 const prevInlineViewMode = prevMainEl ? prevMainEl.getAttribute("data-inline-view-mode") || "" : "";
+const prevPanelBodyEl = prevMainEl ? prevMainEl.querySelector(".kh-inline-panel-body") : null;
 const preserveMainScroll =
-Boolean(inlineViewMode) && prevInlineViewMode === inlineViewMode && prevMainEl
-? prevMainEl.scrollTop
+Boolean(inlineViewMode) && prevInlineViewMode === inlineViewMode && prevPanelBodyEl
+? prevPanelBodyEl.scrollTop
 : 0;
-document.body.style.backgroundColor = isFlatFullScreen ? "#ffffff" : "#020617";
-syncPersistentBackground(isFlatFullScreen ? "hidden" : "dashboard");
+document.body.style.backgroundColor = isFlatFullScreen || inlineViewMode ? (resolvedTheme === "light" ? "#ffffff" : "#020617") : "#020617";
+syncPersistentBackground(isFlatFullScreen || inlineViewMode ? "hidden" : "dashboard");
 const sortedProps = sortPropertiesByName(state.workspace.properties);
 const mainHtml = isFlatFullScreen
 ? renderInsideFlatView(activeProp, activeFlat)
@@ -16564,7 +17215,7 @@ const mainHtml = isFlatFullScreen
 : inlineViewMode === "settings"
 ? renderSettingsModal()
 : renderPropertyAndFlatView();
-document.body.style.overflow = state.accountBlockedModal ? "hidden" : "";
+document.body.style.overflow = state.accountBlockedModal || inlineViewMode ? "hidden" : "";
 const prevCuForm = document.getElementById("kh-create-user-form");
 const cuSnap = prevCuForm
 ? ["kh-cu-userid", "kh-cu-name", "kh-cu-user", "kh-cu-pass", "kh-cu-role", "kh-cu-uniqueid", "kh-cu-prop", "kh-cu-flat"].reduce((acc, id) => {
@@ -16584,10 +17235,10 @@ return acc;
 const prevApTabsBar = document.getElementById("kh-admin-panel-tabs-bar");
 if (prevApTabsBar) state.adminPanelTabsScrollLeft = prevApTabsBar.scrollLeft;
 root.innerHTML = `
-<div class="kh-app-shell relative min-h-screen w-full ${inlineViewMode ? "kh-inline-view-shell" : ""} ${isFlatFullScreen ? "overflow-x-clip bg-white text-slate-900" : `overflow-x-clip ${resolvedTheme === "light" ? "theme-light text-slate-900" : "theme-dark text-white"}`}" data-theme="${resolvedTheme}" data-theme-preference="${state.activeTheme}">
+<div class="kh-app-shell relative min-h-screen w-full ${inlineViewMode ? "kh-inline-view-shell" : ""} ${isFlatFullScreen ? "kh-flat-shell" : ""} overflow-x-clip ${isFlatFullScreen || inlineViewMode ? (resolvedTheme === "light" ? "theme-light bg-white text-slate-900" : "theme-dark bg-slate-950 text-white") : (resolvedTheme === "light" ? "theme-light text-slate-900" : "theme-dark text-white")}" data-theme="${resolvedTheme}" data-theme-preference="${state.activeTheme}">
 ${isFlatFullScreen ? "" : renderTopHeader(pnl)}
 ${isFlatFullScreen ? "" : renderAdminProfilePopover()}
-<main id="kh-main-content" ${inlineViewMode ? `data-inline-view-mode="${inlineViewMode}"` : ""} class="${isFlatFullScreen ? "w-full max-w-none min-h-screen p-0 m-0 bg-white" : inlineViewMode ? "kh-dashboard-main-pad kh-inline-bounded-main w-full max-w-none px-3 sm:px-6 pt-4 pb-8" : "kh-dashboard-main-pad mx-auto max-w-[1440px] px-4 sm:px-6 pt-5 pb-14"} ${state.accountBlockedModal ? "pointer-events-none select-none" : ""}">${mainHtml}</main>
+<main id="kh-main-content" ${inlineViewMode ? `data-inline-view-mode="${inlineViewMode}"` : ""} class="${isFlatFullScreen ? `w-full max-w-none min-h-screen p-0 m-0 ${resolvedTheme === "light" ? "bg-white text-slate-900" : "bg-slate-950 text-white"}` : inlineViewMode ? "kh-dashboard-main-pad kh-inline-bounded-main w-full max-w-none" : "kh-dashboard-main-pad mx-auto max-w-[1440px] px-4 sm:px-6 pt-5 pb-28"} ${state.accountBlockedModal ? "pointer-events-none select-none" : ""}">${mainHtml}</main>
 ${isFlatFullScreen ? "" : renderMobileBottomNav()}
 ${renderHeaderModals()}
 ${renderGlobalSearchProfileModal()}
@@ -16619,8 +17270,9 @@ renderToast();
 renderPrivateChatWidget({ preserveFocus: true });
 refreshIcons();
 const nextMainEl = document.getElementById("kh-main-content");
-if (nextMainEl && inlineViewMode) {
-nextMainEl.scrollTop = preserveMainScroll;
+const nextPanelBodyEl = nextMainEl ? nextMainEl.querySelector(".kh-inline-panel-body") : null;
+if (nextPanelBodyEl && inlineViewMode) {
+nextPanelBodyEl.scrollTop = preserveMainScroll;
 }
 const propBar = document.getElementById("kh-property-scroll-bar");
 if (propBar) {
@@ -16766,6 +17418,7 @@ apTargetLeft = apCurrentLeft;
 }
 if (state.headerModal === "addRenter") updateUniqueIdUI();
 bindHistoryTableScrollbar();
+reapplyActiveButtonLoaders();
 }
 function updateHistoryTableScrollbarThumb() {
 const scroller = document.getElementById("kh-history-table-scroll");
@@ -16849,9 +17502,65 @@ scroller.scrollTo({ left: Math.round(ratio * geo.maxScroll), behavior: "smooth" 
 /* ============================================================================
 * GLOBAL EVENT DELEGATION (CLICK / INPUT / CHANGE / SUBMIT / KEYDOWN)
 * ========================================================================== */
+const KH_ASYNC_CLICK_ACTIONS = new Set([
+"account-blocked-ok",
+"logout",
+"confirm-shift-flat",
+"save-renter-profile",
+"save-utility-rates",
+"save-bhk",
+"save-checklist",
+"zoom-download",
+"zoom-delete-utr-photo-confirm",
+"history-img-download",
+"confirm-delete-bill",
+"confirm-rh-reactivate",
+"save-rh-edit-profile",
+"sync-drive-now",
+"save-edit-user",
+"save-bg",
+"confirm-del-prop",
+"confirm-del-flat",
+"wa-send-image",
+"receipt-download",
+]);
+
+function resolveAsyncClickActionButton(target) {
+const btn = target.closest("button");
+if (!(btn instanceof HTMLElement)) return null;
+const dataAction = btn.getAttribute("data-action") || "";
+if (KH_ASYNC_CLICK_ACTIONS.has(dataAction)) return btn;
+const apAction = btn.getAttribute("data-ap-action") || "";
+if (apAction === "refresh-all" || apAction === "refresh-utr" || apAction === "refresh-tickets" || apAction === "refresh-contact") return btn;
+if (btn.hasAttribute("data-ap-approve-utr")) return btn;
+if (btn.getAttribute("data-lfd-action") === "sync-sheets") return btn;
+const mvAction = btn.getAttribute("data-mv-action") || "";
+if (mvAction === "global-send" || mvAction === "global-close" || mvAction === "refresh-media") return btn;
+if (
+btn.hasAttribute("data-mv-personal-request") ||
+btn.hasAttribute("data-mv-personal-close") ||
+btn.hasAttribute("data-mv-download-url") ||
+btn.hasAttribute("data-mv-recapture") ||
+btn.hasAttribute("data-toggle-block") ||
+btn.hasAttribute("data-doc-download") ||
+btn.getAttribute("data-chat-action") === "confirm-clear-chat"
+) {
+return btn;
+}
+return null;
+}
+
 document.addEventListener("click", async (e) => {
 const target = e.target;
 if (!(target instanceof Element)) return;
+if (target.closest('[data-kh-loading="true"]')) {
+e.preventDefault();
+e.stopPropagation();
+return;
+}
+const asyncClickBtn = resolveAsyncClickActionButton(target);
+const stopClickLoading = asyncClickBtn ? startButtonLoading(asyncClickBtn) : () => {};
+try {
 if (state.accountBlockedModal) {
 const okBtn = target.closest('[data-action="account-blocked-ok"]');
 if (okBtn) {
@@ -18625,6 +19334,13 @@ renderApp();
 } else if (action === "add-family-member" && state.profileDraft) {
 const name = (document.getElementById("kh-fm-name")?.value || "").trim();
 if (name) {
+const fmMobEl = document.getElementById("kh-fm-mob");
+const fmPhoneCheck = validateIndianPhone(fmMobEl?.value || "", { required: false, label: "Family Member Mobile" });
+if (!fmPhoneCheck.valid) {
+if (fmMobEl) fmMobEl.focus();
+showToast(fmPhoneCheck.error);
+return;
+}
 state.profileDraft.familyMembers = [
 ...(state.profileDraft.familyMembers || []),
 {
@@ -18632,7 +19348,7 @@ id: `fm_${Date.now()}`,
 name,
 relation: (document.getElementById("kh-fm-rel")?.value || "").trim() || "Family",
 age: (document.getElementById("kh-fm-age")?.value || "").trim(),
-mobile: (document.getElementById("kh-fm-mob")?.value || "").trim(),
+mobile: fmPhoneCheck.formattedStorage,
 aadhaar: (document.getElementById("kh-fm-aadhaar")?.value || "").trim(),
 },
 ];
@@ -18810,12 +19526,38 @@ showToast(profAadhaarCheck.error);
 return;
 }
 d.aadhaarNumber = profAadhaarCheck.formatted;
+const mobCheck = validateIndianPhone(d.mobileNumber, { required: false, label: "Mobile Number" });
+if (!mobCheck.valid) {
+const mobEl = document.querySelector('[data-prof-field="mobileNumber"]');
+if (mobEl) mobEl.focus();
+showToast(mobCheck.error);
+return;
+}
+const altMobCheck = validateIndianPhone(d.altMobileNumber, { required: false, label: "Alternative Mobile" });
+if (!altMobCheck.valid) {
+const altMobEl = document.querySelector('[data-prof-field="altMobileNumber"]');
+if (altMobEl) altMobEl.focus();
+showToast(altMobCheck.error);
+return;
+}
+d.mobileNumber = mobCheck.formattedStorage;
+d.altMobileNumber = altMobCheck.formattedStorage;
+}
+if (action === "save-utility-rates") {
+const propPhoneCheck = validateIndianPhone(d.propPhone, { required: false, label: "Owner Contact Phone" });
+if (!propPhoneCheck.valid) {
+const propPhoneEl = document.querySelector('[data-prof-field="propPhone"]');
+if (propPhoneEl) propPhoneEl.focus();
+showToast(propPhoneCheck.error);
+return;
+}
+d.propPhone = propPhoneCheck.formattedStorage;
 }
 const nowSaveMs = Date.now();
 const isArchivingOnLeft = action === "save-renter-profile" && d.renterStatus === "Left";
 const isMarkingLeft = d.renterStatus === "Left" && flat.renterStatus !== "Left";
 const isReactivating = d.renterStatus === "Active" && (flat.renterStatus === "Left" || flat.renterStatus === "Vacant");
-const updatedProp = prop ? { ...prop, address: d.propAddress, upiId: d.propUpiId, upiDisplayName: d.propUpiName, ownerPhone: d.propPhone } : null;
+const updatedProp = prop ? { ...prop, address: d.propAddress, upiId: d.propUpiId, upiDisplayName: d.propUpiName, ownerPhone: formatIndianPhoneForStorage(d.propPhone) } : null;
 const hasFiles = Boolean(d.renterPhotoFile || d.aadhaarFrontFile || d.aadhaarBackFile);
 if (isArchivingOnLeft) {
 const { archivedRecord, resetFlat, nextHistory } = archiveAndResetFlatOnLeft({
@@ -19239,12 +19981,13 @@ renderApp();
 const req =
 state.confirmDeleteAction ||
 (state.confirmDeleteBill ? { kind: "bill", bill: state.confirmDeleteBill } : null);
+if (!req) {
 state.confirmDeleteBill = null;
 state.confirmDeleteAction = null;
-if (!req) {
 renderApp();
 return;
 }
+try {
 if (req.kind === "bill") {
 const bid = req.bill?.id;
 if (bid) {
@@ -19270,10 +20013,8 @@ state.calcDraft = null;
 if (state.receiptBill && state.receiptBill.id === bid) {
 state.receiptBill = null;
 }
-commitWorkspace((prev) => ({ ...prev, bills: prev.bills.filter((b) => b.id !== bid) }), "delete_bill", { billId: bid });
+await commitWorkspace((prev) => ({ ...prev, bills: prev.bills.filter((b) => b.id !== bid) }), "delete_bill", { billId: bid });
 showToast("Bill deleted from Apps Script ledger.");
-} else {
-renderApp();
 }
 } else if (req.kind === "kyc_photo" && state.profileDraft) {
 const key = req.docKey;
@@ -19492,7 +20233,7 @@ showToast("User permanently deleted. Their Unique ID can now be reused.");
 renderApp();
 } else if (req.kind === "expense" && req.expenseId) {
 const eid = req.expenseId;
-commitWorkspace((prev) => ({ ...prev, expenses: prev.expenses.filter((x) => x.id !== eid) }), "delete_expense", { expenseId: eid });
+await commitWorkspace((prev) => ({ ...prev, expenses: prev.expenses.filter((x) => x.id !== eid) }), "delete_expense", { expenseId: eid });
 showToast("Expense removed & Live P&L recalculated.");
 } else if (req.kind === "land_plot" && req.plotId) {
 const res = await callAppsScript("delete_land_plot", { plotId: req.plotId });
@@ -19593,7 +20334,7 @@ uniqueIds: cascade.deletedUniqueIds,
 }).catch(() => {});
 const deletedUidSet = new Set(cascade.deletedUniqueIds.map((u) => normalizeUniqueId(u)));
 const deletedFlatIdSet = new Set(cascade.deletedFlatIds);
-commitWorkspace(
+await commitWorkspace(
 (prev) => ({
 ...prev,
 properties: prev.properties.filter((p) => p.id !== pid),
@@ -19645,7 +20386,7 @@ flatNames: flatObj?.flatName ? [flatObj.flatName] : [],
 uniqueIds: cascade.deletedUniqueIds,
 }).catch(() => {});
 const deletedUidSet = new Set(cascade.deletedUniqueIds.map((u) => normalizeUniqueId(u)));
-commitWorkspace(
+await commitWorkspace(
 (prev) => ({
 ...prev,
 flats: prev.flats.filter((f) => f.id !== fid),
@@ -19748,6 +20489,11 @@ showToast("Maintenance ticket permanently deleted from Google Sheets.");
 showToast(res.error || "Removed locally; verify Apps Script deployment for sheet deletion.");
 }
 } else {
+renderApp();
+}
+} finally {
+state.confirmDeleteBill = null;
+state.confirmDeleteAction = null;
 renderApp();
 }
 } else if (action === "close-rh-view") {
@@ -19889,6 +20635,20 @@ if (!cleanName) {
 showToast("Renter Name is required.");
 return;
 }
+const rhMobCheck = validateIndianPhone(d.mobileNumber, { required: false, label: "Mobile Number" });
+if (!rhMobCheck.valid) {
+const rhMobEl = document.querySelector('[data-rh-edit-field="mobileNumber"]');
+if (rhMobEl) rhMobEl.focus();
+showToast(rhMobCheck.error);
+return;
+}
+const rhAltMobCheck = validateIndianPhone(d.altMobileNumber, { required: false, label: "Alternative Mobile" });
+if (!rhAltMobCheck.valid) {
+const rhAltMobEl = document.querySelector('[data-rh-edit-field="altMobileNumber"]');
+if (rhAltMobEl) rhAltMobEl.focus();
+showToast(rhAltMobCheck.error);
+return;
+}
 const flat = state.workspace.flats.find((f) => f.id === (d.flatId || state.selectedFlatId));
 const prop = flat ? state.workspace.properties.find((p) => p.id === flat.propertyId) : null;
 const cleanUid = String(d.uniqueId || d.renterId || "").trim() || `RNT-${flat?.id || "hist"}-${Date.now()}`;
@@ -19906,8 +20666,8 @@ uniqueId: cleanUid,
 renterId: cleanUid,
 renterName: cleanName,
 status: d.status || "Left",
-mobileNumber: String(d.mobileNumber || "").trim(),
-altMobileNumber: String(d.altMobileNumber || "").trim(),
+mobileNumber: rhMobCheck.formattedStorage,
+altMobileNumber: rhAltMobCheck.formattedStorage,
 aadhaarNumber: String(d.aadhaarNumber || "").trim(),
 address: String(d.address || "").trim(),
 joinDate: String(d.joinDate || "").trim(),
@@ -20141,7 +20901,7 @@ uniqueIds: cascade.deletedUniqueIds,
 }).catch(() => {});
 const deletedUidSet = new Set(cascade.deletedUniqueIds.map((u) => normalizeUniqueId(u)));
 const deletedFlatIdSet = new Set(cascade.deletedFlatIds);
-commitWorkspace((prev) => ({
+await commitWorkspace((prev) => ({
 ...prev,
 properties: prev.properties.filter((p) => p.id !== pid),
 flats: prev.flats.filter((f) => f.propertyId !== pid && !deletedFlatIdSet.has(f.id)),
@@ -20186,7 +20946,7 @@ flatNames: flatObj?.flatName ? [flatObj.flatName] : [],
 uniqueIds: cascade.deletedUniqueIds,
 }).catch(() => {});
 const deletedUidSet = new Set(cascade.deletedUniqueIds.map((u) => normalizeUniqueId(u)));
-commitWorkspace((prev) => ({
+await commitWorkspace((prev) => ({
 ...prev,
 flats: prev.flats.filter((f) => f.id !== fid),
 renterHistory: prev.renterHistory.filter(
@@ -20303,6 +21063,9 @@ setTimeout(() => URL.revokeObjectURL(url), 1000);
 } else if (action === "receipt-print") {
 window.print();
 }
+} finally {
+stopClickLoading();
+}
 });
 document.addEventListener("wheel", (ev) => {
 const targetNum = ev.target instanceof HTMLInputElement && ev.target.type === "number" ? ev.target : null;
@@ -20388,9 +21151,90 @@ closingTextEl.textContent = showCurrentAdvanceDue
 : "Previous Adv / Due: ₹0";
 }
 }
+document.addEventListener("focusin", (e) => {
+const el = e.target;
+if (el instanceof HTMLInputElement && el.hasAttribute("data-kh-phone-input")) {
+if (!el.value.startsWith(INDIAN_PHONE_PREFIX)) {
+applyIndianPhoneMaskToInput(el);
+}
+window.setTimeout(() => clampIndianPhoneCaret(el), 0);
+}
+});
+document.addEventListener("click", (e) => {
+const el = e.target;
+if (el instanceof HTMLInputElement && el.hasAttribute("data-kh-phone-input")) {
+clampIndianPhoneCaret(el);
+}
+});
+document.addEventListener("keydown", (e) => {
+const el = e.target;
+if (!(el instanceof HTMLInputElement && el.hasAttribute("data-kh-phone-input"))) return;
+if (!el.value.startsWith(INDIAN_PHONE_PREFIX)) {
+applyIndianPhoneMaskToInput(el);
+}
+const minPos = INDIAN_PHONE_PREFIX.length;
+const selStart = typeof el.selectionStart === "number" ? el.selectionStart : el.value.length;
+const selEnd = typeof el.selectionEnd === "number" ? el.selectionEnd : el.value.length;
+if (e.ctrlKey || e.metaKey || e.altKey) {
+return;
+}
+if (e.key === "Home") {
+e.preventDefault();
+try { el.setSelectionRange(minPos, e.shiftKey ? Math.max(minPos, selEnd) : minPos); } catch {}
+return;
+}
+if (e.key === "ArrowLeft") {
+if (selStart <= minPos && selEnd <= minPos) {
+e.preventDefault();
+try { el.setSelectionRange(minPos, minPos); } catch {}
+}
+return;
+}
+if (e.key === "Backspace") {
+if (selStart <= minPos && selEnd <= minPos) {
+e.preventDefault();
+try { el.setSelectionRange(minPos, minPos); } catch {}
+return;
+}
+if (selStart < minPos && selEnd > minPos) {
+try { el.setSelectionRange(minPos, selEnd); } catch {}
+}
+return;
+}
+if (e.key === "Delete") {
+if (selStart < minPos && selEnd <= minPos) {
+e.preventDefault();
+try { el.setSelectionRange(minPos, minPos); } catch {}
+return;
+}
+if (selStart < minPos && selEnd > minPos) {
+try { el.setSelectionRange(minPos, selEnd); } catch {}
+}
+return;
+}
+if (e.key.length === 1) {
+if (!/^[0-9]$/.test(e.key)) {
+e.preventDefault();
+return;
+}
+const currentDigits = extractIndianPhoneDigits(el.value);
+const effectiveStart = Math.max(minPos, selStart);
+const effectiveEnd = Math.max(effectiveStart, selEnd);
+if (selStart < minPos) {
+try { el.setSelectionRange(effectiveStart, effectiveEnd); } catch {}
+}
+const replacedDigitCount = effectiveEnd - effectiveStart;
+if (currentDigits.length >= INDIAN_PHONE_DIGIT_LENGTH && replacedDigitCount === 0) {
+e.preventDefault();
+}
+}
+});
 document.addEventListener("input", (e) => {
 const el = e.target;
 if (!(el instanceof HTMLInputElement || el instanceof HTMLSelectElement || el instanceof HTMLTextAreaElement)) return;
+if (el instanceof HTMLInputElement && el.hasAttribute("data-kh-phone-input")) {
+applyIndianPhoneMaskToInput(el);
+}
 // Login inputs
 if (el.id === "kh-username" || el.id === "kh-password") {
 if (el.id === "kh-username") state.loginUsername = el.value;
@@ -21172,6 +22016,15 @@ document.addEventListener("submit", async (e) => {
 const form = e.target;
 if (!(form instanceof HTMLFormElement)) return;
 e.preventDefault();
+const activeSubmitBtn =
+e.submitter instanceof HTMLElement
+? e.submitter
+: form.querySelector('button[type="submit"], button:not([type="button"])');
+if (activeSubmitBtn && activeSubmitBtn.getAttribute("data-kh-loading") === "true") {
+return;
+}
+const stopSubmitLoading = activeSubmitBtn ? startButtonLoading(activeSubmitBtn) : () => {};
+try {
 // Login form
 if (form.id === "kh-login-form") {
 if (state.loginVerifying) return;
@@ -21197,8 +22050,6 @@ showToast("Please enter both a notification title and message.");
 return;
 }
 const meta = resolveAdminTargetMeta(targetVal, state.workspace.properties, state.workspace.flats);
-state.adminPanel.notifDraft = { title: "", message: "", target: "all" };
-renderApp();
 const saved = await createFirebaseNotification({
 type: "broadcast",
 title,
@@ -21207,6 +22058,7 @@ targetScope: meta.targetScope,
 targetLabel: meta.targetLabel,
 scheduleDate: getISTDateString(),
 });
+state.adminPanel.notifDraft = { title: "", message: "", target: "all" };
 state.adminPanel.notifications = [saved, ...(state.adminPanel.notifications || []).filter((x) => x.id !== saved.id)];
 renderApp();
 showToast("Broadcast notification saved to Firebase for Tenant Portal.");
@@ -21222,8 +22074,6 @@ showToast("Please enter a reminder description.");
 return;
 }
 const monthLabel = formatMonthLabel(monthKey) || monthKey;
-state.adminPanel.reminderDraft = { description: "", monthKey, scheduleDate };
-renderApp();
 const saved = await createFirebaseNotification({
 type: "reminder",
 title: `Monthly Reminder (${monthLabel})`,
@@ -21233,6 +22083,7 @@ targetLabel: "All Properties & Tenants",
 monthKey,
 scheduleDate,
 });
+state.adminPanel.reminderDraft = { description: "", monthKey, scheduleDate };
 state.adminPanel.notifications = [saved, ...(state.adminPanel.notifications || []).filter((x) => x.id !== saved.id)];
 renderApp();
 showToast("Monthly reminder published to Firebase.");
@@ -21323,10 +22174,10 @@ status: "Pending",
 notes: isUrl ? "" : noteOrUrl,
 submittedBy: state.session?.name || "Admin",
 });
+const res = await callAppsScript("submit_utr_payment", { payment: rowPayload });
 state.adminPanel.utrPayments = [rowPayload, ...(state.adminPanel.utrPayments || [])];
 state.adminPanel.utrCreateOpen = false;
 renderApp();
-const res = await callAppsScript("submit_utr_payment", { payment: rowPayload });
 if (res.ok) {
 showToast("UTR payment entry saved to Google Sheets.");
 } else {
@@ -21362,10 +22213,10 @@ status: "Open",
 createdDate: getISTDateString(),
 updatedBy: state.session?.name || "Admin",
 });
+const res = await callAppsScript("submit_maintenance_ticket", { ticket: rowPayload });
 state.adminPanel.tickets = [rowPayload, ...(state.adminPanel.tickets || [])];
 state.adminPanel.ticketCreateOpen = false;
 renderApp();
-const res = await callAppsScript("submit_maintenance_ticket", { ticket: rowPayload });
 if (res.ok) {
 showToast("Maintenance ticket logged in Google Sheets.");
 } else {
@@ -21377,14 +22228,28 @@ return;
 if (form.id === "kh-ap-contact-form") {
 const scopeKey = String(document.getElementById("kh-ap-contact-scope")?.value || "all").trim() || "all";
 const name = String(document.getElementById("kh-ap-contact-name")?.value || "").trim();
-const phone = String(document.getElementById("kh-ap-contact-phone")?.value || "").trim();
+const phoneEl = document.getElementById("kh-ap-contact-phone");
+const phone2El = document.getElementById("kh-ap-contact-phone2");
+const primaryPhoneCheck = validateIndianPhone(phoneEl?.value || "", { required: true, label: "Primary Phone" });
+const secondaryPhoneCheck = validateIndianPhone(phone2El?.value || "", { required: false, label: "Secondary / Emergency Phone" });
 const email = String(document.getElementById("kh-ap-contact-email")?.value || "").trim();
-const secondaryPhone = String(document.getElementById("kh-ap-contact-phone2")?.value || "").trim();
 const address = String(document.getElementById("kh-ap-contact-address")?.value || "").trim();
-if (!name || !phone) {
-showToast("Please enter at least a contact name and primary phone.");
+if (!name) {
+showToast("Please enter a contact name.");
 return;
 }
+if (!primaryPhoneCheck.valid) {
+if (phoneEl) phoneEl.focus();
+showToast(primaryPhoneCheck.error);
+return;
+}
+if (!secondaryPhoneCheck.valid) {
+if (phone2El) phone2El.focus();
+showToast(secondaryPhoneCheck.error);
+return;
+}
+const phone = primaryPhoneCheck.formattedStorage;
+const secondaryPhone = secondaryPhoneCheck.formattedStorage;
 const propMatch = scopeKey.startsWith("prop:")
 ? state.workspace.properties.find((p) => p.id === scopeKey.slice(5))
 : null;
@@ -21595,18 +22460,27 @@ const err = document.getElementById("kh-add-prop-error");
 if (err) err.innerHTML = `<div role="alert" data-testid="add-property-error" class="flex items-center gap-2.5 rounded-xl border border-rose-500/50 bg-rose-500/15 px-3.5 py-2.5 text-xs font-bold text-rose-200">${esc(DUPLICATE_PROPERTY_ERROR)}</div>`;
 return;
 }
+const addPropPhoneEl = document.getElementById("kh-prop-phone");
+const addPropPhoneCheck = validateIndianPhone(addPropPhoneEl?.value || "", { required: false, label: "Owner Contact Phone" });
+if (!addPropPhoneCheck.valid) {
+if (addPropPhoneEl) addPropPhoneEl.focus();
+showToast(addPropPhoneCheck.error);
+return;
+}
 const prop = {
 id: `prop_${Date.now()}`,
 name: cleanName,
 address: (document.getElementById("kh-prop-addr")?.value || "").trim(),
 upiId: (document.getElementById("kh-prop-upi")?.value || "").trim(),
 upiDisplayName: (document.getElementById("kh-prop-upiname")?.value || "").trim() || cleanName,
-ownerPhone: (document.getElementById("kh-prop-phone")?.value || "").trim(),
+ownerPhone: addPropPhoneCheck.formattedStorage,
 createdAt: getISTDateString(),
 createdAtMs: Date.now(),
 };
 const submitBtn = form.querySelector('button[type="submit"]');
-if (submitBtn) submitBtn.disabled = true;
+if (submitBtn) {
+submitBtn.disabled = true;
+}
 try {
 await submitFormDataToAppsScript(buildPropertyFormData(prop));
 form.reset();
@@ -21622,7 +22496,9 @@ showToast(`Property "${prop.name}" saved to Google Sheets.`);
 } catch (err) {
 showToast(err instanceof Error ? err.message : "Failed to save property. Please try again.");
 } finally {
-if (submitBtn) submitBtn.disabled = false;
+if (submitBtn) {
+submitBtn.disabled = false;
+}
 }
 return;
 }
@@ -21637,13 +22513,20 @@ const err = document.getElementById("kh-edit-prop-error");
 if (err) err.innerHTML = `<div role="alert" data-testid="edit-property-error" class="flex items-center gap-2.5 rounded-xl border border-rose-500/50 bg-rose-500/15 px-3.5 py-2.5 text-xs font-bold text-rose-200">${esc(DUPLICATE_PROPERTY_ERROR)}</div>`;
 return;
 }
+const editPropPhoneEl = document.getElementById("kh-edit-prop-phone");
+const editPropPhoneCheck = validateIndianPhone(editPropPhoneEl?.value || "", { required: false, label: "Owner Phone" });
+if (!editPropPhoneCheck.valid) {
+if (editPropPhoneEl) editPropPhoneEl.focus();
+showToast(editPropPhoneCheck.error);
+return;
+}
 const updated = {
 ...existing,
 name: cleanName,
 address: (document.getElementById("kh-edit-prop-addr")?.value || "").trim(),
 upiId: (document.getElementById("kh-edit-prop-upi")?.value || "").trim(),
 upiDisplayName: (document.getElementById("kh-edit-prop-upiname")?.value || "").trim() || cleanName,
-ownerPhone: (document.getElementById("kh-edit-prop-phone")?.value || "").trim(),
+ownerPhone: editPropPhoneCheck.formattedStorage,
 };
 const submitBtn = form.querySelector('button[type="submit"]');
 if (submitBtn) submitBtn.disabled = true;
@@ -22029,11 +22912,18 @@ return;
 const existingPartner = state.landFd.editingPartnerId
 ? (state.landFd.partners || []).find((p) => p.id === state.landFd.editingPartnerId)
 : null;
+const partnerMobEl = document.getElementById("kh-lfd-partner-mobile");
+const partnerPhoneCheck = validateIndianPhone(partnerMobEl?.value || "", { required: false, label: "Partner Mobile Number" });
+if (!partnerPhoneCheck.valid) {
+if (partnerMobEl) partnerMobEl.focus();
+showToast(partnerPhoneCheck.error);
+return;
+}
 const partnerPayload = {
 id: existingPartner ? existingPartner.id : `PRT_${Date.now()}`,
 partnerName,
 aadhaarNumber: String(document.getElementById("kh-lfd-partner-aadhaar")?.value || "").trim(),
-mobileNumber: String(document.getElementById("kh-lfd-partner-mobile")?.value || "").trim(),
+mobileNumber: partnerPhoneCheck.formattedStorage,
 completeAddress: String(document.getElementById("kh-lfd-partner-address")?.value || "").trim(),
 notes: String(document.getElementById("kh-lfd-partner-notes")?.value || "").trim(),
 createdAt: existingPartner?.createdAt || getISTIsoTimestamp(),
@@ -22353,6 +23243,9 @@ renderApp();
 } finally {
 if (submitBtn) submitBtn.disabled = false;
 }
+}
+} finally {
+stopSubmitLoading();
 }
 });
 /* ============================================================================
