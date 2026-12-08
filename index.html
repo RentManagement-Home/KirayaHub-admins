@@ -5596,13 +5596,14 @@ errorMessage: "",
 const existingAccount = findExistingAccountByUniqueId(activeAccounts, normalizedId);
 const pastRecord = findPastRecordByUniqueId(normalizedId);
 if (existingAccount) {
+const existingUserId = String(existingAccount.userId || existingAccount.renterId || "RNT-XXXX").trim();
 return {
 normalizedId,
 isDuplicateActive: true,
 existingAccount,
 pastRecord,
 canCreate: false,
-errorMessage: `An active account already exists for Unique ID "${normalizedId}" (@${existingAccount.username || existingAccount.name || "existing user"}). Delete the previous account first before creating a new one.`,
+errorMessage: `This Unique ID already has a lifetime account (${existingUserId}).`,
 };
 }
 return {
@@ -5612,6 +5613,267 @@ existingAccount: null,
 pastRecord,
 canCreate: true,
 errorMessage: "",
+};
+}
+function extractClean10DigitMobile(rawMobile) {
+const digits = String(rawMobile ?? "").replace(/\D/g, "");
+if (digits.length === 12 && digits.startsWith("91")) return digits.slice(2);
+if (digits.length === 11 && digits.startsWith("0")) return digits.slice(1);
+if (digits.length === 10) return digits;
+return "";
+}
+function buildActiveFlatTag(propertyName, flatName) {
+const prop = String(propertyName || "").trim();
+const flat = String(flatName || "").trim();
+if (!prop && !flat) return "";
+if (!prop) return flat;
+if (!flat) return prop;
+const propLower = prop.toLowerCase();
+const flatLower = flat.toLowerCase();
+if (flatLower === propLower || flatLower.startsWith(`${propLower} -`) || flatLower.startsWith(`${propLower} –`)) {
+return flat;
+}
+return `${prop} - ${flat}`;
+}
+function normalizeActiveFlatsList(rawList, fallbackProperty = "", fallbackFlat = "", isBlocked = false) {
+if (Array.isArray(rawList)) {
+const seen = new Map();
+for (const entry of rawList) {
+const clean = String(entry ?? "").trim();
+if (!clean) continue;
+const key = clean.toLowerCase();
+if (!seen.has(key)) seen.set(key, clean);
+}
+return Array.from(seen.values());
+}
+if (!isBlocked) {
+const fallbackTag = buildActiveFlatTag(fallbackProperty, fallbackFlat);
+if (fallbackTag) return [fallbackTag];
+}
+return [];
+}
+function addFlatToActiveFlats(activeFlats, propertyName, flatName) {
+const tag = buildActiveFlatTag(propertyName, flatName);
+const base = normalizeActiveFlatsList(activeFlats);
+if (!tag) return base;
+const tagLower = tag.toLowerCase();
+const flatLower = String(flatName || "").trim().toLowerCase();
+const filtered = base.filter((entry) => {
+const eLower = entry.toLowerCase();
+if (eLower === tagLower) return false;
+if (propertyName && flatLower && eLower === flatLower) return false;
+return true;
+});
+return [...filtered, tag];
+}
+function removeFlatFromActiveFlats(activeFlats, propertyName, flatName) {
+const base = normalizeActiveFlatsList(activeFlats);
+const tagLower = buildActiveFlatTag(propertyName, flatName).toLowerCase();
+const flatLower = String(flatName || "").trim().toLowerCase();
+const propLower = String(propertyName || "").trim().toLowerCase();
+const nextActiveFlats = base.filter((entry) => {
+const eLower = entry.toLowerCase().replace(/\s*–\s*/g, " - ");
+if (tagLower && eLower === tagLower) return false;
+if (flatLower && eLower === flatLower) return false;
+if (propLower && flatLower && eLower === `${propLower} - ${flatLower}`) return false;
+return true;
+});
+return {
+nextActiveFlats,
+shouldAutoBlock: nextActiveFlats.length === 0,
+};
+}
+function parseScopeFromFlatTag(tag, fallbackProperty = "", fallbackFlat = "") {
+const clean = String(tag || "").trim();
+if (!clean) {
+return {
+assignedProperty: String(fallbackProperty || "").trim(),
+assignedFlat: String(fallbackFlat || "").trim(),
+};
+}
+const parts = clean.split(/\s*[-–]\s*/);
+if (parts.length >= 2) {
+return {
+assignedProperty: parts[0].trim(),
+assignedFlat: parts.slice(1).join(" - ").trim(),
+};
+}
+return {
+assignedProperty: String(fallbackProperty || "").trim(),
+assignedFlat: clean,
+};
+}
+function planRenterProfileAccountSync({
+uniqueId,
+renterName,
+mobileNumber,
+aadhaarNumber = "",
+propertyName = "",
+flatName = "",
+renterStatus = "Active",
+existingUsers = [],
+}) {
+const normUid = normalizeUniqueIdForAccount(uniqueId);
+const cleanName = String(renterName || "").trim();
+const cleanMobile10 = extractClean10DigitMobile(mobileNumber);
+const cleanProp = String(propertyName || "").trim();
+const cleanFlat = String(flatName || "").trim();
+const statusNorm = String(renterStatus || "Active").trim();
+if (statusNorm === "Left" || statusNorm === "Vacant") {
+return { action: "skip", reason: "inactive_status", toastMessage: "" };
+}
+if (!normUid || !cleanName || !cleanMobile10) {
+return { action: "skip", reason: "incomplete_profile", toastMessage: "" };
+}
+const existing = findExistingAccountByUniqueId(existingUsers, normUid);
+if (!existing) {
+const nextUserId = generateNextUserId(existingUsers, "renter");
+const activeFlats = addFlatToActiveFlats([], cleanProp, cleanFlat);
+const formattedMobile = `+91 ${cleanMobile10}`;
+const payload = {
+userId: nextUserId,
+name: cleanName,
+username: cleanMobile10,
+password: cleanMobile10,
+role: "renter",
+isBlocked: false,
+blocked: false,
+status: "active",
+email: "",
+mobile: formattedMobile,
+phone: formattedMobile,
+aadhaar: String(aadhaarNumber || "").trim(),
+uniqueId: normUid,
+renterId: normUid,
+assignedProperty: cleanProp,
+assignedFlat: cleanFlat,
+activeFlats,
+};
+return {
+action: "create",
+userId: nextUserId,
+payload,
+toastMessage: `Profile Saved & New Renter Account (${nextUserId}) Created!`,
+};
+}
+const seedActiveFlats = normalizeActiveFlatsList(
+existing.activeFlats,
+existing.assignedProperty,
+existing.assignedFlat,
+Boolean(existing.isBlocked)
+);
+const nextActiveFlats = addFlatToActiveFlats(seedActiveFlats, cleanProp, cleanFlat);
+const existingUserId = String(existing.userId || existing.renterId || normUid).trim();
+const updates = {
+name: cleanName || existing.name || "",
+assignedProperty: cleanProp || existing.assignedProperty || "",
+assignedFlat: cleanFlat || existing.assignedFlat || "",
+activeFlats: nextActiveFlats,
+isBlocked: false,
+uniqueId: normUid,
+renterId: normUid,
+};
+if (aadhaarNumber && String(aadhaarNumber).trim()) {
+updates.aadhaar = String(aadhaarNumber).trim();
+}
+if (cleanMobile10) {
+updates.mobile = `+91 ${cleanMobile10}`;
+updates.phone = `+91 ${cleanMobile10}`;
+}
+return {
+action: "sync",
+existingId: existing.id,
+userId: existingUserId,
+updates,
+toastMessage: `Profile Saved & Existing Account (${existingUserId}) Synced/Activated!`,
+};
+}
+function planRenterLeaveLifecycle({
+uniqueId,
+propertyName = "",
+flatName = "",
+existingUsers = [],
+otherActiveFlatsForSameUid = [],
+}) {
+const normUid = normalizeUniqueIdForAccount(uniqueId);
+if (!normUid) return { action: "none", shouldAutoBlock: false };
+const existing = findExistingAccountByUniqueId(existingUsers, normUid);
+if (!existing) return { action: "none", shouldAutoBlock: false };
+const seedActiveFlats = normalizeActiveFlatsList(
+existing.activeFlats,
+existing.assignedProperty,
+existing.assignedFlat,
+Boolean(existing.isBlocked)
+);
+let combined = [...seedActiveFlats];
+for (const other of otherActiveFlatsForSameUid || []) {
+if (other && (other.propertyName || other.flatName)) {
+combined = addFlatToActiveFlats(combined, other.propertyName || "", other.flatName || "");
+} else if (typeof other === "string" && other.trim()) {
+combined = addFlatToActiveFlats(combined, "", other.trim());
+}
+}
+const { nextActiveFlats, shouldAutoBlock } = removeFlatFromActiveFlats(combined, propertyName, flatName);
+const updates = {
+activeFlats: nextActiveFlats,
+isBlocked: shouldAutoBlock,
+};
+if (!shouldAutoBlock && nextActiveFlats.length > 0) {
+const remainingScope = parseScopeFromFlatTag(
+nextActiveFlats[nextActiveFlats.length - 1],
+existing.assignedProperty,
+existing.assignedFlat
+);
+updates.assignedProperty = remainingScope.assignedProperty;
+updates.assignedFlat = remainingScope.assignedFlat;
+}
+return {
+action: "update",
+existingId: existing.id,
+userId: String(existing.userId || existing.renterId || normUid).trim(),
+shouldAutoBlock,
+nextActiveFlats,
+updates,
+};
+}
+function planRenterShiftLifecycle({
+uniqueId,
+renterName = "",
+sourcePropertyName = "",
+sourceFlatName = "",
+targetPropertyName = "",
+targetFlatName = "",
+existingUsers = [],
+}) {
+const normUid = normalizeUniqueIdForAccount(uniqueId);
+if (!normUid) return { action: "none" };
+const existing = findExistingAccountByUniqueId(existingUsers, normUid);
+if (!existing) return { action: "none" };
+const seedActiveFlats = normalizeActiveFlatsList(
+existing.activeFlats,
+existing.assignedProperty,
+existing.assignedFlat,
+Boolean(existing.isBlocked)
+);
+const withTarget = addFlatToActiveFlats(seedActiveFlats, targetPropertyName, targetFlatName);
+const { nextActiveFlats } = removeFlatFromActiveFlats(withTarget, sourcePropertyName, sourceFlatName);
+const ensuredActiveFlats = nextActiveFlats.length > 0
+? nextActiveFlats
+: addFlatToActiveFlats([], targetPropertyName, targetFlatName);
+const updates = {
+assignedProperty: String(targetPropertyName || existing.assignedProperty || "").trim(),
+assignedFlat: String(targetFlatName || existing.assignedFlat || "").trim(),
+activeFlats: ensuredActiveFlats,
+isBlocked: false,
+};
+if (renterName && String(renterName).trim()) {
+updates.name = String(renterName).trim();
+}
+return {
+action: "update",
+existingId: existing.id,
+userId: String(existing.userId || existing.renterId || normUid).trim(),
+updates,
 };
 }
 function applyCreateUserUniqueIdLookup(rawValue) {
@@ -6299,6 +6561,12 @@ typeof data.uniqueId === "string" && data.uniqueId.trim()
 renterId: typeof data.renterId === "string" ? data.renterId : "",
 assignedProperty: typeof data.assignedProperty === "string" ? data.assignedProperty : "",
 assignedFlat: typeof data.assignedFlat === "string" ? data.assignedFlat : "",
+activeFlats: normalizeActiveFlatsList(
+data.activeFlats,
+typeof data.assignedProperty === "string" ? data.assignedProperty : "",
+typeof data.assignedFlat === "string" ? data.assignedFlat : "",
+isUserAccountBlocked(data)
+),
 permissions:
 data.permissions && typeof data.permissions === "object" && !Array.isArray(data.permissions)
 ? { ...data.permissions }
@@ -6411,21 +6679,32 @@ return matches;
 }
 async function createFirebaseUser(user) {
 const db = getFirebaseDb();
+const isBlockedFlag = Boolean(user.isBlocked);
+const assignedProperty = String(user.assignedProperty || "").trim();
+const assignedFlat = String(user.assignedFlat || "").trim();
+const activeFlats = Array.isArray(user.activeFlats)
+? normalizeActiveFlatsList(user.activeFlats)
+: (user.role === "renter" && assignedFlat
+? addFlatToActiveFlats([], assignedProperty, assignedFlat)
+: []);
 const payload = {
 userId: user.userId,
 name: user.name.trim(),
 username: user.username.trim().toLowerCase(),
 password: user.password,
 role: user.role,
-isBlocked: Boolean(user.isBlocked),
-email: user.email.trim(),
-mobile: user.mobile.trim(),
-phone: user.mobile.trim(),
+isBlocked: isBlockedFlag,
+blocked: isBlockedFlag,
+status: isBlockedFlag ? "blocked" : "active",
+email: String(user.email || "").trim(),
+mobile: String(user.mobile || "").trim(),
+phone: String(user.mobile || user.phone || "").trim(),
 aadhaar: String(user.aadhaar || "").trim(),
 uniqueId: String(user.uniqueId || user.renterId || "").trim(),
 renterId: String(user.renterId || user.uniqueId || "").trim(),
-assignedProperty: String(user.assignedProperty || "").trim(),
-assignedFlat: String(user.assignedFlat || "").trim(),
+assignedProperty,
+assignedFlat,
+activeFlats,
 ...(user.role === "viewer" || user.role === "manager"
 ? buildRolePermissionsPayload(user.role, user.permissions)
 : {}),
@@ -6471,6 +6750,231 @@ updatedAt: serverTimestamp(),
 );
 } catch {}
 }
+}
+async function lookupFirebaseUsersByUniqueId(rawUniqueId) {
+const normUid = normalizeUniqueIdForAccount(rawUniqueId);
+const db = getFirebaseDb();
+if (!db || !normUid) return [];
+const cols = [FIREBASE_COLLECTIONS.PRIMARY_USERS, FIREBASE_COLLECTIONS.FALLBACK_USERS];
+const variants = Array.from(new Set([normUid, normUid.toLowerCase(), String(rawUniqueId || "").trim()].filter(Boolean)));
+const queries = [];
+for (const colName of cols) {
+for (const v of variants) {
+queries.push(withFastFirestoreTimeout(getDocs(query(collection(db, colName), where("uniqueId", "==", v))), 1000));
+queries.push(withFastFirestoreTimeout(getDocs(query(collection(db, colName), where("renterId", "==", v))), 1000));
+}
+}
+const results = await Promise.allSettled(queries);
+const byId = new Map();
+for (const res of results) {
+if (res.status === "fulfilled" && res.value && !res.value.empty) {
+res.value.forEach((d) => {
+if (state.deletedUserDocIds && state.deletedUserDocIds.has(d.id)) return;
+if (!byId.has(d.id)) byId.set(d.id, mapDocToManagedUser(d.id, d.data()));
+});
+}
+}
+return Array.from(byId.values());
+}
+async function buildMergedLiveUserPoolForUniqueId(rawUniqueId) {
+const [liveAll, directMatches] = await Promise.all([
+fetchFirebaseUsers(state.users).catch(() => state.users || []),
+lookupFirebaseUsersByUniqueId(rawUniqueId).catch(() => []),
+]);
+const merged = new Map();
+for (const u of [
+...(directMatches || []),
+...(liveAll || []),
+...(state.users || []),
+...loadLocalFallback(STORAGE_KEYS.LOCAL_USERS, []),
+]) {
+if (!u) continue;
+if (u.id && state.deletedUserDocIds?.has(u.id)) continue;
+const key = u.id || `${u.username || ""}_${u.userId || ""}`;
+if (!merged.has(key)) merged.set(key, u);
+}
+const pool = Array.from(merged.values());
+if (pool.length > 0) {
+state.users = pool;
+saveLocalFallback(STORAGE_KEYS.LOCAL_USERS, state.users);
+}
+return pool;
+}
+function collectOtherActiveFlatsForUniqueId(uniqueId, excludeFlatId = "") {
+const normUid = normalizeUniqueIdForAccount(uniqueId);
+if (!normUid) return [];
+const propById = new Map((state.workspace?.properties || []).map((p) => [p.id, p.name || ""]));
+const list = [];
+for (const f of state.workspace?.flats || []) {
+if (!f || (excludeFlatId && f.id === excludeFlatId)) continue;
+if (String(f.renterStatus || "").trim() !== "Active") continue;
+const fUid = normalizeUniqueIdForAccount(f.uniqueId || f.renterId);
+if (fUid && fUid === normUid) {
+list.push({
+propertyName: propById.get(f.propertyId) || "",
+flatName: f.flatName || "",
+});
+}
+}
+return list;
+}
+async function syncRenterLifetimeFirebaseAccountOnProfileSave({
+uniqueId,
+renterName,
+mobileNumber,
+aadhaarNumber = "",
+propertyName = "",
+flatName = "",
+renterStatus = "Active",
+}) {
+const normUid = normalizeUniqueIdForAccount(uniqueId);
+const cleanMobile10 = extractClean10DigitMobile(mobileNumber);
+if (!normUid || !String(renterName || "").trim() || !cleanMobile10 || renterStatus === "Left" || renterStatus === "Vacant") {
+return { status: "skipped", toastMessage: "" };
+}
+const pool = await buildMergedLiveUserPoolForUniqueId(normUid);
+const plan = planRenterProfileAccountSync({
+uniqueId: normUid,
+renterName,
+mobileNumber,
+aadhaarNumber,
+propertyName,
+flatName,
+renterStatus,
+existingUsers: pool,
+});
+if (plan.action === "create") {
+const created = await createFirebaseUser(plan.payload);
+state.users = [created, ...(state.users || []).filter((u) => u && u.id !== created.id)];
+saveLocalFallback(STORAGE_KEYS.LOCAL_USERS, state.users);
+return { status: "created", userId: created.userId, user: created, toastMessage: plan.toastMessage };
+}
+if (plan.action === "sync") {
+await updateFirebaseUser(plan.existingId, plan.updates);
+state.users = (state.users || []).map((u) =>
+u && u.id === plan.existingId
+? { ...u, ...plan.updates, blocked: false, status: "active" }
+: u
+);
+saveLocalFallback(STORAGE_KEYS.LOCAL_USERS, state.users);
+return { status: "synced", userId: plan.userId, toastMessage: plan.toastMessage };
+}
+return { status: "skipped", toastMessage: "" };
+}
+async function syncRenterLeaveToFirebaseAccount({
+uniqueId,
+propertyName = "",
+flatName = "",
+excludeFlatId = "",
+}) {
+const normUid = normalizeUniqueIdForAccount(uniqueId);
+if (!normUid) return { status: "none", shouldAutoBlock: false };
+const pool = await buildMergedLiveUserPoolForUniqueId(normUid);
+const otherActive = collectOtherActiveFlatsForUniqueId(normUid, excludeFlatId);
+const plan = planRenterLeaveLifecycle({
+uniqueId: normUid,
+propertyName,
+flatName,
+existingUsers: pool,
+otherActiveFlatsForSameUid: otherActive,
+});
+if (plan.action === "update") {
+await updateFirebaseUser(plan.existingId, plan.updates);
+state.users = (state.users || []).map((u) =>
+u && u.id === plan.existingId
+? {
+...u,
+...plan.updates,
+blocked: Boolean(plan.updates.isBlocked),
+status: plan.updates.isBlocked ? "blocked" : "active",
+}
+: u
+);
+saveLocalFallback(STORAGE_KEYS.LOCAL_USERS, state.users);
+return {
+status: plan.shouldAutoBlock ? "blocked" : "active_remaining",
+userId: plan.userId,
+shouldAutoBlock: plan.shouldAutoBlock,
+nextActiveFlats: plan.nextActiveFlats,
+};
+}
+return { status: "none", shouldAutoBlock: false };
+}
+async function syncRenterShiftToFirebaseAccount({
+uniqueId,
+renterName = "",
+sourcePropertyName = "",
+sourceFlatName = "",
+targetPropertyName = "",
+targetFlatName = "",
+}) {
+const normUid = normalizeUniqueIdForAccount(uniqueId);
+if (!normUid) return { status: "none" };
+const pool = await buildMergedLiveUserPoolForUniqueId(normUid);
+const plan = planRenterShiftLifecycle({
+uniqueId: normUid,
+renterName,
+sourcePropertyName,
+sourceFlatName,
+targetPropertyName,
+targetFlatName,
+existingUsers: pool,
+});
+if (plan.action === "update") {
+await updateFirebaseUser(plan.existingId, plan.updates);
+state.users = (state.users || []).map((u) =>
+u && u.id === plan.existingId
+? { ...u, ...plan.updates, blocked: false, status: "active" }
+: u
+);
+saveLocalFallback(STORAGE_KEYS.LOCAL_USERS, state.users);
+return { status: "shifted", userId: plan.userId };
+}
+return { status: "none" };
+}
+async function syncRenterReturnOrRenewalToFirebaseAccount({
+uniqueId,
+renterName = "",
+mobileNumber = "",
+aadhaarNumber = "",
+propertyName = "",
+flatName = "",
+}) {
+const normUid = normalizeUniqueIdForAccount(uniqueId);
+if (!normUid) return { status: "none" };
+const pool = await buildMergedLiveUserPoolForUniqueId(normUid);
+const existing = findExistingAccountByUniqueId(pool, normUid);
+if (!existing) return { status: "none" };
+const seedActiveFlats = normalizeActiveFlatsList(
+existing.activeFlats,
+existing.assignedProperty,
+existing.assignedFlat,
+Boolean(existing.isBlocked)
+);
+const nextActiveFlats = addFlatToActiveFlats(seedActiveFlats, propertyName, flatName);
+const updates = {
+assignedProperty: String(propertyName || existing.assignedProperty || "").trim(),
+assignedFlat: String(flatName || existing.assignedFlat || "").trim(),
+activeFlats: nextActiveFlats,
+isBlocked: false,
+uniqueId: normUid,
+renterId: normUid,
+};
+if (renterName && String(renterName).trim()) updates.name = String(renterName).trim();
+const cleanMobile10 = extractClean10DigitMobile(mobileNumber);
+if (cleanMobile10) {
+updates.mobile = `+91 ${cleanMobile10}`;
+updates.phone = `+91 ${cleanMobile10}`;
+}
+if (aadhaarNumber && String(aadhaarNumber).trim()) updates.aadhaar = String(aadhaarNumber).trim();
+await updateFirebaseUser(existing.id, updates);
+state.users = (state.users || []).map((u) =>
+u && u.id === existing.id
+? { ...u, ...updates, blocked: false, status: "active" }
+: u
+);
+saveLocalFallback(STORAGE_KEYS.LOCAL_USERS, state.users);
+return { status: "reactivated", userId: String(existing.userId || existing.renterId || normUid).trim() };
 }
 async function deleteFirebaseUser(id) {
 const db = getFirebaseDb();
@@ -7621,9 +8125,21 @@ docFlat === srcFlatTarget &&
 (!nameTarget || !docName || docName === nameTarget)
 );
 if (!matchesUid && !matchesFlatAndName) continue;
+const existingActiveFlats = normalizeActiveFlatsList(
+data.activeFlats,
+data.assignedProperty || "",
+data.assignedFlat || data.flatName || "",
+isUserAccountBlocked(data)
+);
+const withTargetFlat = addFlatToActiveFlats(existingActiveFlats, targetPropertyName || data.assignedProperty || "", shiftedTargetFlat.flatName);
+const { nextActiveFlats } = removeFlatFromActiveFlats(withTargetFlat, sourceFlat?.propertyName || "", sourceFlat?.flatName || "");
 const userUpdate = {
 assignedFlat: shiftedTargetFlat.flatName,
 assignedProperty: targetPropertyName || data.assignedProperty || "",
+activeFlats: nextActiveFlats.length > 0 ? nextActiveFlats : addFlatToActiveFlats([], targetPropertyName || data.assignedProperty || "", shiftedTargetFlat.flatName),
+isBlocked: false,
+blocked: false,
+status: "active",
 renterPhotoUrl: shiftedTargetFlat.renterPhotoUrl || "",
 photoUrl: shiftedTargetFlat.renterPhotoUrl || "",
 aadhaarFrontUrl: shiftedTargetFlat.aadhaarFrontUrl || "",
@@ -11092,6 +11608,7 @@ calcPendingPrev: { elec: 0, png: 0, water: 0 },
 monthPrevOverrides: {},
 // Profile ephemeral state
 profileDraft: null,
+profileSaving: false,
 profileFamilyModalOpen: false,
 profileShiftModalOpen: false,
 profileShiftPropertyFilter: "all",
@@ -13879,11 +14396,11 @@ flat.shiftedFromFlatName && p.renterStatus !== "Vacant" && p.renterStatus !== "L
 <div class="grid grid-cols-2 gap-2.5">
 <div>
 <label class="block text-[11px] text-slate-300 mb-1">Mobile Number (+91)</label>
-<input type="tel" inputmode="numeric" maxlength="14" autocomplete="tel" data-kh-phone-input="true" data-prof-field="mobileNumber" data-testid="profile-mobile-input" value="${esc(formatIndianPhoneDisplay(p.mobileNumber))}" placeholder="+91 9876543210" class="w-full h-9 rounded-lg border border-white/20 bg-slate-900/80 px-3 font-mono text-xs text-white outline-none focus:border-[#007BFF]" />
+<input type="tel" inputmode="numeric" maxlength="18" autocomplete="tel" data-kh-phone-input="true" data-prof-field="mobileNumber" data-testid="profile-mobile-input" value="${esc(formatIndianPhoneDisplay(p.mobileNumber))}" placeholder="+91 9876543210" class="w-full h-9 rounded-lg border border-white/20 bg-slate-900/80 px-3 font-mono text-xs text-white outline-none focus:border-[#007BFF]" />
 </div>
 <div>
 <label class="block text-[11px] text-slate-300 mb-1">Alternative Mobile</label>
-<input type="tel" inputmode="numeric" maxlength="14" autocomplete="tel" data-kh-phone-input="true" data-prof-field="altMobileNumber" data-testid="profile-alt-mobile-input" value="${esc(formatIndianPhoneDisplay(p.altMobileNumber))}" placeholder="+91 9876543210" class="w-full h-9 rounded-lg border border-white/20 bg-slate-900/80 px-3 font-mono text-xs text-white outline-none focus:border-[#007BFF]" />
+<input type="tel" inputmode="numeric" maxlength="18" autocomplete="tel" data-kh-phone-input="true" data-prof-field="altMobileNumber" data-testid="profile-alt-mobile-input" value="${esc(formatIndianPhoneDisplay(p.altMobileNumber))}" placeholder="+91 9876543210" class="w-full h-9 rounded-lg border border-white/20 bg-slate-900/80 px-3 font-mono text-xs text-white outline-none focus:border-[#007BFF]" />
 </div>
 </div>
 <div>
@@ -13929,7 +14446,7 @@ ${p.endDate ? `<div class="mt-0.5 text-[10px] font-mono text-slate-400" data-tes
 </div>
 </div>
 <div class="pt-2 flex flex-wrap gap-2">
-<button type="button" data-action="save-renter-profile" data-testid="save-renter-record-btn" class="flex-1 h-10 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white flex items-center justify-center gap-1.5 cursor-pointer transition">${iconHtml("save", "h-4 w-4")}<span>Save Renter Record</span></button>
+<button type="button" data-action="save-renter-profile" data-testid="save-renter-record-btn" ${state.profileSaving ? "disabled" : ""} class="flex-1 h-10 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 disabled:cursor-not-allowed text-xs font-bold text-white flex items-center justify-center gap-1.5 cursor-pointer transition">${state.profileSaving ? iconHtml("loader-2", "h-4 w-4 animate-spin") : iconHtml("save", "h-4 w-4")}<span>${state.profileSaving ? "Saving..." : "Save Renter Record"}</span></button>
 <button type="button" data-action="open-shift-modal" data-testid="open-shift-modal-btn" class="h-10 rounded-xl border border-amber-400/40 bg-amber-500/20 hover:bg-amber-500/30 px-3 text-xs font-bold text-amber-200 flex items-center gap-1.5 cursor-pointer transition">${iconHtml("arrow-right-left", "h-3.5 w-3.5")}<span>Shift to another flat</span></button>
 </div>
 </div>
@@ -17697,13 +18214,13 @@ const rf = state.registerRoleFilter;
 const filtered = users.filter((u) => {
 if (rf === "blocked") { if (!u.isBlocked) return false; } else { if (u.isBlocked || u.role !== rf) return false; }
 if (!q) return true;
-return [u.name, u.username, u.uniqueId, u.renterId, u.aadhaar, u.mobile, u.assignedFlat, u.assignedProperty].some((v) => String(v || "").toLowerCase().includes(q));
+return [u.name, u.userId, u.username, u.uniqueId, u.renterId, u.aadhaar, u.mobile, u.assignedFlat, u.assignedProperty, ...(Array.isArray(u.activeFlats) ? u.activeFlats : [])].some((v) => String(v || "").toLowerCase().includes(q));
 });
 content = `
 <div class="space-y-4">
 <div class="relative flex-1 min-w-0">
 ${iconHtml("search", "pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400")}
-<input id="kh-reg-search" type="text" value="${esc(state.registerUserSearch)}" placeholder="Search by Name, Username, Unique ID, Mobile, Flat..." class="w-full h-10 rounded-xl border border-white/20 bg-slate-950 pl-10 pr-4 text-sm text-white placeholder:text-slate-400 outline-none focus:border-[#007BFF]" />
+<input id="kh-reg-search" type="text" value="${esc(state.registerUserSearch)}" placeholder="Search by Name, User ID, Username, Unique ID, Mobile, Flat..." class="w-full h-10 rounded-xl border border-white/20 bg-slate-950 pl-10 pr-4 text-sm text-white placeholder:text-slate-400 outline-none focus:border-[#007BFF]" />
 </div>
 <div class="flex flex-wrap items-center gap-2">
 ${[["admin","Admin"],["renter","Renter"],["viewer","Viewer"],["manager","Manager"],["blocked","Blocked"]].map(([k, lbl]) => {
@@ -17721,15 +18238,19 @@ const bCls = u.isBlocked ? "bg-rose-500/25 text-rose-200 border border-rose-400/
 const permCount = (u.role === "viewer" || u.role === "manager")
 ? (Array.isArray(u.allowedModules) ? u.allowedModules.length : Object.values(normalizeRolePermissions(u.role, u.permissions, u.allowedModules) || {}).filter(Boolean).length)
 : null;
+const userActiveFlats = Array.isArray(u.activeFlats) ? u.activeFlats.filter(Boolean) : [];
 return `
 <div class="rounded-2xl border border-white/15 bg-slate-950/75 p-4 space-y-3" data-testid="user-card-${esc(u.id)}">
 <div class="flex items-start justify-between gap-2">
-<div><div class="text-sm font-extrabold text-white">${esc(u.name)} ${isSelfAccount ? `<span class="ml-1.5 rounded-md bg-emerald-500/20 border border-emerald-400/40 px-1.5 py-0.5 text-[10px] font-bold text-emerald-200">YOU</span>` : ""}</div><div class="text-xs font-mono text-sky-300">@${esc(u.username)} ${u.email ? `· ${esc(u.email)}` : ""}</div></div>
+<div><div class="text-sm font-extrabold text-white flex flex-wrap items-center gap-1.5"><span>${esc(u.name)}</span>${u.userId ? `<span class="rounded-md bg-white/10 border border-white/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-amber-200" data-testid="user-id-badge-${esc(u.id)}">${esc(u.userId)}</span>` : ""}${isSelfAccount ? `<span class="rounded-md bg-emerald-500/20 border border-emerald-400/40 px-1.5 py-0.5 text-[10px] font-bold text-emerald-200">YOU</span>` : ""}</div><div class="text-xs font-mono text-sky-300">@${esc(u.username)} ${u.email ? `· ${esc(u.email)}` : ""}</div></div>
 <span class="rounded-lg px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${bCls}">${badge}</span>
 </div>
-<div class="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-[11px] text-slate-300 flex flex-wrap items-center justify-between gap-1.5">
+<div class="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-[11px] text-slate-300 flex flex-col gap-1">
+<div class="flex flex-wrap items-center justify-between gap-1.5">
 <span><span class="font-bold text-slate-200">Assigned Scope:</span> ${esc([u.assignedProperty || "General", u.assignedFlat || "Unit", `ID: ${u.uniqueId || u.renterId || u.userId}`].join(" - "))}</span>
 ${permCount !== null ? `<span class="rounded-md bg-sky-500/20 border border-sky-400/35 px-2 py-0.5 text-[10px] font-bold text-sky-200" data-testid="user-perm-count-${esc(u.id)}">${permCount}/${SITE4_PERMISSION_MODULES.length} Modules</span>` : ""}
+</div>
+${u.role === "renter" ? `<div class="text-[10px] text-slate-300" data-testid="user-active-flats-${esc(u.id)}"><span class="font-bold text-slate-200">Active Flats:</span> ${userActiveFlats.length > 0 ? esc(userActiveFlats.join(", ")) : `<span class="text-rose-300">None (0 Active)</span>`}</div>` : ""}
 </div>
 <div class="flex flex-wrap items-center gap-2 pt-1">
 <button type="button" data-edit-user="${esc(u.id)}" data-testid="edit-user-btn-${esc(u.id)}" class="inline-flex items-center gap-1 rounded-lg border border-white/20 bg-white/10 hover:bg-white/20 px-3 py-1.5 text-xs font-semibold text-white cursor-pointer">${iconHtml("pencil", "h-3.5 w-3.5")}<span>Edit ID</span></button>
@@ -22399,7 +22920,16 @@ delete state.monthCalcOverrides[k];
 });
 }
 
-// 4. Update local workspace state & matched renter account scope
+// 4. Sync lifetime Firebase renter account with shift-safe activeFlats update (add destination first, remove old, never auto-block)
+const shiftAccSync = await syncRenterShiftToFirebaseAccount({
+uniqueId: shiftedTargetFlat.uniqueId || shiftedTargetFlat.renterId || "",
+renterName: shiftedTargetFlat.renterName || "",
+sourcePropertyName: srcProp?.name || "",
+sourceFlatName: src.flatName || "",
+targetPropertyName: dstProp?.name || "",
+targetFlatName: shiftedTargetFlat.flatName || "",
+}).catch(() => ({ status: "none" }));
+if (!shiftAccSync || shiftAccSync.status === "none") {
 const shiftedUidLower = String(shiftedTargetFlat.uniqueId || shiftedTargetFlat.renterId || "").trim().toLowerCase();
 const srcFlatNameLower = String(src.flatName || "").trim().toLowerCase();
 const shiftedNameLower = String(shiftedTargetFlat.renterName || "").trim().toLowerCase();
@@ -22413,15 +22943,23 @@ const matches =
 (Boolean(srcFlatNameLower) && uFlat === srcFlatNameLower && (!shiftedNameLower || uName === shiftedNameLower));
 if (!matches) return u;
 usersChanged = true;
+const seedFlats = normalizeActiveFlatsList(u.activeFlats, u.assignedProperty, u.assignedFlat, Boolean(u.isBlocked));
+const addedNew = addFlatToActiveFlats(seedFlats, dstProp?.name || u.assignedProperty || "", shiftedTargetFlat.flatName);
+const { nextActiveFlats: cleanedFlats } = removeFlatFromActiveFlats(addedNew, srcProp?.name || "", src.flatName || "");
 return {
 ...u,
 assignedProperty: dstProp?.name || u.assignedProperty || "",
 assignedFlat: shiftedTargetFlat.flatName,
+activeFlats: cleanedFlats.length > 0 ? cleanedFlats : addedNew,
+isBlocked: false,
+blocked: false,
+status: "active",
 };
 });
 if (usersChanged) {
 state.users = nextUsers;
 saveLocalFallback(STORAGE_KEYS.LOCAL_USERS, state.users);
+}
 }
 
 state.workspace = {
@@ -22461,6 +22999,7 @@ showToast(DUPLICATE_FLAT_ERROR);
 return;
 }
 if (action === "save-renter-profile") {
+if (state.profileSaving) return;
 const profAadhaarCheck = validateOptionalAadhaar(d.aadhaarNumber);
 if (!profAadhaarCheck.valid) {
 const profAadhaarEl = document.querySelector('[data-prof-field="aadhaarNumber"]');
@@ -22513,7 +23052,9 @@ nowMs: nowSaveMs,
 saveFlatRentSchedule(resetFlat, []);
 saveFlatUtilityRates(resetFlat, { elec: 0, png: 0, water: 0 }, true);
 state.calcDraft = null;
+state.profileSaving = true;
 actionEl.disabled = true;
+renderApp();
 try {
 await submitFormDataToAppsScript(
 buildRenterFormData({
@@ -22578,14 +23119,30 @@ properties: updatedProp ? state.workspace.properties.map((p) => (p.id === update
 renterHistory: nextHistory,
 usedUniqueIdRecords: nextUsedRecsArchive,
 };
+const leaveSyncRes = await syncRenterLeaveToFirebaseAccount({
+uniqueId: archivedRecord.uniqueId || archivedRecord.renterId || flat.uniqueId || flat.renterId || "",
+propertyName: (updatedProp || prop)?.name || "",
+flatName: archivedRecord.flatName || flat.flatName || "",
+excludeFlatId: flat.id,
+}).catch(() => ({ status: "none", shouldAutoBlock: false }));
 state.profileDraft = null;
 state.calcDraft = null;
+state.profileSaving = false;
 state.lastSheetSyncMs = Date.now();
 renderApp();
-showToast("Renter archived to Renter History & Profile tab reset for next tenant.");
+showToast(
+leaveSyncRes?.shouldAutoBlock && leaveSyncRes?.userId
+? `Renter archived & Account (${leaveSyncRes.userId}) Auto-Blocked (0 Active Flats).`
+: leaveSyncRes?.status === "active_remaining" && leaveSyncRes?.userId
+? `Renter archived. Account (${leaveSyncRes.userId}) remains Active on other flat(s).`
+: "Renter archived to Renter History & Profile tab reset for next tenant."
+);
 } catch (err) {
+state.profileSaving = false;
+renderApp();
 showToast(err instanceof Error ? err.message : "Failed to archive renter. Please try again.");
 } finally {
+state.profileSaving = false;
 actionEl.disabled = false;
 }
 } else {
@@ -22655,6 +23212,10 @@ if (k.startsWith(prefix)) delete state.monthCalcOverrides[k];
 });
 }
 state.calcDraft = null;
+if (action === "save-renter-profile") {
+state.profileSaving = true;
+renderApp();
+}
 actionEl.disabled = true;
 try {
 if (action === "save-renter-profile") {
@@ -22750,15 +23311,45 @@ properties: updatedProp ? state.workspace.properties.map((p) => (p.id === update
 renterHistory: nextHistory,
 usedUniqueIdRecords: nextUsedIdRecords,
 };
+let profileAccountSyncRes = null;
+let vacantLeaveSyncRes = null;
+if (action === "save-renter-profile") {
+if (updatedFlat.renterStatus === "Vacant") {
+const prevUid = String(flat.uniqueId || flat.renterId || "").trim();
+if (prevUid) {
+vacantLeaveSyncRes = await syncRenterLeaveToFirebaseAccount({
+uniqueId: prevUid,
+propertyName: (updatedProp || prop)?.name || "",
+flatName: flat.flatName || "",
+excludeFlatId: flat.id,
+}).catch(() => null);
+}
+} else {
+profileAccountSyncRes = await syncRenterLifetimeFirebaseAccountOnProfileSave({
+uniqueId: updatedFlat.uniqueId || updatedFlat.renterId || "",
+renterName: updatedFlat.renterName || "",
+mobileNumber: updatedFlat.mobileNumber || "",
+aadhaarNumber: updatedFlat.aadhaarNumber || "",
+propertyName: (updatedProp || prop)?.name || "",
+flatName: updatedFlat.flatName || "",
+renterStatus: updatedFlat.renterStatus || "Active",
+}).catch(() => null);
+}
+}
 if (state.calcDraft && state.calcDraft.flatId === flat.id) {
 state.calcDraft = null;
 }
 state.profileDraft = null;
+state.profileSaving = false;
 state.lastSheetSyncMs = Date.now();
 renderApp();
 showToast(
 action === "save-renter-profile"
-? "Renter profile uploaded & saved to Google Sheets."
+? profileAccountSyncRes?.toastMessage
+? profileAccountSyncRes.toastMessage
+: vacantLeaveSyncRes?.shouldAutoBlock && vacantLeaveSyncRes?.userId
+? `Profile Saved & Account (${vacantLeaveSyncRes.userId}) Auto-Blocked (0 Active Flats).`
+: "Renter profile uploaded & saved to Google Sheets."
 : action === "save-utility-rates"
 ? "Utility rates & Property UPI details saved to Google Sheets."
 : action === "save-bhk"
@@ -22767,8 +23358,11 @@ action === "save-renter-profile"
 );
 if (hasFiles) setTimeout(() => refreshWorkspaceFromSheets(true), 1500);
 } catch (err) {
+state.profileSaving = false;
+renderApp();
 showToast(err instanceof Error ? err.message : "Upload failed. Please try again.");
 } finally {
+state.profileSaving = false;
 actionEl.disabled = false;
 }
 }
@@ -23564,24 +24158,14 @@ if (k.startsWith(`${reactivatedFlat.id}__`)) delete state.monthPrevOverrides[k];
 for (const k of Object.keys(state.monthCalcOverrides || {})) {
 if (k.startsWith(`${reactivatedFlat.id}__`)) delete state.monthCalcOverrides[k];
 }
-const reactUidLower = String(reactivatedFlat.uniqueId || reactivatedFlat.renterId || "").trim().toLowerCase();
-if (reactUidLower) {
-let usersChanged = false;
-const nextUsers = (state.users || []).map((u) => {
-const uUid = String(u.uniqueId || u.renterId || u.userId || "").trim().toLowerCase();
-if (uUid !== reactUidLower) return u;
-usersChanged = true;
-return {
-...u,
-assignedProperty: targetProp?.name || u.assignedProperty || "",
-assignedFlat: reactivatedFlat.flatName,
-};
-});
-if (usersChanged) {
-state.users = nextUsers;
-saveLocalFallback(STORAGE_KEYS.LOCAL_USERS, state.users);
-}
-}
+const reactAccSync = await syncRenterReturnOrRenewalToFirebaseAccount({
+uniqueId: reactivatedFlat.uniqueId || reactivatedFlat.renterId || "",
+renterName: reactivatedFlat.renterName || "",
+mobileNumber: reactivatedFlat.mobileNumber || "",
+aadhaarNumber: reactivatedFlat.aadhaarNumber || "",
+propertyName: targetProp?.name || "",
+flatName: reactivatedFlat.flatName || "",
+}).catch(() => ({ status: "none" }));
 state.workspace = {
 ...state.workspace,
 flats: state.workspace.flats.map((f) => (f.id === reactivatedFlat.id ? reactivatedFlat : f)),
@@ -23599,7 +24183,11 @@ state.profileDraft = null;
 state.calcDraft = null;
 state.lastSheetSyncMs = Date.now();
 renderApp();
-showToast(`Reactivated ${reactivatedFlat.renterName} into ${targetProp?.name ? `${targetProp.name} – ` : ""}${reactivatedFlat.flatName}. Enter fresh rent & utility rates.`);
+showToast(
+reactAccSync?.userId
+? `Reactivated ${reactivatedFlat.renterName} into ${targetProp?.name ? `${targetProp.name} – ` : ""}${reactivatedFlat.flatName} & Existing Account (${reactAccSync.userId}) Activated!`
+: `Reactivated ${reactivatedFlat.renterName} into ${targetProp?.name ? `${targetProp.name} – ` : ""}${reactivatedFlat.flatName}. Enter fresh rent & utility rates.`
+);
 } catch (err) {
 state.rhReactivateModal = { ...draft, submitting: false };
 renderApp();
@@ -26306,10 +26894,28 @@ renterHistory: nextHistWithNew,
 usedUniqueIds: Array.from(new Set([...(state.workspace.usedUniqueIds || []), cleanedUid])),
 usedUniqueIdRecords: nextUsedRecs,
 };
+if (archived && (archived.uniqueId || archived.renterId)) {
+await syncRenterLeaveToFirebaseAccount({
+uniqueId: archived.uniqueId || archived.renterId,
+propertyName: prop?.name || "",
+flatName: targetFlat.flatName || "",
+excludeFlatId: targetFlat.id,
+}).catch(() => {});
+}
+const addReturnSync = await syncRenterReturnOrRenewalToFirebaseAccount({
+uniqueId: cleanedUid,
+renterName: updatedFlat.renterName || "",
+mobileNumber: updatedFlat.mobileNumber || "",
+aadhaarNumber: updatedFlat.aadhaarNumber || "",
+propertyName: prop?.name || "",
+flatName: updatedFlat.flatName || "",
+}).catch(() => ({ status: "none" }));
 state.lastSheetSyncMs = Date.now();
 renderApp();
 showToast(
-isAadhaarMatched
+addReturnSync?.userId
+? `Returning renter ${name} assigned & Existing Account (${addReturnSync.userId}) Synced/Activated!`
+: isAadhaarMatched
 ? `Returning renter ${name} (Unique ID: ${cleanedUid}) reactivated & assigned to ${updatedFlat.flatName}!`
 : `Renter ${name} (Unique ID: ${cleanedUid}, Rent: ₹${formatINR(rentParsed.value)}) saved to Google Sheets.`
 );
@@ -26665,7 +27271,11 @@ return;
 const submitBtn = form.querySelector('button[type="submit"]');
 if (submitBtn) submitBtn.disabled = true;
 try {
-const liveUsers = (await fetchFirebaseUsers(state.users)).filter(
+const [liveAllUsers, directUidMatches] = await Promise.all([
+fetchFirebaseUsers(state.users).catch(() => state.users || []),
+isRenterRole && normalizedUniqueId ? lookupFirebaseUsersByUniqueId(normalizedUniqueId).catch(() => []) : Promise.resolve([]),
+]);
+const liveUsers = [...(directUidMatches || []), ...(liveAllUsers || [])].filter(
 (u) => u && (!u.id || !state.deletedUserDocIds?.has(u.id))
 );
 const mergedMap = new Map();
@@ -26704,6 +27314,8 @@ normalizeUniqueIdForAccount(state.createUserMatchedRecord.uniqueId) === normaliz
 ? state.createUserMatchedRecord
 : findPastRecordByUniqueId(normalizedUniqueId))
 : null;
+const assignedPropResolved = isRenterRole ? (propVal || matched?.propertyName || "") : (role === "admin" ? "All Properties" : "");
+const assignedFlatResolved = isRenterRole ? (flatVal || matched?.flatName || "") : (role === "admin" ? "Full Control" : "");
 const draftPayload = {
 userId: rawUserId,
 name: name || matched?.name || "",
@@ -26716,8 +27328,9 @@ mobile: matched?.mobile || "",
 aadhaar: matched?.aadhaar || "",
 uniqueId: isRenterRole ? normalizedUniqueId : "",
 renterId: isRenterRole ? normalizedUniqueId : `${role.toUpperCase().slice(0, 3)}-${Date.now().toString().slice(-3)}`,
-assignedProperty: isRenterRole ? (propVal || matched?.propertyName || "") : (role === "admin" ? "All Properties" : ""),
-assignedFlat: isRenterRole ? (flatVal || matched?.flatName || "") : (role === "admin" ? "Full Control" : ""),
+assignedProperty: assignedPropResolved,
+assignedFlat: assignedFlatResolved,
+activeFlats: isRenterRole && assignedFlatResolved ? addFlatToActiveFlats([], assignedPropResolved, assignedFlatResolved) : [],
 };
 if (role === "viewer" || role === "manager") {
 state.pendingRolePermissionsModal = {
