@@ -989,7 +989,8 @@ border-color: rgba(15, 23, 42, 0.2) !important;
 opacity: 1;
 transform: translateX(-50%) translateY(0);
 }
-.kh-top-nav-circle[aria-expanded="true"] + .kh-top-nav-tooltip {
+.kh-top-nav-circle[aria-expanded="true"] + .kh-top-nav-tooltip,
+.kh-top-nav-circle.is-active + .kh-top-nav-tooltip {
 opacity: 0 !important;
 pointer-events: none !important;
 }
@@ -1298,6 +1299,214 @@ color: #ffffff !important;
 }
 .kh-app-shell[data-theme="light"] .kh-profile-logout-btn:hover * {
 color: #ffffff !important;
+}
+/* 11b. Inline Profile & Settings Redesign (Dark & White Mode) */
+.kh-profile-page-canvas {
+background-color: #020617;
+color: #f8fafc;
+}
+.kh-app-shell[data-theme="light"] .kh-profile-page-canvas {
+background-color: #f8fafc !important;
+color: #0f172a !important;
+}
+.kh-profile-hero-card {
+border-radius: 18px;
+overflow: hidden;
+border: 1px solid rgba(255, 255, 255, 0.14);
+box-shadow: 0 18px 42px -14px rgba(2, 6, 23, 0.55);
+}
+.kh-app-shell[data-theme="light"] .kh-profile-hero-card {
+border-color: #e2e8f0 !important;
+box-shadow: 0 10px 28px -10px rgba(15, 23, 42, 0.1) !important;
+}
+.kh-profile-banner,
+.kh-app-shell[data-theme="light"] .kh-profile-banner {
+background: linear-gradient(135deg, #1d4ed8 0%, #2563eb 55%, #1e40af 100%) !important;
+color: #ffffff !important;
+}
+.kh-profile-banner *,
+.kh-app-shell[data-theme="light"] .kh-profile-banner * {
+color: #ffffff !important;
+}
+.kh-profile-userbar,
+.kh-app-shell[data-theme="light"] .kh-profile-userbar {
+background-color: #ffffff !important;
+color: #0f172a !important;
+border-top: 1px solid rgba(15, 23, 42, 0.08) !important;
+}
+.kh-profile-userbar-name,
+.kh-app-shell[data-theme="light"] .kh-profile-userbar-name {
+color: #0f172a !important;
+}
+.kh-profile-userbar-meta,
+.kh-app-shell[data-theme="light"] .kh-profile-userbar-meta {
+color: #475569 !important;
+}
+.kh-profile-userbar-verified,
+.kh-app-shell[data-theme="light"] .kh-profile-userbar-verified {
+color: #059669 !important;
+}
+.kh-profile-avatar-circle,
+.kh-app-shell[data-theme="light"] .kh-profile-avatar-circle {
+background: linear-gradient(135deg, #1e6cf5 0%, #1d4ed8 58%, #16369c 100%) !important;
+color: #ffffff !important;
+border-radius: 17px !important;
+border: none !important;
+box-shadow: inset 0 0 0 1.5px rgba(147, 197, 253, 0.48), 0 8px 18px -4px rgba(15, 23, 42, 0.28) !important;
+}
+.kh-profile-avatar-circle *,
+.kh-app-shell[data-theme="light"] .kh-profile-avatar-circle * {
+color: #ffffff !important;
+}
+.kh-profile-avatar-badge,
+.kh-app-shell[data-theme="light"] .kh-profile-avatar-badge {
+background: linear-gradient(135deg, #10b981 0%, #059669 100%) !important;
+color: #ffffff !important;
+border: none !important;
+box-shadow: 0 3px 8px rgba(15, 23, 42, 0.25) !important;
+}
+.kh-profile-avatar-badge *,
+.kh-app-shell[data-theme="light"] .kh-profile-avatar-badge * {
+color: #ffffff !important;
+}
+.kh-profile-menu-card {
+background-color: #0f172a;
+border: 1px solid rgba(255, 255, 255, 0.12);
+border-radius: 16px;
+overflow: hidden;
+}
+.kh-app-shell[data-theme="light"] .kh-profile-menu-card {
+background-color: #ffffff !important;
+border-color: #e2e8f0 !important;
+box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05) !important;
+}
+.kh-profile-menu-heading {
+color: #94a3b8;
+border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.kh-app-shell[data-theme="light"] .kh-profile-menu-heading {
+color: #64748b !important;
+border-bottom-color: #f1f5f9 !important;
+}
+.kh-profile-menu-list > .kh-profile-menu-row + .kh-profile-menu-row {
+border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+.kh-app-shell[data-theme="light"] .kh-profile-menu-list > .kh-profile-menu-row + .kh-profile-menu-row {
+border-top-color: #f1f5f9 !important;
+}
+.kh-profile-menu-row {
+color: #f8fafc;
+background-color: transparent;
+}
+.kh-profile-menu-row:hover {
+background-color: rgba(255, 255, 255, 0.06);
+}
+.kh-app-shell[data-theme="light"] .kh-profile-menu-row {
+color: #0f172a !important;
+background-color: #ffffff !important;
+}
+.kh-app-shell[data-theme="light"] .kh-profile-menu-row:hover {
+background-color: #f8fafc !important;
+}
+.kh-app-shell[data-theme="light"] .kh-profile-menu-row [class*="text-violet-400"] {
+color: #6d28d9 !important;
+}
+.kh-profile-menu-row .kh-profile-row-chevron {
+color: #64748b;
+}
+.kh-app-shell[data-theme="light"] .kh-profile-menu-row .kh-profile-row-chevron {
+color: #94a3b8 !important;
+}
+.kh-profile-logout-solid,
+.kh-app-shell[data-theme="light"] .kh-profile-logout-solid {
+background-color: #dc2626 !important;
+color: #ffffff !important;
+border: 1px solid #b91c1c !important;
+}
+.kh-profile-logout-solid:hover,
+.kh-app-shell[data-theme="light"] .kh-profile-logout-solid:hover {
+background-color: #b91c1c !important;
+}
+.kh-profile-logout-solid *,
+.kh-app-shell[data-theme="light"] .kh-profile-logout-solid * {
+color: #ffffff !important;
+}
+.kh-profile-subcard {
+background-color: #0f172a;
+border: 1px solid rgba(255, 255, 255, 0.14);
+border-radius: 18px;
+overflow: hidden;
+}
+.kh-app-shell[data-theme="light"] .kh-profile-subcard {
+background-color: #ffffff !important;
+border-color: #e2e8f0 !important;
+box-shadow: 0 10px 28px -12px rgba(15, 23, 42, 0.1) !important;
+}
+.kh-profile-subcard-header {
+background-color: rgba(2, 6, 23, 0.55);
+border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+.kh-app-shell[data-theme="light"] .kh-profile-subcard-header {
+background-color: #f8fafc !important;
+border-bottom-color: #e2e8f0 !important;
+}
+.kh-profile-back-btn {
+color: #60a5fa;
+}
+.kh-profile-back-btn:hover {
+background-color: rgba(59, 130, 246, 0.14);
+color: #93c5fd;
+}
+.kh-app-shell[data-theme="light"] .kh-profile-back-btn {
+color: #2563eb !important;
+}
+.kh-app-shell[data-theme="light"] .kh-profile-back-btn:hover {
+background-color: #eff6ff !important;
+color: #1d4ed8 !important;
+}
+.kh-profile-primary-btn,
+.kh-app-shell[data-theme="light"] .kh-profile-primary-btn {
+background-color: #2563eb !important;
+color: #ffffff !important;
+}
+.kh-profile-primary-btn:hover,
+.kh-app-shell[data-theme="light"] .kh-profile-primary-btn:hover {
+background-color: #1d4ed8 !important;
+}
+.kh-profile-primary-btn *,
+.kh-app-shell[data-theme="light"] .kh-profile-primary-btn * {
+color: #ffffff !important;
+}
+.kh-profile-cancel-btn {
+color: #cbd5e1;
+background-color: transparent;
+}
+.kh-profile-cancel-btn:hover {
+background-color: rgba(255, 255, 255, 0.08);
+color: #ffffff;
+}
+.kh-app-shell[data-theme="light"] .kh-profile-cancel-btn {
+color: #475569 !important;
+background-color: transparent !important;
+}
+.kh-app-shell[data-theme="light"] .kh-profile-cancel-btn:hover {
+background-color: #f1f5f9 !important;
+color: #0f172a !important;
+}
+.kh-app-shell[data-theme="light"] .kh-delete-prop-card {
+background-color: #fff1f2 !important;
+border-color: #fecdd3 !important;
+}
+.kh-app-shell[data-theme="light"] .kh-delete-flat-card {
+background-color: #fffbeb !important;
+border-color: #fde68a !important;
+}
+.kh-app-shell[data-theme="light"] .kh-delete-prop-card button:disabled,
+.kh-app-shell[data-theme="light"] .kh-delete-flat-card button:disabled {
+background-color: #f1f5f9 !important;
+color: #64748b !important;
+border: 1px solid #cbd5e1 !important;
+opacity: 1 !important;
 }
 /* 12. Redesigned Print-Ready Rent Receipt Voucher (Theme-Aware in Dark & Light Mode) */
 .kh-app-shell[data-theme="light"] .kh-receipt-sheet {
@@ -5538,6 +5747,167 @@ return a.renterName.localeCompare(b.renterName);
 });
 }
 /* ============================================================================
+* PROFILE & SETTINGS NAVIGATION + VALIDATION HELPERS (INLINE-ONLY)
+* ========================================================================== */
+const PROFILE_MENU_COLUMNS = [
+{
+key: "app_preferences",
+heading: "APP & PREFERENCES",
+items: [
+{ key: "createUser", label: "Create User ID", icon: "user-plus", iconClass: "text-blue-400", bgClass: "bg-blue-500/15" },
+{ key: "registerUser", label: "Register User", icon: "users", iconClass: "text-indigo-400", bgClass: "bg-indigo-500/15" },
+{ key: "backgroundPhoto", label: "Background Photo", icon: "image", iconClass: "text-emerald-400", bgClass: "bg-emerald-500/15" },
+{ key: "deleteCenter", label: "Delete Center", icon: "trash-2", iconClass: "text-rose-400", bgClass: "bg-rose-500/15" },
+],
+},
+{
+key: "account_security",
+heading: "ACCOUNT & SECURITY",
+items: [
+{ key: "personalDetails", label: "Change Personal Details", icon: "user-cog", iconClass: "text-sky-400", bgClass: "bg-sky-500/15" },
+{ key: "changeUsername", label: "Change Username", icon: "at-sign", iconClass: "text-violet-400", bgClass: "bg-violet-500/15" },
+{ key: "changePassword", label: "Change Password", icon: "key-round", iconClass: "text-amber-400", bgClass: "bg-amber-500/15" },
+{ key: "changeTheme", label: "Change Theme", icon: "palette", iconClass: "text-cyan-400", bgClass: "bg-cyan-500/15" },
+],
+},
+];
+const PROFILE_SUBPAGE_TITLES = {
+createUser: "Create User ID",
+registerUser: "Register User",
+backgroundPhoto: "Background Photo",
+deleteCenter: "Delete Center",
+personalDetails: "Change Personal Details",
+changeUsername: "Change Username",
+changePassword: "Change Password",
+changeTheme: "Change Theme",
+};
+const VALID_PROFILE_SUBPAGES = new Set(Object.keys(PROFILE_SUBPAGE_TITLES));
+function getProfileSubPageTitle(subPage) {
+return PROFILE_SUBPAGE_TITLES[String(subPage || "").trim()] || "Profile & Settings";
+}
+function buildProfileIdentitySummary(session, adminAccount) {
+const name = String(adminAccount?.name || session?.name || "Admin").trim() || "Admin";
+const username = String(adminAccount?.username || session?.username || "admin").trim() || "admin";
+const userId = String(adminAccount?.userId || session?.userId || "ADM-1001").trim() || "ADM-1001";
+const roleRaw = String(adminAccount?.role || session?.role || "admin").trim();
+const roleLabel = roleRaw ? roleRaw.charAt(0).toUpperCase() + roleRaw.slice(1).toLowerCase() : "Admin";
+const email = String(adminAccount?.email || session?.email || "").trim();
+const mobile = String(adminAccount?.mobile || session?.mobile || "").trim();
+const initials =
+(name || username || "A")
+.trim()
+.split(/\s+/)
+.filter(Boolean)
+.slice(0, 2)
+.map((part) => part[0]?.toUpperCase() || "")
+.join("") || "A";
+return {
+name,
+username,
+userId,
+roleLabel,
+email,
+mobile,
+initials,
+detailsPrefix: `@${username} • ID: ${userId} • ${roleLabel}`,
+statusText: "Verified Active",
+};
+}
+function validatePersonalDetailsInput(raw = {}) {
+const name = String(raw.name || "").trim();
+const username = String(raw.username || "").trim().toLowerCase();
+const email = String(raw.email || "").trim().toLowerCase();
+const mobileRaw = String(raw.mobile || "").trim();
+const draft = { name, username, email, mobile: mobileRaw };
+if (!name) {
+return { ok: false, error: "Please enter a valid display name.", draft };
+}
+if (!username || /\s/.test(username)) {
+return { ok: false, error: "Username cannot be empty or contain spaces.", draft };
+}
+if (!email) {
+return { ok: false, error: "Email ID is required.", draft };
+}
+if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+return { ok: false, error: "Please enter a valid Email ID.", draft };
+}
+let cleanedMobile = "";
+if (mobileRaw) {
+const digits = mobileRaw.replace(/\D/g, "");
+if (digits.length === 10) {
+cleanedMobile = digits;
+} else if (digits.length === 12 && digits.startsWith("91")) {
+cleanedMobile = digits.slice(2);
+} else if (digits.length === 11 && digits.startsWith("0")) {
+cleanedMobile = digits.slice(1);
+} else {
+return { ok: false, error: "Please enter a valid 10-digit Mobile Number.", draft };
+}
+}
+return {
+ok: true,
+cleaned: { name, username, email, mobile: cleanedMobile },
+draft: { ...draft, mobile: cleanedMobile || mobileRaw },
+};
+}
+function resolveInlineMainViewModePure(snapshot = {}) {
+if (snapshot.profileOpen) return "profile";
+if (snapshot.settingsOpen) return "settings";
+if (snapshot.headerModal === "notifications") return "alerts";
+if (snapshot.headerModal === "expenses" || snapshot.headerModal === "landFd") return "land";
+return null;
+}
+function resolveActiveNavKeyPure(snapshot = {}) {
+if (snapshot.profileOpen || snapshot.profilePopoverOpen || snapshot.headerModal === "profile") return "profile";
+if (snapshot.settingsOpen) return "settings";
+if (snapshot.headerModal && ["addNew", "addProperty", "addFlat", "addRenter", "editProperty"].includes(snapshot.headerModal)) return "add";
+if (snapshot.headerModal === "notifications") return "alerts";
+if (snapshot.headerModal === "expenses" || snapshot.headerModal === "landFd") return "land";
+if (snapshot.privateChatOpen) return "chat";
+return "home";
+}
+function applyProfileNavOpen(targetState) {
+if (!targetState || typeof targetState !== "object") return targetState;
+targetState.profilePopoverOpen = false;
+targetState.plusMenuOpen = false;
+targetState.headerModal = null;
+targetState.settingsOpen = false;
+targetState.selectedFlatId = null;
+targetState.profileDraft = null;
+targetState.calcDraft = null;
+targetState.profileOpen = true;
+targetState.profileSubPage = null;
+targetState.profileFormError = null;
+targetState.profilePersonalDraft = null;
+return targetState;
+}
+function applyProfileSubPageOpen(targetState, subPage) {
+if (!targetState || typeof targetState !== "object") return targetState;
+const key = String(subPage || "").trim();
+if (!VALID_PROFILE_SUBPAGES.has(key)) return targetState;
+targetState.profileOpen = true;
+targetState.profileSubPage = key;
+targetState.profileFormError = null;
+targetState.profilePersonalDraft = null;
+if (key === "backgroundPhoto" && targetState.backgroundConfig) {
+targetState.draftBgUrl = targetState.backgroundConfig.imageUrl;
+targetState.draftBgName = targetState.backgroundConfig.fileName;
+}
+if (key === "createUser") {
+targetState.createUserError = null;
+}
+return targetState;
+}
+function applyProfileBackNavigation(targetState) {
+if (!targetState || typeof targetState !== "object") return targetState;
+targetState.profileOpen = true;
+targetState.profileSubPage = null;
+targetState.profileFormError = null;
+targetState.profilePersonalDraft = null;
+targetState.createUserError = null;
+return targetState;
+}
+/* ============================================================================
 * AUTH, SESSION & THEME RULES
 * ========================================================================== */
 function resolveAccountRole(rawRole) {
@@ -6694,34 +7064,83 @@ rawCreated && typeof rawCreated === "object" && typeof rawCreated.toMillis === "
 : typeof rawCreated === "number"
 ? rawCreated
 : Date.now();
+const rawEmail =
+typeof data.email === "string" && data.email.trim()
+? data.email.trim()
+: typeof data.Email === "string" && data.Email.trim()
+? data.Email.trim()
+: "";
+const rawUsername =
+(typeof data.username === "string" && data.username.trim()) ||
+(typeof data.userName === "string" && data.userName.trim()) ||
+(typeof data.Username === "string" && data.Username.trim()) ||
+(typeof data.loginUsername === "string" && data.loginUsername.trim()) ||
+(typeof data.loginId === "string" && data.loginId.trim()) ||
+(rawEmail ? rawEmail.split("@")[0].trim() : "");
+const rawName =
+(typeof data.name === "string" && data.name.trim()) ||
+(typeof data.fullName === "string" && data.fullName.trim()) ||
+(typeof data.displayName === "string" && data.displayName.trim()) ||
+(typeof data.renterName === "string" && data.renterName.trim()) ||
+rawUsername ||
+"";
+const rawUserId =
+(typeof data.userId === "string" && data.userId.trim()) ||
+(typeof data.user_id === "string" && data.user_id.trim()) ||
+(typeof data.UserID === "string" && data.UserID.trim()) ||
+deriveFallbackUserId(id, role);
+const rawUniqueId =
+(typeof data.uniqueId === "string" && data.uniqueId.trim()) ||
+(typeof data.renterUniqueId === "string" && data.renterUniqueId.trim()) ||
+(typeof data.renterId === "string" && data.renterId.trim()) ||
+"";
+const fallbackUsername =
+rawUsername ||
+(rawUniqueId ? rawUniqueId.toLowerCase() : "") ||
+(rawUserId ? rawUserId.toLowerCase() : "");
 return {
 id,
-userId:
-typeof data.userId === "string" && data.userId.trim()
-? data.userId.trim()
-: deriveFallbackUserId(id, role),
-name: typeof data.name === "string" ? data.name : "",
-username: typeof data.username === "string" ? data.username : "",
-password: typeof data.password === "string" ? data.password : "",
+userId: rawUserId,
+name: rawName || fallbackUsername,
+username: fallbackUsername,
+password:
+(typeof data.password === "string" && data.password) ||
+(typeof data.Password === "string" && data.Password) ||
+"",
 role,
 isBlocked: isUserAccountBlocked(data),
-email: typeof data.email === "string" ? data.email : "",
+email: rawEmail,
 mobile:
-typeof data.mobile === "string"
-? data.mobile
-: typeof data.phone === "string"
-? data.phone
+typeof data.mobile === "string" && data.mobile.trim()
+? data.mobile.trim()
+: typeof data.phone === "string" && data.phone.trim()
+? data.phone.trim()
+: typeof data.mobileNumber === "string" && data.mobileNumber.trim()
+? data.mobileNumber.trim()
 : "",
-aadhaar: typeof data.aadhaar === "string" ? data.aadhaar : "",
-uniqueId:
-typeof data.uniqueId === "string" && data.uniqueId.trim()
-? data.uniqueId.trim()
-: typeof data.renterId === "string"
-? data.renterId
+aadhaar:
+typeof data.aadhaar === "string" && data.aadhaar.trim()
+? data.aadhaar.trim()
+: typeof data.aadhaarNumber === "string" && data.aadhaarNumber.trim()
+? data.aadhaarNumber.trim()
 : "",
-renterId: typeof data.renterId === "string" ? data.renterId : "",
-assignedProperty: typeof data.assignedProperty === "string" ? data.assignedProperty : "",
-assignedFlat: typeof data.assignedFlat === "string" ? data.assignedFlat : "",
+uniqueId: rawUniqueId,
+renterId:
+typeof data.renterId === "string" && data.renterId.trim()
+? data.renterId.trim()
+: rawUniqueId,
+assignedProperty:
+typeof data.assignedProperty === "string" && data.assignedProperty.trim()
+? data.assignedProperty.trim()
+: typeof data.propertyName === "string" && data.propertyName.trim()
+? data.propertyName.trim()
+: "",
+assignedFlat:
+typeof data.assignedFlat === "string" && data.assignedFlat.trim()
+? data.assignedFlat.trim()
+: typeof data.flatName === "string" && data.flatName.trim()
+? data.flatName.trim()
+: "",
 activeFlats: normalizeActiveFlatsList(
 data.activeFlats,
 typeof data.assignedProperty === "string" ? data.assignedProperty : "",
@@ -6742,27 +7161,72 @@ themePreference: normalizeThemePreference(data.themePreference) || undefined,
 createdAtMs,
 };
 }
+function mergeManagedUserCollections(primaryDocs, fallbackDocs) {
+const byId = new Map();
+const seenIdentityKeys = new Set();
+const addUser = (u) => {
+if (!u || (!u.username && !u.name && !u.userId && !u.uniqueId)) return;
+if (state.deletedUserDocIds && state.deletedUserDocIds.has(u.id)) return;
+const idKey = String(u.id || "").trim();
+const unameKey = String(u.username || "").trim().toLowerCase();
+const uidKey = String(u.uniqueId || u.userId || "").trim().toUpperCase();
+if (idKey && byId.has(idKey)) return;
+if (unameKey && seenIdentityKeys.has(`u:${unameKey}`)) return;
+if (uidKey && seenIdentityKeys.has(`id:${uidKey}`)) return;
+if (idKey) byId.set(idKey, u);
+else byId.set(`anon_${byId.size}`, u);
+if (unameKey) seenIdentityKeys.add(`u:${unameKey}`);
+if (uidKey) seenIdentityKeys.add(`id:${uidKey}`);
+};
+for (const u of primaryDocs || []) addUser(u);
+for (const u of fallbackDocs || []) addUser(u);
+return Array.from(byId.values()).sort((a, b) => b.createdAtMs - a.createdAtMs);
+}
 function subscribeFirebaseAdmins(onUpdate) {
 const db = getFirebaseDb();
 if (!db) return null;
+let primaryList = [];
+let fallbackList = [];
+const emitMerged = () => {
+const merged = mergeManagedUserCollections(primaryList, fallbackList);
+if (merged.length > 0) {
+saveLocalFallback(STORAGE_KEYS.LOCAL_USERS, merged);
+onUpdate(merged);
+}
+};
 try {
-return onSnapshot(
+const unsubPrimary = onSnapshot(
 collection(db, FIREBASE_COLLECTIONS.PRIMARY_USERS),
 (snap) => {
-const list = [];
+const next = [];
 snap.forEach((d) => {
 if (state.deletedUserDocIds && state.deletedUserDocIds.has(d.id)) return;
-const mapped = mapDocToManagedUser(d.id, d.data());
-if (mapped.username) list.push(mapped);
+const mapped = mapDocToManagedUser(d.id, d.data() || {});
+if (mapped.username || mapped.name) next.push(mapped);
 });
-list.sort((a, b) => b.createdAtMs - a.createdAtMs);
-if (list.length > 0) {
-saveLocalFallback(STORAGE_KEYS.LOCAL_USERS, list);
-onUpdate(list);
-}
+primaryList = next;
+emitMerged();
 },
 () => {}
 );
+const unsubFallback = onSnapshot(
+collection(db, FIREBASE_COLLECTIONS.FALLBACK_USERS),
+(snap) => {
+const next = [];
+snap.forEach((d) => {
+if (state.deletedUserDocIds && state.deletedUserDocIds.has(d.id)) return;
+const mapped = mapDocToManagedUser(d.id, d.data() || {});
+if (mapped.username || mapped.name) next.push(mapped);
+});
+fallbackList = next;
+emitMerged();
+},
+() => {}
+);
+return () => {
+try { if (typeof unsubPrimary === "function") unsubPrimary(); } catch {}
+try { if (typeof unsubFallback === "function") unsubFallback(); } catch {}
+};
 } catch {
 return null;
 }
@@ -6771,21 +7235,22 @@ async function fetchFirebaseUsers(fallbackUsers) {
 const db = getFirebaseDb();
 if (!db) return loadLocalFallback(STORAGE_KEYS.LOCAL_USERS, fallbackUsers);
 try {
-const merged = new Map();
 const cols = [FIREBASE_COLLECTIONS.PRIMARY_USERS, FIREBASE_COLLECTIONS.FALLBACK_USERS];
 const results = await Promise.allSettled(
-cols.map((colName) => withFastFirestoreTimeout(getDocs(collection(db, colName)), 900))
+cols.map((colName) => withFastFirestoreTimeout(getDocs(collection(db, colName)), 1400))
 );
+const primaryDocs = [];
+const fallbackDocs = [];
 results.forEach((res, idx) => {
 if (res.status === "fulfilled" && res.value) {
-const colName = cols[idx];
+const targetArr = idx === 0 ? primaryDocs : fallbackDocs;
 res.value.forEach((d) => {
-const mapped = mapDocToManagedUser(d.id, d.data());
-if (mapped.username) merged.set(`${colName}:${d.id}`, mapped);
+const mapped = mapDocToManagedUser(d.id, d.data() || {});
+if (mapped.username || mapped.name) targetArr.push(mapped);
 });
 }
 });
-const list = Array.from(merged.values()).sort((a, b) => b.createdAtMs - a.createdAtMs);
+const list = mergeManagedUserCollections(primaryDocs, fallbackDocs);
 if (list.length > 0) {
 saveLocalFallback(STORAGE_KEYS.LOCAL_USERS, list);
 return list;
@@ -10162,14 +10627,66 @@ const cleaned = String(raw || "")
 .replace(/^_+|_+$/g, "");
 return cleaned || "unknown";
 }
-function getCurrentAdminChatKey() {
-const s = state.session;
-if (!s) return "admin:unknown";
-return `admin:${sanitizeChatKey(s.userId || s.username || s.id || "admin")}`;
+function resolveCanonicalAdminChatToken(accountOrSession, usersList = null) {
+if (!accountOrSession) return "unknown";
+const pool = Array.isArray(usersList) ? usersList : (Array.isArray(state.users) ? state.users : []);
+const matched = pool.find((u) => isSameUserAccount(accountOrSession, u));
+const src = matched || accountOrSession;
+const rawToken =
+src.uniqueId ||
+src.userId ||
+src.renterId ||
+accountOrSession.uniqueId ||
+accountOrSession.userId ||
+src.username ||
+accountOrSession.username ||
+src.id ||
+accountOrSession.id ||
+"admin";
+return sanitizeChatKey(rawToken);
 }
-function getAdminChatParticipantKey(admin) {
+function getAdminChatKeyAliases(accountOrSession, usersList = null) {
+if (!accountOrSession) return ["admin:unknown"];
+const pool = Array.isArray(usersList) ? usersList : (Array.isArray(state.users) ? state.users : []);
+const matched = pool.find((u) => isSameUserAccount(accountOrSession, u));
+const candidates = [
+resolveCanonicalAdminChatToken(accountOrSession, pool),
+matched?.uniqueId,
+matched?.userId,
+matched?.username,
+matched?.id,
+accountOrSession.uniqueId,
+accountOrSession.userId,
+accountOrSession.username,
+accountOrSession.id,
+];
+const set = new Set();
+for (const c of candidates) {
+const cleaned = sanitizeChatKey(c);
+if (cleaned && cleaned !== "unknown") set.add(`admin:${cleaned}`);
+}
+if (set.size === 0) set.add("admin:unknown");
+return Array.from(set);
+}
+function getCurrentAdminChatKey(overrideSession = undefined, overrideUsers = null) {
+const s = overrideSession !== undefined ? overrideSession : state.session;
+if (!s) return "admin:unknown";
+return `admin:${resolveCanonicalAdminChatToken(s, overrideUsers)}`;
+}
+function getAdminChatParticipantKey(admin, usersList = null) {
 if (!admin) return "admin:unknown";
-return `admin:${sanitizeChatKey(admin.userId || admin.username || admin.id || "admin")}`;
+return `admin:${resolveCanonicalAdminChatToken(admin, usersList)}`;
+}
+function isMessageFromCurrentAdmin(msg, currentAdminKey, currentSession = null, usersList = null) {
+if (!msg) return false;
+const s = currentSession || state.session;
+const aliases = new Set(getAdminChatKeyAliases(s, usersList));
+if (currentAdminKey) aliases.add(String(currentAdminKey).trim().toLowerCase());
+const msgKey = String(msg.senderKey || "").trim().toLowerCase();
+if (msgKey && aliases.has(msgKey)) return true;
+const msgSenderId = sanitizeChatKey(msg.senderId || "");
+if (msgSenderId && msgSenderId !== "unknown" && aliases.has(`admin:${msgSenderId}`)) return true;
+return false;
 }
 function getRenterChatParticipantKey(input) {
 const uid = String(input?.renterUniqueId || input?.uniqueId || "").trim();
@@ -10181,9 +10698,9 @@ const uid = String(input?.renterUniqueId || input?.uniqueId || "").trim();
 if (uid) return `renter_${sanitizeChatKey(uid)}`;
 return `flat_${sanitizeChatKey(input?.flatId || "flat")}__renter_${sanitizeChatKey(input?.renterId || input?.renterName || "tenant")}`;
 }
-function buildAdminToAdminRoomId(adminA, adminB) {
-const keyA = sanitizeChatKey(adminA?.userId || adminA?.username || adminA?.id || "a");
-const keyB = sanitizeChatKey(adminB?.userId || adminB?.username || adminB?.id || "b");
+function buildAdminToAdminRoomId(adminA, adminB, usersList = null) {
+const keyA = resolveCanonicalAdminChatToken(adminA, usersList);
+const keyB = resolveCanonicalAdminChatToken(adminB, usersList);
 const [first, second] = [keyA, keyB].sort();
 return `admin_${first}__${second}`;
 }
@@ -10207,12 +10724,20 @@ if (prop) parts.push(prop);
 if (flat) parts.push(formatChatFlatDisplay(flat));
 return parts.join(" • ");
 }
-function getPrivateChatRoomUnread(room, currentAdminKey) {
+function getPrivateChatRoomUnread(room, currentAdminKey, currentSession = null, usersList = null) {
 if (!room) return 0;
+const aliases = getAdminChatKeyAliases(currentSession || state.session, usersList);
+if (currentAdminKey && !aliases.includes(currentAdminKey)) aliases.unshift(currentAdminKey);
 if (room.roomType === "admin_renter") {
-const byP = room.unreadByParticipant && room.unreadByParticipant[currentAdminKey];
+for (const k of aliases) {
+const byP = room.unreadByParticipant && room.unreadByParticipant[k];
 if (typeof byP === "number" && byP >= 0) return byP;
+}
 return Math.max(0, Number(room.unreadCountByRole?.admin || 0));
+}
+for (const k of aliases) {
+const val = room.unreadByParticipant?.[k];
+if (typeof val === "number" && val > 0) return val;
 }
 return Math.max(0, Number(room.unreadByParticipant?.[currentAdminKey] || 0));
 }
@@ -10265,8 +10790,10 @@ const readBy = Array.isArray(msg?.readBy) ? msg.readBy.map((x) => String(x || ""
 if (!readBy.length) return false;
 const normRecip = String(recipientKey || "").trim().toLowerCase();
 const normSender = String(msg?.senderKey || currentAdminKey || "").trim().toLowerCase();
+const selfAliases = new Set(getAdminChatKeyAliases(state.session).map((x) => x.toLowerCase()));
+if (normSender) selfAliases.add(normSender);
 if (normRecip && readBy.includes(normRecip)) return true;
-return readBy.some((k) => k && k !== normSender);
+return readBy.some((k) => k && !selfAliases.has(k));
 }
 function buildPrivateChatDirectory(overrideSources = null) {
 const flats = Array.isArray(overrideSources?.flats ?? state.workspace?.flats) ? (overrideSources?.flats ?? state.workspace?.flats) : [];
@@ -10276,7 +10803,7 @@ const currentAdmin = overrideSources?.session !== undefined ? overrideSources.se
 const roomsMap = overrideSources?.roomsMap ?? state.privateChat.roomsMap ?? {};
 const propById = new Map(properties.map((p) => [p.id, p]));
 const flatById = new Map(flats.map((f) => [f.id, f]));
-const currentAdminKey = getCurrentAdminChatKey();
+const currentAdminKey = getCurrentAdminChatKey(currentAdmin, users);
 const currentAdminUsername = String(currentAdmin?.username || "").trim().toLowerCase();
 const currentAdminId = String(currentAdmin?.id || "").trim();
 const currentAdminUserId = String(currentAdmin?.userId || currentAdmin?.uniqueId || "").trim().toLowerCase();
@@ -10296,15 +10823,21 @@ const uname = String(user.username || "").trim().toLowerCase();
 const uidRaw = String(user.uniqueId || user.userId || user.renterId || "").trim();
 const uidLower = uidRaw.toLowerCase();
 if (
+isSameUserAccount(currentAdmin, user) ||
 (currentAdminId && user.id === currentAdminId) ||
 (currentAdminUsername && uname && uname === currentAdminUsername) ||
 (currentAdminUserId && uidLower && uidLower === currentAdminUserId)
 ) {
 continue;
 }
-const name = String(user.name || user.username || "").trim();
+const name = String(user.name || user.username || uidRaw || "").trim();
 if (!name) continue;
 const officialUniqueId = uidRaw ? uidRaw.toUpperCase() : String(user.id || uname).trim().toUpperCase();
+const displayUsername = String(
+user.username ||
+(user.email ? String(user.email).split("@")[0] : "") ||
+officialUniqueId.toLowerCase()
+).trim();
 
 let roomId = "";
 let roomType = "admin_admin";
@@ -10351,26 +10884,27 @@ renterId: user.id,
 renterName: name,
 });
 scopeBadge = flatName ? `Renter • Flat ${flatName.replace(/^flat\s+/i, "")}` : "Renter • Site 3";
-locationLine = [officialUniqueId, propertyName, flatName ? `Flat ${flatName.replace(/^flat\s+/i, "")}` : ""].filter(Boolean).join(" • ") || "Renter • Site 3 Portal";
+locationLine = [displayUsername ? `@${displayUsername}` : "", officialUniqueId, propertyName, flatName ? `Flat ${flatName.replace(/^flat\s+/i, "")}` : ""].filter(Boolean).join(" • ") || "Renter • Site 3 Portal";
 } else {
 const propObj = propertyId ? propById.get(propertyId) : null;
 propertyName = String(propObj?.name || user.assignedProperty || "").trim();
 roomType = "admin_admin";
 roomId = buildAdminToAdminRoomId(
-{ ...(currentAdmin || { id: "self" }), userId: currentAdmin?.userId || currentAdmin?.uniqueId || currentAdmin?.id },
-{ ...user, userId: officialUniqueId }
+currentAdmin || { id: "self" },
+{ ...user, userId: officialUniqueId },
+users
 );
-participantKey = getAdminChatParticipantKey({ ...user, userId: officialUniqueId });
+participantKey = getAdminChatParticipantKey({ ...user, userId: officialUniqueId }, users);
 const portalTag = roleRaw === "admin" ? "Site 2" : "Site 4";
 scopeBadge = propertyName ? `${roleLabel} • ${propertyName}` : `${roleLabel} • ${portalTag}`;
-locationLine = [officialUniqueId, propertyName || portalTag, user.username ? `@${user.username}` : ""].filter(Boolean).join(" • ");
+locationLine = [displayUsername ? `@${displayUsername}` : "", officialUniqueId, propertyName || portalTag].filter(Boolean).join(" • ");
 }
 
 if (!roomId || seenRoomIds.has(roomId)) continue;
 seenRoomIds.add(roomId);
 const room = roomsMap[roomId];
 const hasVisibleLast = Boolean(room?.lastMessageText) && Number(room?.lastMessageAtMs || 0) > Number(room?.clearedAtMs || 0);
-const unreadCount = getPrivateChatRoomUnread(room, currentAdminKey);
+const unreadCount = getPrivateChatRoomUnread(room, currentAdminKey, currentAdmin, users);
 
 contacts.push({
 id: `${roleRaw}_${user.id || officialUniqueId}`,
@@ -10394,7 +10928,7 @@ flatId,
 flatName,
 renterId: roleRaw === "renter" ? user.id || "" : "",
 renterUniqueId: officialUniqueId,
-username: user.username || "",
+username: displayUsername,
 locationLine,
 previewText: hasVisibleLast ? String(room.lastMessageText) : `Tap to chat with ${name}...`,
 lastMessageAtMs: hasVisibleLast ? Number(room.lastMessageAtMs || 0) : 0,
@@ -10583,13 +11117,16 @@ return null;
 async function markIncomingChatMessagesReadInFirestore(roomId, contact) {
 if (!roomId || !state.session) return;
 const currentAdminKey = getCurrentAdminChatKey();
+const selfAliases = new Set(getAdminChatKeyAliases(state.session));
 const msgs = Array.isArray(state.privateChat.messagesByRoom[roomId]) ? state.privateChat.messagesByRoom[roomId] : [];
 const toMark = msgs.filter((m) => {
 if (!m || !m.id || m._optimistic) return false;
-const isMine = contact?.roomType === "admin_renter" ? m.senderRole === "admin" : m.senderKey === currentAdminKey;
+const isMine = contact?.roomType === "admin_renter"
+? m.senderRole === "admin"
+: isMessageFromCurrentAdmin(m, currentAdminKey);
 if (isMine) return false;
 const rb = Array.isArray(m.readBy) ? m.readBy : [];
-return !rb.includes(currentAdminKey);
+return !rb.some((k) => selfAliases.has(String(k || "").trim().toLowerCase()));
 });
 if (!toMark.length) return;
 const db = getFirebaseDb();
@@ -10610,6 +11147,7 @@ async function markPrivateChatRoomRead(contact) {
 if (!contact || !contact.roomId || !state.session) return;
 const roomId = contact.roomId;
 const currentAdminKey = getCurrentAdminChatKey();
+const selfAliases = getAdminChatKeyAliases(state.session);
 const prevRoom = state.privateChat.roomsMap[roomId] || {
 roomId,
 roomType: contact.roomType,
@@ -10617,6 +11155,9 @@ unreadByParticipant: {},
 unreadCountByRole: { admin: 0, renter: 0 },
 };
 const nextUnreadByP = { ...(prevRoom.unreadByParticipant || {}), [currentAdminKey]: 0 };
+for (const aliasKey of selfAliases) {
+if (aliasKey in nextUnreadByP) nextUnreadByP[aliasKey] = 0;
+}
 const nextUnreadByRole = {
 ...(prevRoom.unreadCountByRole || { admin: 0, renter: 0 }),
 ...(contact.roomType === "admin_renter" ? { admin: 0 } : {}),
@@ -10666,8 +11207,9 @@ if ((!text && !attachment?.url) || !state.session || !contact || !contact.roomId
 const roomId = contact.roomId;
 const nowMs = Date.now();
 const currentAdminKey = getCurrentAdminChatKey();
-const adminName = String(state.session.name || state.session.username || "Admin").trim();
-const adminId = String(state.session.userId || state.session.id || state.session.username || "admin").trim();
+const matchedSelf = (state.users || []).find((u) => isSameUserAccount(state.session, u));
+const adminName = String(matchedSelf?.name || state.session.name || state.session.username || "Admin").trim();
+const adminId = String(matchedSelf?.uniqueId || matchedSelf?.userId || state.session.userId || state.session.id || state.session.username || "admin").trim();
 const msgId = `msg_${nowMs}_${Math.random().toString(36).slice(2, 7)}`;
 
 const msgPayload = {
@@ -11729,9 +12271,12 @@ receiptQrUrl: "",
 receiptWhatsAppMenuOpen: false,
 receiptWhatsAppSelected: {},
 headerModal: null,
+profileOpen: false,
+profileSubPage: null,
 profilePanel: null,
 profileFormError: null,
 profileNameDraft: null,
+profilePersonalDraft: null,
 settingsOpen: false,
 createUserMatchedRecord: null,
 deletedUserDocIds: new Set(),
@@ -12470,6 +13015,7 @@ userId: acc.userId,
 name: acc.name,
 username: acc.username,
 email: acc.email || "",
+mobile: acc.mobile || "",
 role: "admin",
 loggedInAtMs: Date.now(),
 sessionToken,
@@ -12512,6 +13058,9 @@ state.confirmDeleteAction = null;
 state.confirmDeleteBill = null;
 state.headerModal = null;
 state.settingsOpen = false;
+state.profileOpen = false;
+state.profileSubPage = null;
+state.profilePersonalDraft = null;
 state.profilePopoverOpen = false;
 state.plusMenuOpen = false;
 state.selectedPropertyId = null;
@@ -12531,6 +13080,9 @@ state.confirmDeleteAction = null;
 state.confirmDeleteBill = null;
 state.headerModal = null;
 state.settingsOpen = false;
+state.profileOpen = false;
+state.profileSubPage = null;
+state.profilePersonalDraft = null;
 state.selectedFlatId = null;
 state.editingBill = null;
 state.receiptBill = null;
@@ -12551,6 +13103,9 @@ state.confirmDeleteAction = null;
 state.confirmDeleteBill = null;
 state.headerModal = null;
 state.settingsOpen = false;
+state.profileOpen = false;
+state.profileSubPage = null;
+state.profilePersonalDraft = null;
 state.selectedFlatId = null;
 state.editingBill = null;
 state.receiptBill = null;
@@ -12569,6 +13124,9 @@ state.confirmDeleteAction = null;
 state.confirmDeleteBill = null;
 state.headerModal = null;
 state.settingsOpen = false;
+state.profileOpen = false;
+state.profileSubPage = null;
+state.profilePersonalDraft = null;
 state.profilePopoverOpen = false;
 state.plusMenuOpen = false;
 state.selectedPropertyId = null;
@@ -12629,6 +13187,9 @@ return { ok: false, error: "Email ID is already registered with another account.
 }
 normalizedUpdates.email = cleanedEmail;
 }
+if (normalizedUpdates.mobile !== undefined) {
+normalizedUpdates.mobile = String(normalizedUpdates.mobile || "").trim();
+}
 await updateFirebaseUser(targetId, normalizedUpdates);
 state.users = state.users.map((u) => (u.id === targetId ? { ...u, ...normalizedUpdates } : u));
 saveLocalFallback(STORAGE_KEYS.LOCAL_USERS, state.users);
@@ -12637,6 +13198,7 @@ state.session = {
 name: normalizedUpdates.name || state.session.name,
 username: normalizedUpdates.username ? normalizedUpdates.username : state.session.username,
 email: normalizedUpdates.email !== undefined ? normalizedUpdates.email : state.session.email || "",
+mobile: normalizedUpdates.mobile !== undefined ? normalizedUpdates.mobile : state.session.mobile || "",
 };
 persistSession(state.session);
 showToast("Admin profile updated in Firebase.");
@@ -12702,23 +13264,15 @@ return {
 privateChatOpen: Boolean(state.privateChat?.open),
 headerModal: state.headerModal || null,
 settingsOpen: Boolean(state.settingsOpen),
-profilePopoverOpen: Boolean(state.profilePopoverOpen),
+profileOpen: Boolean(state.profileOpen),
+profilePopoverOpen: false,
 };
 }
 function resolveInlineMainViewMode(snapshot = getNavStateSnapshot()) {
-if (snapshot.settingsOpen) return "settings";
-if (snapshot.headerModal === "notifications") return "alerts";
-if (snapshot.headerModal === "expenses" || snapshot.headerModal === "landFd") return "land";
-return null;
+return resolveInlineMainViewModePure(snapshot);
 }
 function resolveActiveNavKey(snapshot = getNavStateSnapshot()) {
-if (snapshot.profilePopoverOpen || snapshot.headerModal === "profile") return "profile";
-if (snapshot.settingsOpen) return "settings";
-if (snapshot.headerModal && ["addNew", "addProperty", "addFlat", "addRenter", "editProperty"].includes(snapshot.headerModal)) return "add";
-if (snapshot.headerModal === "notifications") return "alerts";
-if (snapshot.headerModal === "expenses" || snapshot.headerModal === "landFd") return "land";
-if (snapshot.privateChatOpen) return "chat";
-return "home";
+return resolveActiveNavKeyPure(snapshot);
 }
 function renderNavBadgeHtml(itemKey, unreadMsgs, unreadNotifs) {
 if (itemKey === "chat") {
@@ -12773,10 +13327,9 @@ ${iconHtml("search", "h-4 w-4 text-sky-400 shrink-0")}
 <nav aria-label="Desktop Navigation" data-testid="desktop-nav-bar" class="kh-desktop-nav-icons kh-topbar-nav-rail shrink-0">
 ${KIRAYAHUB_DESKTOP_NAV_ITEMS.map((item) => {
 const isActive = activeNav === item.key;
-const isProfile = item.key === "profile";
 return `
 <div class="kh-top-nav-item-wrap">
-<button type="button" data-nav="${item.key}" data-testid="desktop-nav-${item.key}" aria-label="${esc(item.desktopTitle)}" ${isProfile ? `aria-expanded="${Boolean(state.profilePopoverOpen)}" aria-haspopup="dialog"` : `aria-pressed="${isActive}"`} class="kh-top-nav-circle ${isActive ? "is-active" : ""}">
+<button type="button" data-nav="${item.key}" data-testid="desktop-nav-${item.key}" aria-label="${esc(item.desktopTitle)}" aria-pressed="${isActive}" class="kh-top-nav-circle ${isActive ? "is-active" : ""}">
 ${iconHtml(item.icon, `h-[18px] w-[18px] ${isActive ? "text-white" : item.iconTone}`)}
 ${renderNavBadgeHtml(item.key, unreadMsgs, unreadNotifs)}
 </button>
@@ -12789,39 +13342,7 @@ ${renderNavBadgeHtml(item.key, unreadMsgs, unreadNotifs)}
 </header>`;
 }
 function renderAdminProfilePopover() {
-if (!state.profilePopoverOpen || !state.session) return "";
-const adminAccount = state.users.find(
-(u) => u.username.toLowerCase() === String(state.session?.username || "").toLowerCase()
-);
-const fullName = String(state.session.name || "Admin").trim();
-const username = String(state.session.username || "admin").trim();
-const roleRaw = String(state.session.role || "admin").trim();
-const roleLabel = roleRaw.charAt(0).toUpperCase() + roleRaw.slice(1).toLowerCase();
-const email = String(adminAccount?.email || state.session.email || "").trim();
-const initials = fullName.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase() || "").join("") || "A";
-return `
-<div id="kh-profile-popover" role="dialog" aria-label="Admin Profile Menu" data-testid="profile-popover" class="kh-profile-popover w-72 max-w-[calc(100vw-1.5rem)] rounded-2xl border border-white/20 bg-slate-950/92 backdrop-blur-2xl p-2 shadow-[0_24px_60px_rgba(2,6,23,0.72)] text-white">
-<div class="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.04] p-3">
-<div class="h-11 w-11 rounded-xl bg-gradient-to-br from-[#007BFF] to-[#1d4ed8] border border-white/20 flex items-center justify-center font-extrabold text-sm text-white shrink-0 shadow">${esc(initials)}</div>
-<div class="min-w-0 flex-1">
-<div class="text-sm font-bold text-white truncate">${esc(fullName)}</div>
-<div class="text-[11px] font-mono text-sky-300 truncate">@${esc(username)} · ${esc(roleLabel)}</div>
-${email ? `<div class="text-[11px] text-slate-400 truncate mt-0.5">${esc(email)}</div>` : `<div class="text-[11px] text-slate-400 truncate mt-0.5">ID: ${esc(state.session.userId || "ADM")}</div>`}
-</div>
-</div>
-<div class="mt-1.5 space-y-1">
-<button type="button" data-open-modal="profile" data-testid="profile-popover-manage" class="kh-profile-pop-btn w-full flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs font-semibold text-white transition cursor-pointer">
-<span class="h-7 w-7 rounded-lg bg-cyan-500/20 text-cyan-400 flex items-center justify-center shrink-0">${iconHtml("user-cog", "h-4 w-4")}</span>
-<span class="flex-1 truncate">Full Profile &amp; Theme</span>
-${iconHtml("chevron-right", "h-3.5 w-3.5 text-slate-400")}
-</button>
-<div class="my-1 border-t border-white/10"></div>
-<button type="button" data-action="logout" data-testid="profile-popover-logout" class="w-full flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs font-semibold text-rose-400 hover:bg-rose-500/20 hover:text-rose-200 transition cursor-pointer">
-<span class="h-7 w-7 rounded-lg bg-rose-500/20 text-rose-400 flex items-center justify-center shrink-0">${iconHtml("log-out", "h-4 w-4")}</span>
-<span class="flex-1 truncate">Sign Out</span>
-</button>
-</div>
-</div>`;
+return "";
 }
 function renderMobileBottomNav() {
 const unreadMsgs = getPrivateChatTotalUnread();
@@ -16822,6 +17343,15 @@ const allContacts = buildPrivateChatDirectory();
 const activeContact = state.privateChat.activeContactId
 ? allContacts.find((c) => c.id === state.privateChat.activeContactId) || state.privateChat.activeContactSnapshot
 : null;
+if (activeContact && activeContact.roomId) {
+state.privateChat.activeContactSnapshot = activeContact;
+if (state.privateChat.activeRoomId !== activeContact.roomId) {
+state.privateChat.activeRoomId = activeContact.roomId;
+subscribeFirebasePrivateChatMessages(activeContact.roomId);
+} else if (!state.privateChat.unsubRoomMessages) {
+subscribeFirebasePrivateChatMessages(activeContact.roomId);
+}
+}
 
 let screenBodyHtml = "";
 if (!activeContact) {
@@ -16899,12 +17429,13 @@ ${iconHtml("chevron-up", "h-3 w-3")}
 </div>
 ${grp.messages
 .map((msg) => {
+const isSentBySelf = isMessageFromCurrentAdmin(msg, currentAdminKey);
 const isMine = activeContact.roomType === "admin_renter"
 ? msg.senderRole === "admin"
-: msg.senderKey === currentAdminKey;
+: isSentBySelf;
 const timeText = formatISTTime(msg.createdAtMs || Date.now(), false);
 const senderLabel = isMine
-? msg.senderKey === currentAdminKey
+? isSentBySelf
 ? "You"
 : msg.senderName || "Admin"
 : msg.senderName || activeContact.name;
@@ -16916,7 +17447,7 @@ return `
 ${
 !isMine
 ? `<div class="text-[10px] font-bold mb-0.5 ${msg.senderRole === "renter" ? "text-teal-700" : "text-blue-700"}">${esc(senderLabel)}</div>`
-: msg.senderKey !== currentAdminKey
+: !isSentBySelf
 ? `<div class="text-[10px] font-bold mb-0.5 opacity-85">${esc(senderLabel)}</div>`
 : ""
 }
@@ -18159,171 +18690,23 @@ ${properties.map((p) => `<option value="${esc(p.id)}" ${targetProp?.id === p.id 
 <button type="submit" ${properties.length === 0 ? "disabled" : ""} class="w-full h-11 rounded-xl bg-amber-600 hover:bg-amber-500 disabled:opacity-50 font-bold text-white cursor-pointer mt-2">Save Property Changes</button>
 </form>
 </div>`;
-} else if (m === "profile" && state.session) {
-const ap = {
-name: state.session.name,
-username: state.session.username,
-email: state.session.email || "",
-role: state.session.role,
-userId: state.session.userId,
-details: adminAccount || null,
-};
-const authUser = getFirebaseAuth()?.currentUser;
-const adminEmail = String(ap.details?.email || ap.email || authUser?.email || "").trim();
-const initials =
-(ap.name || ap.username || "A")
-.trim()
-.split(/\s+/)
-.filter(Boolean)
-.slice(0, 2)
-.map((part) => part[0]?.toUpperCase() || "")
-.join("") || "A";
-const roleLabel = ap.role
-? ap.role.charAt(0).toUpperCase() + ap.role.slice(1).toLowerCase()
-: "Admin";
-const pp = state.profilePanel;
-const activeBtnCls = "kh-profile-action-active border-[#007BFF] bg-[#007BFF]/15 text-sky-200";
-const idleBtnCls = "border-white/12 bg-white/[0.04] hover:bg-white/[0.09] text-slate-100";
-body = `
-<div class="kh-profile-modal w-full max-w-[496px] rounded-[24px] border border-white/15 bg-[#0b1120] text-white shadow-[0_28px_70px_rgba(2,6,23,0.72)] overflow-hidden my-auto" data-testid="admin-profile-modal">
-<div data-testid="profile-identity-card" class="relative">
-<div aria-hidden="true" class="kh-profile-top-bar h-[3px] w-full bg-gradient-to-r from-[#007BFF] via-sky-400 to-[#FFC107]"></div>
-<div class="kh-profile-cover relative h-[96px] overflow-hidden bg-gradient-to-br from-[#0f172a] via-[#132347] to-[#0b132b] px-6 pt-4">
-<svg aria-hidden="true" class="pointer-events-none absolute inset-0 h-full w-full opacity-[0.14]" xmlns="http://www.w3.org/2000/svg"><defs><pattern id="kh-profile-arch-grid" width="28" height="28" patternUnits="userSpaceOnUse"><path d="M 28 0 L 0 0 0 28" fill="none" stroke="#93c5fd" stroke-width="0.75"/></pattern></defs><rect width="100%" height="100%" fill="url(#kh-profile-arch-grid)"/></svg>
-<div aria-hidden="true" class="pointer-events-none absolute -top-12 right-8 h-36 w-56 rounded-full bg-[#007BFF]/25 blur-2xl"></div>
-<div class="relative z-10 flex items-center justify-between">
-<span class="kh-profile-cover-kicker text-xs font-semibold tracking-wide text-slate-200/90">Admin Profile</span>
-<button type="button" data-action="close-header-modal" aria-label="Close profile" class="kh-profile-close-btn h-8 w-8 rounded-full border border-white/15 bg-white/10 hover:bg-white/20 text-white flex items-center justify-center cursor-pointer transition-colors">${iconHtml("x", "h-4 w-4")}</button>
-</div>
-</div>
-<div class="px-6 pb-5">
-<div class="relative -mt-10 flex items-end justify-between gap-4">
-<div class="relative shrink-0">
-<div class="kh-profile-avatar-ring h-[76px] w-[76px] rounded-[20px] p-[3px] bg-[#0b1120] shadow-[0_12px_28px_rgba(2,6,23,0.45)]">
-<div class="kh-profile-avatar-inner h-full w-full rounded-[17px] bg-gradient-to-br from-[#007BFF] via-[#1d4ed8] to-[#0f172a] border border-white/20 flex items-center justify-center">
-<span class="kh-profile-avatar-text text-2xl font-extrabold tracking-tight text-white select-none">${esc(initials)}</span>
-</div>
-</div>
-<span title="Verified Administrator" class="kh-profile-verified-badge absolute -bottom-1 -right-1 h-6 w-6 rounded-full bg-emerald-500 border-2 border-[#0b1120] text-white flex items-center justify-center shadow-sm">${iconHtml("shield-check", "h-3.5 w-3.5")}</span>
-</div>
-<div class="pb-1 text-right min-w-0">
-<div class="kh-profile-meta-muted text-[11px] font-medium text-slate-400">Account ID</div>
-<div class="kh-profile-id text-xs font-mono tabular-nums font-semibold text-slate-200 truncate">${esc(ap.userId)}</div>
-</div>
-</div>
-<div class="mt-3.5 space-y-1">
-<h2 class="kh-profile-name text-[22px] leading-tight font-bold tracking-tight text-white truncate">${esc(ap.name)}</h2>
-<div class="kh-profile-subline flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-300">
-<span class="font-mono tabular-nums text-sky-300 font-medium">@${esc(ap.username)}</span>
-<span aria-hidden="true" class="text-slate-500">·</span>
-<span>${esc(roleLabel)}</span>
-<span aria-hidden="true" class="text-slate-500">·</span>
-<span class="text-emerald-300 font-medium">Verified Active</span>
-</div>
-<div data-testid="profile-subline-email" class="kh-profile-email-line flex items-center gap-1.5 pt-0.5 text-xs text-slate-300 min-w-0">
-${iconHtml("mail", "h-3.5 w-3.5 shrink-0 text-sky-400")}
-<span class="truncate">${esc(adminEmail || "Not set")}</span>
-</div>
-</div>
-</div>
-</div>
-<div class="px-6 pb-5 space-y-5">
-<div class="space-y-2.5">
-<div class="kh-profile-section-title text-xs font-semibold text-slate-400">Account &amp; Preferences</div>
-<div class="grid grid-cols-2 gap-2.5">
-<button type="button" data-profile-panel="name" data-testid="profile-btn-change-name" class="kh-profile-action-btn h-11 rounded-xl border px-3.5 text-xs font-semibold inline-flex items-center justify-start gap-2.5 cursor-pointer transition-colors whitespace-nowrap ${pp === "name" ? activeBtnCls : idleBtnCls}">${iconHtml("pencil", "h-3.5 w-3.5 shrink-0 text-sky-400")}<span class="truncate">Change Name</span></button>
-<button type="button" data-profile-panel="username" data-testid="profile-btn-change-username" class="kh-profile-action-btn h-11 rounded-xl border px-3.5 text-xs font-semibold inline-flex items-center justify-start gap-2.5 cursor-pointer transition-colors whitespace-nowrap ${pp === "username" ? activeBtnCls : idleBtnCls}">${iconHtml("at-sign", "h-3.5 w-3.5 shrink-0 text-indigo-400")}<span class="truncate">Change Username</span></button>
-<button type="button" data-profile-panel="password" data-testid="profile-btn-change-password" class="kh-profile-action-btn h-11 rounded-xl border px-3.5 text-xs font-semibold inline-flex items-center justify-start gap-2.5 cursor-pointer transition-colors whitespace-nowrap ${pp === "password" ? activeBtnCls : idleBtnCls}">${iconHtml("key-round", "h-3.5 w-3.5 shrink-0 text-amber-400")}<span class="truncate">Change Password</span></button>
-<button type="button" data-profile-panel="theme" data-testid="profile-btn-change-theme" class="kh-profile-action-btn h-11 rounded-xl border px-3.5 text-xs font-semibold inline-flex items-center justify-start gap-2.5 cursor-pointer transition-colors whitespace-nowrap ${pp === "theme" ? activeBtnCls : idleBtnCls}">${iconHtml("palette", "h-3.5 w-3.5 shrink-0 text-cyan-400")}<span class="truncate">Change Theme</span></button>
-</div>
-</div>
-${
-pp === "name"
-? `<form id="kh-prof-name-form" class="kh-profile-inline-panel rounded-2xl border border-white/12 bg-slate-950/75 p-4 space-y-3" novalidate>
-<div>
-<label for="kh-prof-name-input" class="block text-xs font-semibold text-slate-200 mb-1.5">Update Full Name *</label>
-<input id="kh-prof-name-input" type="text" required value="${esc(state.profileNameDraft ? state.profileNameDraft.name : ap.name)}" placeholder="Enter new full name" class="w-full h-10 rounded-xl border border-white/15 bg-slate-900 px-3.5 text-xs text-white outline-none focus:border-[#007BFF]" />
-</div>
-<div>
-<label for="kh-prof-email-input" class="block text-xs font-semibold text-slate-200 mb-1.5">Email ID <span class="text-rose-400">*</span> <span class="kh-profile-required-tag text-[10px] font-medium text-amber-300">(Required)</span></label>
-<input id="kh-prof-email-input" type="email" required value="${esc(state.profileNameDraft ? state.profileNameDraft.email : adminEmail)}" placeholder="Enter email ID (e.g. name@gmail.com)" data-testid="profile-email-input" class="w-full h-10 rounded-xl border border-white/15 bg-slate-900 px-3.5 text-xs text-white outline-none focus:border-[#007BFF]" />
-</div>
-${state.profileFormError ? `<p data-testid="profile-form-error" class="text-xs text-rose-400">${esc(state.profileFormError)}</p>` : ""}
-<div class="flex items-center gap-2"><button type="submit" data-testid="profile-save-name-email-btn" class="flex-1 h-10 rounded-xl bg-[#007BFF] hover:bg-blue-600 text-xs font-bold text-white cursor-pointer">Save Name &amp; Email</button><button type="button" data-profile-panel="" class="h-10 px-4 rounded-xl border border-white/12 bg-white/5 hover:bg-white/12 text-xs font-semibold text-slate-200 cursor-pointer">Cancel</button></div>
-</form>`
-: ""
-}
-${
-pp === "username"
-? `<form id="kh-prof-user-form" class="kh-profile-inline-panel rounded-2xl border border-white/12 bg-slate-950/75 p-4 space-y-3">
-<label class="block text-xs font-semibold text-slate-200">Update Login Username</label>
-<input id="kh-prof-user-input" type="text" value="${esc(ap.username)}" placeholder="Enter new username" class="w-full h-10 rounded-xl border border-white/15 bg-slate-900 px-3.5 text-xs font-mono text-white outline-none focus:border-[#007BFF]" />
-${state.profileFormError ? `<p class="text-xs text-rose-400">${esc(state.profileFormError)}</p>` : ""}
-<div class="flex items-center gap-2"><button type="submit" class="flex-1 h-10 rounded-xl bg-[#007BFF] hover:bg-blue-600 text-xs font-bold text-white cursor-pointer">Save Username</button><button type="button" data-profile-panel="" class="h-10 px-4 rounded-xl border border-white/12 bg-white/5 hover:bg-white/12 text-xs font-semibold text-slate-200 cursor-pointer">Cancel</button></div>
-</form>`
-: ""
-}
-${
-pp === "password"
-? `<form id="kh-prof-pass-form" class="kh-profile-inline-panel rounded-2xl border border-white/12 bg-slate-950/75 p-4 space-y-3">
-<label class="block text-xs font-semibold text-slate-200">Update Account Password</label>
-<input id="kh-prof-pass1" type="password" placeholder="New password" class="w-full h-10 rounded-xl border border-white/15 bg-slate-900 px-3.5 text-xs text-white outline-none focus:border-[#007BFF]" />
-<input id="kh-prof-pass2" type="password" placeholder="Confirm new password" class="w-full h-10 rounded-xl border border-white/15 bg-slate-900 px-3.5 text-xs text-white outline-none focus:border-[#007BFF]" />
-${state.profileFormError ? `<p class="text-xs text-rose-400">${esc(state.profileFormError)}</p>` : ""}
-<div class="flex items-center gap-2"><button type="submit" class="flex-1 h-10 rounded-xl bg-[#007BFF] hover:bg-blue-600 text-xs font-bold text-white cursor-pointer">Save Password</button><button type="button" data-profile-panel="" class="h-10 px-4 rounded-xl border border-white/12 bg-white/5 hover:bg-white/12 text-xs font-semibold text-slate-200 cursor-pointer">Cancel</button></div>
-</form>`
-: ""
-}
-${
-pp === "theme"
-? `<div class="kh-profile-inline-panel rounded-2xl border border-white/12 bg-slate-950/75 p-4 space-y-3">
-<div class="text-xs font-semibold text-slate-200">Appearance Mode</div>
-<div class="grid grid-cols-3 gap-2">
-${[
-["dark", "Dark Mode", "moon"],
-["light", "White Mode", "sun"],
-["system", "System Default", "monitor"],
-]
-.map(([id, lbl, ic]) => {
-const sel = id === state.activeTheme;
-return `<button type="button" data-theme-option="${id}" data-testid="theme-option-${id}" class="kh-profile-theme-btn relative flex flex-col items-center justify-center gap-1.5 rounded-xl border px-2 py-3 text-center text-xs font-semibold cursor-pointer transition-colors ${sel ? "kh-profile-theme-selected border-[#007BFF] bg-[#007BFF]/18 text-white" : "border-white/12 bg-white/[0.04] hover:bg-white/[0.09] text-slate-300"}">${iconHtml(ic, "h-4 w-4 shrink-0")}<span class="leading-tight whitespace-nowrap">${lbl}</span>${sel ? iconHtml("check", "absolute top-1.5 right-1.5 h-3.5 w-3.5 text-sky-400") : ""}</button>`;
-})
-.join("")}
-</div>
-</div>`
-: ""
-}
-</div>
-<div class="kh-profile-footer flex items-center justify-between gap-3 border-t border-white/10 bg-white/[0.02] px-6 py-3.5">
-<span class="kh-profile-footer-note text-xs text-slate-400 truncate">Signed in as <span class="font-medium text-slate-200">@${esc(ap.username)}</span></span>
-<button type="button" data-action="logout" data-testid="profile-btn-logout" class="kh-profile-logout-btn h-10 px-4 rounded-xl border border-rose-500/35 bg-rose-500/15 hover:bg-rose-600 text-xs font-semibold text-rose-200 hover:text-white inline-flex items-center justify-center gap-2 cursor-pointer transition-colors whitespace-nowrap shrink-0">${iconHtml("log-out", "h-3.5 w-3.5")}<span>Logout</span></button>
-</div>
-</div>`;
 }
 if (!body) return "";
 return `<div class="kh-header-modal-backdrop fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-slate-950/80 backdrop-blur-md p-4 pb-28 sm:pb-4 overflow-y-auto" role="dialog" aria-modal="true">${body}</div>`;
 }
-function renderSettingsModal() {
-if (!state.settingsOpen) return "";
-const tabs = [
-["createUser", "Create User ID", "user-plus"],
-["registerUser", "Register User", "users"],
-["backgroundPhoto", "Background Photo", "image"],
-["deleteCenter", "Delete Center", "trash-2"],
-];
-const tab = tabs.some(([k]) => k === state.settingsTab) ? state.settingsTab : "createUser";
+function renderSettingsTabContent(tab, opts = {}) {
+const fromProfile = Boolean(opts.fromProfile);
 const users = state.users;
 const props = sortPropertiesByName(state.workspace.properties);
 const flats = state.workspace.flats;
-let content = "";
 if (tab === "createUser") {
 const cuRole = state.createUserRole || "renter";
 const showCuRenterFields = isRenterCreateUserRole(cuRole);
 const isRolePermRole = cuRole === "viewer" || cuRole === "manager";
 const suggestedId = generateNextUserId(users, cuRole);
-content = `
+return `
 <form id="kh-create-user-form" class="space-y-4 max-w-2xl mx-auto" novalidate>
-<div class="flex items-center justify-between"><h3 class="text-base font-bold text-white">Create User ID (Firebase Firestore)</h3><span class="rounded-lg border border-amber-400/35 bg-amber-500/15 px-2.5 py-1 text-[11px] font-bold text-amber-200">Firebase Module</span></div>
+<div class="flex items-center justify-between gap-2"><h3 class="text-base font-bold text-white">Create User ID (Firebase Firestore)</h3><span class="rounded-lg border border-amber-400/35 bg-amber-500/15 px-2.5 py-1 text-[11px] font-bold text-amber-200">Firebase Module</span></div>
 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-sm">
 <div class="sm:col-span-2">
 <label for="kh-cu-userid" class="block text-xs text-slate-300 mb-1">Auto-Generated User ID * <span id="kh-cu-prefix-hint" class="font-mono text-sky-300">(${esc(ROLE_PREFIX_MAP[cuRole] || "RNT")}-####)</span></label>
@@ -18346,9 +18729,17 @@ ${iconHtml("shield-check", "h-4 w-4 shrink-0 text-sky-300")}
 </div>
 </div>
 <div id="kh-cu-error" data-testid="create-user-error">${state.createUserError ? `<div class="rounded-xl border border-rose-400/40 bg-rose-500/15 px-3.5 py-2 text-xs font-semibold text-rose-200">${esc(state.createUserError)}</div>` : ""}</div>
-<button type="submit" data-testid="create-user-submit-btn" class="w-full h-11 rounded-xl bg-[#007BFF] hover:bg-blue-500 font-bold text-sm text-white transition cursor-pointer">Create User ID in Firebase</button>
+${
+fromProfile
+? `<div class="flex items-center justify-end gap-3 pt-3 border-t border-white/10">
+<button type="button" data-profile-back="true" data-testid="profile-subpage-cancel-btn" class="kh-profile-cancel-btn h-11 sm:h-10 px-4 rounded-xl text-sm font-semibold cursor-pointer">Cancel</button>
+<button type="submit" data-testid="create-user-submit-btn" class="kh-profile-primary-btn h-11 sm:h-10 px-5 rounded-xl bg-[#007BFF] hover:bg-blue-600 font-bold text-sm text-white transition cursor-pointer">Create User ID in Firebase</button>
+</div>`
+: `<button type="submit" data-testid="create-user-submit-btn" class="w-full h-11 rounded-xl bg-[#007BFF] hover:bg-blue-500 font-bold text-sm text-white transition cursor-pointer">Create User ID in Firebase</button>`
+}
 </form>`;
-} else if (tab === "registerUser") {
+}
+if (tab === "registerUser") {
 const q = state.registerUserSearch.trim().toLowerCase();
 const rf = state.registerRoleFilter;
 const filtered = users.filter((u) => {
@@ -18356,7 +18747,7 @@ if (rf === "blocked") { if (!u.isBlocked) return false; } else { if (u.isBlocked
 if (!q) return true;
 return [u.name, u.userId, u.username, u.uniqueId, u.renterId, u.aadhaar, u.mobile, u.assignedFlat, u.assignedProperty, ...(Array.isArray(u.activeFlats) ? u.activeFlats : [])].some((v) => String(v || "").toLowerCase().includes(q));
 });
-content = `
+return `
 <div class="space-y-4">
 <div class="relative flex-1 min-w-0">
 ${iconHtml("search", "pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400")}
@@ -18402,25 +18793,31 @@ ${isSelfAccount ? "" : `<button type="button" data-delete-user="${esc(u.id)}" da
 .join("") || `<p class="col-span-full text-center text-sm text-slate-400 py-8">No registered users found in this filter.</p>`
 }
 </div>
+${fromProfile ? `<div class="flex justify-end pt-3 border-t border-white/10"><button type="button" data-profile-back="true" data-testid="profile-subpage-cancel-btn" class="kh-profile-cancel-btn h-11 sm:h-10 px-4 rounded-xl text-sm font-semibold cursor-pointer">Cancel</button></div>` : ""}
 </div>`;
-} else if (tab === "backgroundPhoto") {
+}
+if (tab === "backgroundPhoto") {
 const rawUrl = state.draftBgUrl || state.backgroundConfig.imageUrl || DEFAULT_LUXURY_BG_URL;
 const url = buildCacheBustedBgUrl(rawUrl, state.backgroundConfig.updatedAtMs);
 const name = state.draftBgName || state.backgroundConfig.fileName || "luxury_modern_house_hd.jpg";
-content = `
+return `
 <div class="max-w-2xl mx-auto space-y-4">
-<div class="flex items-center justify-between"><h3 class="text-base font-bold text-white">HD Home Background Manager (Global Firebase Sync)</h3><span class="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/40 bg-emerald-500/20 px-2.5 py-1 text-xs font-bold text-emerald-200">${iconHtml("lock", "h-3.5 w-3.5")}<span>Full HD Uncompressed Sync</span></span></div>
+<div class="flex items-center justify-between gap-2"><h3 class="text-base font-bold text-white">HD Home Background Manager (Global Firebase Sync)</h3><span class="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/40 bg-emerald-500/20 px-2.5 py-1 text-xs font-bold text-emerald-200">${iconHtml("lock", "h-3.5 w-3.5")}<span>Full HD Uncompressed Sync</span></span></div>
 <div class="relative rounded-2xl overflow-hidden border border-white/20 h-56 bg-slate-950"><img src="${esc(url)}" alt="Active HD Home Background Preview" class="h-full w-full object-cover" data-testid="settings-bg-preview" /><div class="absolute bottom-3 left-3 rounded-lg bg-slate-950/75 backdrop-blur-md px-3 py-1 text-xs font-mono text-white">${esc(name)}</div></div>
 <div class="flex flex-wrap items-center gap-3">
 <label class="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 hover:bg-white/20 px-4 py-2.5 text-xs font-bold text-white cursor-pointer transition">${iconHtml("upload", "h-4 w-4")}<span>Upload Full HD Image</span><input id="kh-bg-upload" type="file" accept="image/*" class="hidden" /></label>
 <button type="button" data-action="reset-bg" class="inline-flex items-center gap-1.5 rounded-xl border border-rose-400/40 bg-rose-500/20 hover:bg-rose-500/30 px-4 py-2.5 text-xs font-bold text-rose-200 cursor-pointer">${iconHtml("trash-2", "h-4 w-4")}<span>Delete</span></button>
-<button type="button" data-action="save-bg" class="ml-auto inline-flex items-center gap-1.5 rounded-xl bg-[#007BFF] hover:bg-blue-500 px-4 py-2.5 text-xs font-bold text-white cursor-pointer">${iconHtml("check-circle-2", "h-4 w-4")}<span>Save &amp; Apply HD Home Background</span></button>
+<div class="ml-auto flex items-center gap-2">
+${fromProfile ? `<button type="button" data-profile-back="true" data-testid="profile-subpage-cancel-btn" class="kh-profile-cancel-btn h-11 sm:h-10 px-4 rounded-xl text-sm font-semibold cursor-pointer">Cancel</button>` : ""}
+<button type="button" data-action="save-bg" class="kh-profile-primary-btn inline-flex items-center gap-1.5 rounded-xl bg-[#007BFF] hover:bg-blue-600 px-4 h-11 sm:h-10 text-xs font-bold text-white cursor-pointer">${iconHtml("check-circle-2", "h-4 w-4")}<span>Save &amp; Apply HD Home Background</span></button>
+</div>
 </div>
 </div>`;
-} else if (tab === "deleteCenter") {
-content = `
+}
+return `
+<div class="space-y-4">
 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-<div class="rounded-2xl border border-rose-500/40 bg-rose-950/30 p-5 space-y-4">
+<div class="kh-delete-prop-card rounded-2xl border border-rose-500/40 bg-rose-950/30 p-5 space-y-4">
 <div class="flex items-center gap-2 text-rose-300 font-extrabold text-sm">${iconHtml("alert-triangle", "h-5 w-5")}<span>Option A: Delete Entire Property (Full Cascade)</span></div>
 <p class="text-xs text-rose-100/80">Permanently deletes the Property, ALL linked Flats, ALL active &amp; past Renters, ALL Bills/Expenses, Unique IDs, Firebase docs, and Google Drive files.</p>
 <select id="kh-del-prop-select" class="w-full h-10 rounded-xl border border-rose-400/40 bg-slate-950 px-3 text-sm text-white">
@@ -18429,7 +18826,7 @@ ${props.map((p) => `<option value="${esc(p.id)}" ${state.deletePropId === p.id ?
 </select>
 <button type="button" ${!state.deletePropId ? "disabled" : ""} data-action="ask-del-prop" data-testid="delete-prop-btn" class="w-full h-10 rounded-xl bg-rose-600/85 hover:bg-rose-600 disabled:opacity-40 text-xs font-bold text-white cursor-pointer">Delete Entire Property</button>
 </div>
-<div class="rounded-2xl border border-amber-500/40 bg-amber-950/25 p-5 space-y-4">
+<div class="kh-delete-flat-card rounded-2xl border border-amber-500/40 bg-amber-950/25 p-5 space-y-4">
 <div class="flex items-center gap-2 text-amber-300 font-extrabold text-sm">${iconHtml("alert-triangle", "h-5 w-5")}<span>Option B: Delete Single Flat (Full Cascade)</span></div>
 <p class="text-xs text-amber-100/80">Permanently deletes the Flat, ALL active &amp; past Renters who lived in it, their Unique IDs, Bills, Firebase docs, and Google Drive photos.</p>
 <select id="kh-del-flat-select" class="w-full h-10 rounded-xl border border-amber-400/40 bg-slate-950 px-3 text-sm text-white">
@@ -18438,8 +18835,20 @@ ${flats.map((f) => { const p = props.find((pr) => pr.id === f.propertyId); retur
 </select>
 <button type="button" ${!state.deleteFlatId ? "disabled" : ""} data-action="ask-del-flat" data-testid="delete-flat-btn" class="w-full h-10 rounded-xl bg-amber-600/85 hover:bg-amber-600 disabled:opacity-40 text-xs font-bold text-white cursor-pointer">Delete Single Flat</button>
 </div>
+</div>
+${fromProfile ? `<div class="flex justify-end pt-3 border-t border-white/10"><button type="button" data-profile-back="true" data-testid="profile-subpage-cancel-btn" class="kh-profile-cancel-btn h-11 sm:h-10 px-4 rounded-xl text-sm font-semibold cursor-pointer">Cancel</button></div>` : ""}
 </div>`;
 }
+function renderSettingsModal() {
+if (!state.settingsOpen) return "";
+const tabs = [
+["createUser", "Create User ID", "user-plus"],
+["registerUser", "Register User", "users"],
+["backgroundPhoto", "Background Photo", "image"],
+["deleteCenter", "Delete Center", "trash-2"],
+];
+const tab = tabs.some(([k]) => k === state.settingsTab) ? state.settingsTab : "createUser";
+const content = renderSettingsTabContent(tab, { fromProfile: false });
 return `
 <div role="region" aria-label="KirayaHub Settings" data-testid="settings-modal" class="kh-inline-panel-section w-full">
 <div class="kh-inline-panel-card w-full bg-slate-900 text-white overflow-hidden">
@@ -18449,6 +18858,183 @@ ${tabs.map(([k, lbl, ic]) => `<button type="button" data-settings-tab="${k}" dat
 <div class="kh-inline-panel-body p-3.5 sm:p-6 pb-28 sm:pb-8">${content}</div>
 </div>
 </div>`;
+}
+function renderInlineProfileSection() {
+if (!state.profileOpen || !state.session) return "";
+const adminAccount =
+state.users.find((u) => u.id === state.session?.id) ||
+state.users.find((u) => u.username.toLowerCase() === String(state.session?.username || "").toLowerCase()) ||
+null;
+const info = buildProfileIdentitySummary(state.session, adminAccount);
+const sub = state.profileSubPage && VALID_PROFILE_SUBPAGES.has(state.profileSubPage) ? state.profileSubPage : null;
+if (!sub) {
+return `
+<section role="region" aria-label="Profile &amp; Settings" data-testid="profile-settings-view" class="kh-inline-panel-section w-full">
+<div class="kh-inline-panel-card kh-profile-page-canvas w-full overflow-hidden">
+<div class="kh-inline-panel-body px-3.5 sm:px-6 py-5 sm:py-7 pb-28 sm:pb-10">
+<div class="mx-auto max-w-5xl space-y-6">
+<div class="kh-profile-hero-card" data-testid="profile-identity-card">
+<div class="kh-profile-banner px-5 sm:px-7 py-5 sm:py-6 flex items-center justify-between">
+<h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-white">Profile &amp; Settings</h1>
+</div>
+<div class="kh-profile-userbar px-5 sm:px-7 py-4 sm:py-5 flex items-center gap-4">
+<div class="relative shrink-0 mr-1">
+<div class="kh-profile-avatar-circle h-16 w-16 rounded-2xl flex items-center justify-center font-extrabold text-[22px] tracking-tight select-none">
+<span>${esc(info.initials)}</span>
+</div>
+<span title="Verified Active" aria-hidden="true" class="kh-profile-avatar-badge absolute -bottom-1.5 -right-1.5 h-7 w-7 rounded-full flex items-center justify-center">
+${iconHtml("shield-check", "h-4 w-4")}
+</span>
+</div>
+<div class="min-w-0 flex-1">
+<h2 class="kh-profile-userbar-name text-lg sm:text-xl font-bold tracking-tight truncate">${esc(info.name)}</h2>
+<div class="kh-profile-userbar-meta mt-0.5 text-xs sm:text-sm font-medium flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+<span>${esc(info.detailsPrefix)}</span>
+<span class="kh-profile-userbar-verified font-semibold inline-flex items-center gap-1.5 whitespace-nowrap"><span aria-hidden="true" class="kh-profile-userbar-meta">•</span><span>${esc(info.statusText)}</span></span>
+</div>
+</div>
+</div>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5" data-testid="profile-menu-grid">
+${PROFILE_MENU_COLUMNS.map((col) => `
+<div class="kh-profile-menu-card flex flex-col" data-testid="profile-col-${esc(col.key)}">
+<div class="kh-profile-menu-heading px-5 pt-4 pb-2.5 text-[11px] font-bold uppercase tracking-[0.09em]">${esc(col.heading)}</div>
+<div class="kh-profile-menu-list flex flex-col">
+${col.items.map((item) => `
+<button type="button" data-profile-subpage="${esc(item.key)}" data-testid="profile-menu-item-${esc(item.key)}" class="kh-profile-menu-row w-full min-h-[54px] px-5 py-3 flex items-center gap-3.5 text-left transition-colors cursor-pointer">
+<span class="h-9 w-9 rounded-xl ${item.bgClass} flex items-center justify-center shrink-0">
+${iconHtml(item.icon, `h-[18px] w-[18px] ${item.iconClass}`)}
+</span>
+<span class="flex-1 text-sm font-semibold truncate">${esc(item.label)}</span>
+${iconHtml("chevron-right", "kh-profile-row-chevron h-4 w-4 shrink-0")}
+</button>`).join("")}
+</div>
+</div>`).join("")}
+</div>
+<div class="pt-2 flex justify-center">
+<button type="button" data-action="logout" data-testid="profile-btn-logout" class="kh-profile-logout-solid h-11 px-7 rounded-xl text-sm font-bold inline-flex items-center justify-center gap-2 shadow-sm transition-colors cursor-pointer">
+${iconHtml("log-out", "h-4 w-4")}
+<span>Log Out This Device</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+</section>`;
+}
+const subTitle = getProfileSubPageTitle(sub);
+const wideSub = sub === "registerUser" || sub === "deleteCenter";
+let subBody = "";
+if (sub === "personalDetails") {
+const draft = state.profilePersonalDraft || {
+name: info.name,
+username: info.username,
+email: info.email,
+mobile: info.mobile,
+};
+subBody = `
+<form id="kh-prof-personal-form" class="space-y-5" novalidate>
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+<div>
+<label for="kh-prof-name-input" class="block text-xs font-semibold text-slate-300 mb-1.5">Display Name</label>
+<input id="kh-prof-name-input" data-testid="profile-personal-name-input" type="text" required value="${esc(draft.name)}" placeholder="Enter display name" class="w-full h-11 rounded-xl border border-white/15 bg-slate-950 px-3.5 text-sm text-white outline-none focus:border-[#007BFF]" />
+</div>
+<div>
+<label for="kh-prof-personal-username-input" class="block text-xs font-semibold text-slate-300 mb-1.5">Username</label>
+<input id="kh-prof-personal-username-input" data-testid="profile-personal-username-input" type="text" required value="${esc(draft.username)}" placeholder="Enter username" class="w-full h-11 rounded-xl border border-white/15 bg-slate-950 px-3.5 text-sm font-mono text-white outline-none focus:border-[#007BFF]" />
+</div>
+<div>
+<label for="kh-prof-email-input" class="block text-xs font-semibold text-slate-300 mb-1.5">Email ID</label>
+<input id="kh-prof-email-input" data-testid="profile-email-input" type="email" required value="${esc(draft.email)}" placeholder="Enter email ID (e.g. name@gmail.com)" class="w-full h-11 rounded-xl border border-white/15 bg-slate-950 px-3.5 text-sm text-white outline-none focus:border-[#007BFF]" />
+</div>
+<div>
+<label for="kh-prof-mobile-input" class="block text-xs font-semibold text-slate-300 mb-1.5">Mobile No.</label>
+<input id="kh-prof-mobile-input" data-testid="profile-personal-mobile-input" type="tel" inputmode="numeric" value="${esc(draft.mobile)}" placeholder="10-digit mobile number" class="w-full h-11 rounded-xl border border-white/15 bg-slate-950 px-3.5 text-sm font-mono text-white outline-none focus:border-[#007BFF]" />
+</div>
+</div>
+${state.profileFormError ? `<p data-testid="profile-form-error" class="text-xs font-semibold text-rose-400">${esc(state.profileFormError)}</p>` : ""}
+<div class="pt-4 border-t border-white/10 flex items-center justify-end gap-3">
+<button type="button" data-profile-back="true" data-testid="profile-subpage-cancel-btn" class="kh-profile-cancel-btn h-11 sm:h-10 px-4 rounded-xl text-sm font-semibold cursor-pointer">Cancel</button>
+<button type="submit" data-testid="profile-save-details-btn" class="kh-profile-primary-btn h-11 sm:h-10 px-5 rounded-xl bg-blue-600 hover:bg-blue-700 text-sm font-bold text-white cursor-pointer">Save Details</button>
+</div>
+</form>`;
+} else if (sub === "changeUsername") {
+subBody = `
+<form id="kh-prof-user-form" class="space-y-5" novalidate>
+<div>
+<label for="kh-prof-user-input" class="block text-xs font-semibold text-slate-300 mb-1.5">Login Username</label>
+<input id="kh-prof-user-input" data-testid="profile-username-input" type="text" required value="${esc(info.username)}" placeholder="Enter new username" class="w-full h-11 rounded-xl border border-white/15 bg-slate-950 px-3.5 text-sm font-mono text-white outline-none focus:border-[#007BFF]" />
+</div>
+${state.profileFormError ? `<p data-testid="profile-form-error" class="text-xs font-semibold text-rose-400">${esc(state.profileFormError)}</p>` : ""}
+<div class="pt-4 border-t border-white/10 flex items-center justify-end gap-3">
+<button type="button" data-profile-back="true" data-testid="profile-subpage-cancel-btn" class="kh-profile-cancel-btn h-11 sm:h-10 px-4 rounded-xl text-sm font-semibold cursor-pointer">Cancel</button>
+<button type="submit" data-testid="profile-save-username-btn" class="kh-profile-primary-btn h-11 sm:h-10 px-5 rounded-xl bg-blue-600 hover:bg-blue-700 text-sm font-bold text-white cursor-pointer">Save Username</button>
+</div>
+</form>`;
+} else if (sub === "changePassword") {
+subBody = `
+<form id="kh-prof-pass-form" class="space-y-5" novalidate>
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+<div>
+<label for="kh-prof-pass1" class="block text-xs font-semibold text-slate-300 mb-1.5">New Password</label>
+<input id="kh-prof-pass1" data-testid="profile-pass1-input" type="password" required placeholder="Enter new password" class="w-full h-11 rounded-xl border border-white/15 bg-slate-950 px-3.5 text-sm text-white outline-none focus:border-[#007BFF]" />
+</div>
+<div>
+<label for="kh-prof-pass2" class="block text-xs font-semibold text-slate-300 mb-1.5">Confirm New Password</label>
+<input id="kh-prof-pass2" data-testid="profile-pass2-input" type="password" required placeholder="Re-enter new password" class="w-full h-11 rounded-xl border border-white/15 bg-slate-950 px-3.5 text-sm text-white outline-none focus:border-[#007BFF]" />
+</div>
+</div>
+${state.profileFormError ? `<p data-testid="profile-form-error" class="text-xs font-semibold text-rose-400">${esc(state.profileFormError)}</p>` : ""}
+<div class="pt-4 border-t border-white/10 flex items-center justify-end gap-3">
+<button type="button" data-profile-back="true" data-testid="profile-subpage-cancel-btn" class="kh-profile-cancel-btn h-11 sm:h-10 px-4 rounded-xl text-sm font-semibold cursor-pointer">Cancel</button>
+<button type="submit" data-testid="profile-save-password-btn" class="kh-profile-primary-btn h-11 sm:h-10 px-5 rounded-xl bg-blue-600 hover:bg-blue-700 text-sm font-bold text-white cursor-pointer">Save Password</button>
+</div>
+</form>`;
+} else if (sub === "changeTheme") {
+subBody = `
+<div class="space-y-5">
+<div>
+<div class="text-xs font-semibold text-slate-300 mb-3">Appearance Mode</div>
+<div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+${[
+["dark", "Dark Mode", "moon"],
+["light", "White Mode", "sun"],
+["system", "System Default", "monitor"],
+]
+.map(([id, lbl, ic]) => {
+const sel = id === state.activeTheme;
+return `<button type="button" data-theme-option="${id}" data-testid="theme-option-${id}" class="kh-profile-theme-btn relative flex items-center sm:flex-col justify-start sm:justify-center gap-3 sm:gap-2 rounded-xl border px-4 py-4 text-left sm:text-center text-sm font-semibold cursor-pointer transition-colors ${sel ? "kh-profile-theme-selected border-[#007BFF] bg-[#007BFF]/18 text-white" : "border-white/12 bg-white/[0.04] hover:bg-white/[0.09] text-slate-300"}">${iconHtml(ic, "h-5 w-5 shrink-0")}<span class="leading-tight">${lbl}</span>${sel ? iconHtml("check", "sm:absolute sm:top-2.5 sm:right-2.5 ml-auto sm:ml-0 h-4 w-4 text-sky-400") : ""}</button>`;
+})
+.join("")}
+</div>
+</div>
+<div class="pt-4 border-t border-white/10 flex items-center justify-end">
+<button type="button" data-profile-back="true" data-testid="profile-subpage-cancel-btn" class="kh-profile-cancel-btn h-11 sm:h-10 px-4 rounded-xl text-sm font-semibold cursor-pointer">Cancel</button>
+</div>
+</div>`;
+} else {
+subBody = renderSettingsTabContent(sub, { fromProfile: true });
+}
+return `
+<section role="region" aria-label="${esc(subTitle)}" data-testid="profile-subpage-view" data-profile-subpage-active="${esc(sub)}" class="kh-inline-panel-section w-full">
+<div class="kh-inline-panel-card kh-profile-page-canvas w-full overflow-hidden">
+<div class="kh-inline-panel-body px-3.5 sm:px-6 py-5 sm:py-7 pb-28 sm:pb-10">
+<div class="mx-auto ${wideSub ? "max-w-5xl" : "max-w-3xl"}">
+<div class="kh-profile-subcard">
+<div class="kh-profile-subcard-header grid grid-cols-[auto_1fr_auto] items-center gap-1.5 sm:gap-3 px-3 sm:px-6 py-2.5 sm:py-3.5">
+<button type="button" data-profile-back="true" data-testid="profile-back-btn" class="kh-profile-back-btn min-h-[44px] sm:min-h-[38px] px-1.5 sm:px-2.5 -ml-0.5 rounded-lg inline-flex items-center gap-0.5 sm:gap-1 text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap">
+${iconHtml("chevron-left", "h-4 w-4 shrink-0")}
+<span>Profile</span>
+</button>
+<h2 class="text-[15px] sm:text-lg font-bold tracking-tight text-white text-center whitespace-nowrap truncate" data-testid="profile-subpage-title">${esc(subTitle)}</h2>
+<div aria-hidden="true" class="w-[62px] sm:w-[84px]"></div>
+</div>
+<div class="p-4 sm:p-7">${subBody}</div>
+</div>
+</div>
+</div>
+</div>
+</section>`;
 }
 function renderEditUserModal() {
 const eu = state.editingUser;
@@ -20325,11 +20911,12 @@ const activeProp = activeFlat
 : null;
 const isFlatFullScreen = Boolean(activeFlat && activeProp);
 const inlineViewMode = isFlatFullScreen ? null : resolveInlineMainViewMode();
+const inlineViewKey = inlineViewMode === "profile" ? `profile:${state.profileSubPage || "main"}` : (inlineViewMode || "");
 const prevMainEl = document.getElementById("kh-main-content");
-const prevInlineViewMode = prevMainEl ? prevMainEl.getAttribute("data-inline-view-mode") || "" : "";
+const prevInlineViewKey = prevMainEl ? prevMainEl.getAttribute("data-inline-view-key") || prevMainEl.getAttribute("data-inline-view-mode") || "" : "";
 const prevPanelBodyEl = prevMainEl ? prevMainEl.querySelector(".kh-inline-panel-body") : null;
 const preserveMainScroll =
-Boolean(inlineViewMode) && prevInlineViewMode === inlineViewMode && prevPanelBodyEl
+Boolean(inlineViewMode) && prevInlineViewKey === inlineViewKey && prevPanelBodyEl
 ? prevPanelBodyEl.scrollTop
 : 0;
 document.body.style.backgroundColor = isFlatFullScreen || inlineViewMode ? (resolvedTheme === "light" ? "#ffffff" : "#020617") : "#020617";
@@ -20337,6 +20924,8 @@ syncPersistentBackground(isFlatFullScreen || inlineViewMode ? "hidden" : "dashbo
 const sortedProps = sortPropertiesByName(state.workspace.properties);
 const mainHtml = isFlatFullScreen
 ? renderInsideFlatView(activeProp, activeFlat)
+: inlineViewMode === "profile"
+? renderInlineProfileSection()
 : inlineViewMode === "land"
 ? renderLandAndFdModal(sortedProps, state.workspace.bills || [])
 : inlineViewMode === "alerts"
@@ -20367,7 +20956,7 @@ root.innerHTML = `
 <div class="kh-app-shell relative min-h-screen w-full ${inlineViewMode ? "kh-inline-view-shell" : ""} ${isFlatFullScreen ? "kh-flat-shell" : ""} overflow-x-clip ${isFlatFullScreen || inlineViewMode ? (resolvedTheme === "light" ? "theme-light bg-white text-slate-900" : "theme-dark bg-slate-950 text-white") : (resolvedTheme === "light" ? "theme-light text-slate-900" : "theme-dark text-white")}" data-theme="${resolvedTheme}" data-theme-preference="${state.activeTheme}">
 ${isFlatFullScreen ? "" : renderTopHeader(pnl)}
 ${isFlatFullScreen ? "" : renderAdminProfilePopover()}
-<main id="kh-main-content" ${inlineViewMode ? `data-inline-view-mode="${inlineViewMode}"` : ""} class="${isFlatFullScreen ? `w-full max-w-none min-h-screen p-0 m-0 ${resolvedTheme === "light" ? "bg-white text-slate-900" : "bg-slate-950 text-white"}` : inlineViewMode ? "kh-dashboard-main-pad kh-inline-bounded-main w-full max-w-none" : "kh-dashboard-main-pad mx-auto max-w-[1440px] px-4 sm:px-6 pt-5 pb-28"} ${state.accountBlockedModal ? "pointer-events-none select-none" : ""}">${mainHtml}</main>
+<main id="kh-main-content" ${inlineViewMode ? `data-inline-view-mode="${inlineViewMode}" data-inline-view-key="${esc(inlineViewKey)}"` : ""} class="${isFlatFullScreen ? `w-full max-w-none min-h-screen p-0 m-0 ${resolvedTheme === "light" ? "bg-white text-slate-900" : "bg-slate-950 text-white"}` : inlineViewMode ? "kh-dashboard-main-pad kh-inline-bounded-main w-full max-w-none" : "kh-dashboard-main-pad mx-auto max-w-[1440px] px-4 sm:px-6 pt-5 pb-28"} ${state.accountBlockedModal ? "pointer-events-none select-none" : ""}">${mainHtml}</main>
 ${isFlatFullScreen ? "" : renderMobileBottomNav()}
 ${renderHeaderModals()}
 ${renderEditUserModal()}
@@ -20910,6 +21499,10 @@ const navKey = navBtn.getAttribute("data-nav");
 state.plusMenuOpen = false;
 if (navKey === "home") {
 state.profilePopoverOpen = false;
+state.profileOpen = false;
+state.profileSubPage = null;
+state.profilePersonalDraft = null;
+state.profileFormError = null;
 state.settingsOpen = false;
 state.headerModal = null;
 state.selectedFlatId = null;
@@ -20925,13 +21518,15 @@ renderPrivateChatWidget();
 return;
 }
 if (navKey === "profile") {
-state.profilePopoverOpen = !state.profilePopoverOpen;
-state.settingsOpen = false;
-if (state.headerModal === "profile") state.headerModal = null;
+applyProfileNavOpen(state);
 renderApp();
 return;
 }
 state.profilePopoverOpen = false;
+state.profileOpen = false;
+state.profileSubPage = null;
+state.profilePersonalDraft = null;
+state.profileFormError = null;
 if (navKey === "chat") {
 state.headerModal = null;
 state.settingsOpen = false;
@@ -20981,16 +21576,24 @@ return;
 }
 return;
 }
-// Open header modal
+// Open header modal (redirect legacy profile modal trigger to inline Profile & Settings)
 const openModalBtn = target.closest("[data-open-modal]");
 if (openModalBtn) {
 const modal = openModalBtn.getAttribute("data-open-modal");
+if (modal === "profile") {
+applyProfileNavOpen(state);
+renderApp();
+return;
+}
 state.plusMenuOpen = false;
 state.profilePopoverOpen = false;
+state.profileOpen = false;
+state.profileSubPage = null;
 state.headerModal = modal;
 state.profilePanel = null;
 state.profileFormError = null;
 state.profileNameDraft = null;
+state.profilePersonalDraft = null;
 if (modal === "addRenter") {
 state.addRenterUniqueId = "";
 state.addRenterAadhaarMatched = null;
@@ -22484,7 +23087,21 @@ state.graphSelectedId = gb.getAttribute("data-graph-bill");
 renderApp();
 return;
 }
-// Admin profile inline panel toggle
+// Inline Profile & Settings sub-page navigation & strict back button
+const profSubBtn = target.closest("[data-profile-subpage]");
+if (profSubBtn) {
+const nextSub = profSubBtn.getAttribute("data-profile-subpage") || "";
+applyProfileSubPageOpen(state, nextSub);
+renderApp();
+return;
+}
+const profBackBtn = target.closest("[data-profile-back]");
+if (profBackBtn) {
+applyProfileBackNavigation(state);
+renderApp();
+return;
+}
+// Admin profile inline panel toggle (legacy safety)
 const ppBtn = target.closest("[data-profile-panel]");
 if (ppBtn) {
 const next = ppBtn.getAttribute("data-profile-panel") || null;
@@ -22757,6 +23374,10 @@ if (action === "brand-home" || action === "back-to-flats") {
 state.selectedFlatId = null;
 state.headerModal = null;
 state.settingsOpen = false;
+state.profileOpen = false;
+state.profileSubPage = null;
+state.profilePersonalDraft = null;
+state.profileFormError = null;
 state.profilePopoverOpen = false;
 state.editingBill = null;
 state.calcDraft = null;
@@ -27319,20 +27940,37 @@ renderApp();
 return;
 }
 // Admin Profile inline forms
-if (form.id === "kh-prof-name-form") {
+if (form.id === "kh-prof-personal-form" || form.id === "kh-prof-name-form") {
 const name = (document.getElementById("kh-prof-name-input")?.value || "").trim();
+const usernameEl = document.getElementById("kh-prof-personal-username-input");
+const username = usernameEl ? String(usernameEl.value || "").trim().toLowerCase() : String(state.session?.username || "").trim().toLowerCase();
 const email = (document.getElementById("kh-prof-email-input")?.value || "").trim().toLowerCase();
-if (!name) { state.profileNameDraft = { name, email }; state.profileFormError = "Please enter a valid name."; renderApp(); return; }
-if (!email) { state.profileNameDraft = { name, email }; state.profileFormError = "Email ID is required."; renderApp(); return; }
-if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { state.profileNameDraft = { name, email }; state.profileFormError = "Please enter a valid Email ID."; renderApp(); return; }
+const mobileEl = document.getElementById("kh-prof-mobile-input");
+const mobile = mobileEl ? String(mobileEl.value || "").trim() : String(state.session?.mobile || "").trim();
+const validation = validatePersonalDetailsInput({ name, username, email, mobile });
+if (!validation.ok) {
+state.profilePersonalDraft = validation.draft;
+state.profileFormError = validation.error;
+renderApp();
+return;
+}
 const submitBtn = form.querySelector('button[type="submit"]');
 if (submitBtn) submitBtn.disabled = true;
 try {
-const res = await handleUpdateAdminProfile({ name, email });
-if (!res.ok) { state.profileNameDraft = { name, email }; state.profileFormError = res.error; renderApp(); return; }
-state.profileFormError = null;
-state.profileNameDraft = null;
-state.profilePanel = null;
+const payload = {
+name: validation.cleaned.name,
+email: validation.cleaned.email,
+...(usernameEl ? { username: validation.cleaned.username } : {}),
+...(mobileEl ? { mobile: validation.cleaned.mobile } : {}),
+};
+const res = await handleUpdateAdminProfile(payload);
+if (!res.ok) {
+state.profilePersonalDraft = validation.draft;
+state.profileFormError = res.error;
+renderApp();
+return;
+}
+applyProfileBackNavigation(state);
 renderApp();
 } finally {
 if (submitBtn) submitBtn.disabled = false;
@@ -27342,10 +27980,16 @@ return;
 if (form.id === "kh-prof-user-form") {
 const username = (document.getElementById("kh-prof-user-input")?.value || "").trim().toLowerCase();
 if (!username || /\s/.test(username)) { state.profileFormError = "Username cannot be empty or contain spaces."; renderApp(); return; }
+const submitBtn = form.querySelector('button[type="submit"]');
+if (submitBtn) submitBtn.disabled = true;
+try {
 const res = await handleUpdateAdminProfile({ username });
 if (!res.ok) { state.profileFormError = res.error; renderApp(); return; }
-state.profilePanel = null;
+applyProfileBackNavigation(state);
 renderApp();
+} finally {
+if (submitBtn) submitBtn.disabled = false;
+}
 return;
 }
 if (form.id === "kh-prof-pass-form") {
@@ -27353,10 +27997,16 @@ const p1 = document.getElementById("kh-prof-pass1")?.value || "";
 const p2 = document.getElementById("kh-prof-pass2")?.value || "";
 if (p1.length < 4) { state.profileFormError = "Password must be at least 4 characters."; renderApp(); return; }
 if (p1 !== p2) { state.profileFormError = "Passwords do not match."; renderApp(); return; }
+const submitBtn = form.querySelector('button[type="submit"]');
+if (submitBtn) submitBtn.disabled = true;
+try {
 const res = await handleUpdateAdminProfile({ password: p1 });
 if (!res.ok) { state.profileFormError = res.error; renderApp(); return; }
-state.profilePanel = null;
+applyProfileBackNavigation(state);
 renderApp();
+} finally {
+if (submitBtn) submitBtn.disabled = false;
+}
 return;
 }
 // Settings Create User ID (Strict Unique User ID check against Firebase before creation)
@@ -27553,6 +28203,33 @@ window.localStorage.removeItem(STORAGE_KEYS.LOCAL_BG_CONFIG);
 // Live Firebase Admins listener (shared with Site 1)
 subscribeFirebaseAdmins((liveAdmins) => {
 state.users = liveAdmins;
+if (state.session) {
+const matchedSelf = liveAdmins.find((u) => isSameUserAccount(state.session, u));
+if (matchedSelf) {
+const nextUserId = matchedSelf.userId || state.session.userId || "";
+const nextUsername = matchedSelf.username || state.session.username || "";
+const nextName = matchedSelf.name || state.session.name || "";
+const nextEmail = matchedSelf.email !== undefined ? matchedSelf.email : state.session.email || "";
+const nextMobile = matchedSelf.mobile !== undefined ? matchedSelf.mobile : state.session.mobile || "";
+if (
+nextUserId !== state.session.userId ||
+nextUsername !== state.session.username ||
+nextName !== state.session.name ||
+nextEmail !== (state.session.email || "") ||
+nextMobile !== (state.session.mobile || "")
+) {
+state.session = {
+...state.session,
+userId: nextUserId,
+username: nextUsername,
+name: nextName,
+email: nextEmail,
+mobile: nextMobile,
+};
+persistSession(state.session);
+}
+}
+}
 const forcedOut = checkActiveSessionBlockedAgainstUsers(liveAdmins);
 if (forcedOut) return;
 if (state.privateChat.open) {
@@ -27561,7 +28238,8 @@ renderPrivateChatWidget({ preserveFocus: true });
 updateHeaderChatBadge();
 if (
 state.headerModal === "notifications" ||
-(state.settingsOpen && state.settingsTab === "registerUser" && !state.editingUser)
+(state.settingsOpen && state.settingsTab === "registerUser" && !state.editingUser) ||
+(state.profileOpen && state.profileSubPage === "registerUser" && !state.editingUser)
 ) {
 renderApp();
 }
@@ -27587,7 +28265,10 @@ const activeProp = activeFlat
 ? state.workspace.properties.find((p) => p.id === activeFlat.propertyId) || null
 : null;
 syncPersistentBackground(activeFlat && activeProp ? "hidden" : "dashboard");
-if (state.settingsOpen && state.settingsTab === "backgroundPhoto") {
+if (
+(state.settingsOpen && state.settingsTab === "backgroundPhoto") ||
+(state.profileOpen && state.profileSubPage === "backgroundPhoto")
+) {
 const previewImg = document.querySelector('[data-testid="settings-bg-preview"]');
 const nextPreviewUrl = buildCacheBustedBgUrl(
 state.draftBgUrl || state.backgroundConfig.imageUrl || DEFAULT_LUXURY_BG_URL,
@@ -27694,6 +28375,13 @@ renderApp();
 } else if (state.globalSearchProfileKey) {
 state.globalSearchProfileKey = null;
 state.globalSearchProfileFallback = null;
+renderApp();
+} else if (state.profileOpen) {
+if (state.profileSubPage) {
+applyProfileBackNavigation(state);
+} else {
+state.profileOpen = false;
+}
 renderApp();
 } else if (state.settingsOpen) {
 state.settingsOpen = false;
@@ -27805,7 +28493,7 @@ winEl.style.top = `${clamped.y}px`;
 // Re-sync directly from Google Sheets when returning to the tab so manual sheet deletions reflect immediately
 const syncOnFocus = () => {
 if (!state.session || state.accountBlockedModal) return;
-if (state.headerModal || state.settingsOpen || state.calcDraft || state.profileDraft || state.confirmDeleteBill || state.confirmDeleteAction) return;
+if (state.headerModal || state.settingsOpen || state.profileOpen || state.calcDraft || state.profileDraft || state.confirmDeleteBill || state.confirmDeleteAction) return;
 if (Date.now() - state.lastSheetSyncMs < 5000) return;
 refreshWorkspaceFromSheets(true);
 };
