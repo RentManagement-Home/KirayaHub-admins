@@ -547,6 +547,20 @@ color: #b45309 !important;
 .kh-app-shell[data-theme="light"] [class*="text-orange-400"] {
 color: #c2410c !important;
 }
+.kh-app-shell[data-theme="light"] .kh-rh-shifted-badge {
+background: linear-gradient(90deg, rgba(254, 226, 226, 0.96), rgba(255, 237, 213, 0.96)) !important;
+border-color: rgba(234, 88, 12, 0.45) !important;
+color: #c2410c !important;
+}
+.kh-app-shell[data-theme="light"] .kh-shifted-from-tag {
+background-color: rgba(224, 242, 254, 0.96) !important;
+border-color: rgba(2, 132, 199, 0.35) !important;
+color: #0369a1 !important;
+}
+.kh-app-shell[data-theme="light"] [data-testid="renter-history-balance"][class*="bg-orange-500/15"] {
+background-color: rgba(255, 237, 213, 0.85) !important;
+border-color: rgba(234, 88, 12, 0.4) !important;
+}
 .kh-app-shell[data-theme="light"] [class*="text-emerald-50"],
 .kh-app-shell[data-theme="light"] [class*="text-emerald-200"],
 .kh-app-shell[data-theme="light"] [class*="text-emerald-300"],
@@ -2277,19 +2291,59 @@ return Array.from(keySet)
 .sort((a, b) => b.localeCompare(a))
 .map((key) => ({ key, label: formatISTMonthLabel(key) }));
 }
+function formatDisplayDateDDMMYYYY(raw) {
+const s = String(raw ?? "").trim();
+if (!s) return "";
+const dmy = /^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})(?:\b.*)?$/.exec(s);
+if (dmy) {
+const ddNum = Number(dmy[1]);
+const mmNum = Number(dmy[2]);
+const yyyy = dmy[3];
+if (ddNum >= 1 && ddNum <= 31 && mmNum >= 1 && mmNum <= 12) {
+return `${pad2(ddNum)}-${pad2(mmNum)}-${yyyy}`;
+}
+}
+const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T\s].*)?$/.exec(s);
+if (iso) {
+const yyyy = iso[1];
+const mmNum = Number(iso[2]);
+const ddNum = Number(iso[3]);
+if (ddNum >= 1 && ddNum <= 31 && mmNum >= 1 && mmNum <= 12) {
+return `${pad2(ddNum)}-${pad2(mmNum)}-${yyyy}`;
+}
+}
+const dMonY = /^(\d{1,2})\s+([A-Za-z]+),?\s+(\d{4})$/.exec(s);
+if (dMonY) {
+const ddNum = Number(dMonY[1]);
+const moNum = MONTH_NAME_TO_NUM[dMonY[2].toLowerCase()];
+if (ddNum >= 1 && ddNum <= 31 && moNum) {
+return `${pad2(ddNum)}-${pad2(moNum)}-${dMonY[3]}`;
+}
+}
+const parsed = typeof raw === "number" ? new Date(raw) : new Date(s);
+if (!Number.isNaN(parsed.getTime())) {
+const p = getISTDateParts(parsed);
+return `${pad2(p.day)}-${pad2(p.month)}-${p.year}`;
+}
+return s;
+}
+function formatShiftFlatLabel(propertyName, flatName) {
+const propClean = String(propertyName || "").trim();
+const flatClean = String(flatName || "").trim();
+if (propClean && flatClean) return `${propClean} - ${flatClean}`;
+return propClean || flatClean || "Flat";
+}
 function formatISTDateTime(input) {
 const dt = toSafeDate(input);
-const formatted = new Intl.DateTimeFormat("en-IN", {
+const p = getISTDateParts(dt);
+const timeStr = new Intl.DateTimeFormat("en-IN", {
 timeZone: IST_TIMEZONE,
-day: "2-digit",
-month: "short",
-year: "numeric",
 hour: "2-digit",
 minute: "2-digit",
 second: "2-digit",
 hour12: true,
 }).format(dt);
-return `${formatted} IST`;
+return `${pad2(p.day)}-${pad2(p.month)}-${p.year}, ${timeStr} IST`;
 }
 function formatISTTime(input, includeSeconds = false) {
 const dt = toSafeDate(input);
@@ -2495,6 +2549,13 @@ rentPaymentMode: input.rentPaymentMode || "Advance",
 renterStatus: "Active",
 endDate: "",
 assignedAtMs: nowMs,
+shiftedFromFlatId: "",
+shiftedFromFlatName: "",
+shiftedFromPropertyName: "",
+shiftedDate: "",
+shiftedFromDate: "",
+carriedForwardAmount: 0,
+carriedForwardType: "",
 electricityFixedRate:
 input.electricityFixedRate !== undefined
 ? roundRentAmount(input.electricityFixedRate)
@@ -2621,6 +2682,17 @@ String(b.billingMonthKey || "").localeCompare(String(a.billingMonthKey || "")) |
 );
 const latestPrev = prevBills[0];
 if (!latestPrev) {
+const cfAmt = roundMoney(Math.abs(Number(flat.carriedForwardAmount) || 0));
+const anyNewFlatBills = (bills || []).some((b) => billBelongsToActiveTenant(flat, b));
+if (cfAmt > 0 && !anyNewFlatBills) {
+return {
+carryType: flat.carriedForwardType === "advance" ? "advance" : "pending_due",
+carryAmount: cfAmt,
+sourceBill: null,
+sourceFlatName: String(flat.shiftedFromFlatName || "").trim(),
+reason: "shifted_carry_forward",
+};
+}
 return {
 carryType: "pending_due",
 carryAmount: 0,
@@ -2664,7 +2736,7 @@ const parsedInput =
 rawInputAmount !== undefined && rawInputAmount !== null && String(rawInputAmount).trim() !== ""
 ? Number(rawInputAmount)
 : NaN;
-if (carryInfo?.sourceBill) {
+if (carryInfo?.sourceBill || carryInfo?.reason === "shifted_carry_forward") {
 const srcAmt = roundMoney(Math.abs(Number(carryInfo.carryAmount) || 0));
 if (srcAmt === 0) {
 return { carryType: "pending_due", carryAmount: 0, isSettled: true };
@@ -2920,6 +2992,16 @@ pngFixedRate: 0,
 waterFixedRate: 0,
 electricityFixedRate: 0,
 rentHistory: [],
+shiftedFromFlatId: "",
+shiftedFromFlatName: "",
+shiftedFromPropertyName: "",
+shiftedToFlatId: "",
+shiftedToFlatName: "",
+shiftedToPropertyName: "",
+shiftedDate: "",
+shiftedFromDate: "",
+carriedForwardAmount: 0,
+carriedForwardType: "",
 };
 const nextHistory = existingMatch
 ? existingHistory.map((h) => (h.id === existingMatch.id ? archivedRecord : h))
@@ -2961,6 +3043,7 @@ sourceProperty = null,
 targetFlat,
 targetProperty = null,
 existingHistory = [],
+bills = [],
 nowMs = Date.now(),
 }) {
 if (!sourceFlat || !targetFlat) {
@@ -2999,6 +3082,25 @@ const rawStatus = String(src.renterStatus || "Active").trim();
 const resolvedRenterStatus = rawStatus && rawStatus !== "Vacant" ? rawStatus : "Active";
 const resolvedJoinDate = String(src.joinDate || "").trim();
 const resolvedEndDate = String(src.endDate || "").trim();
+const resolvedShiftDate = getISTDateString(nowMs);
+const sourceDisplayName = formatShiftFlatLabel(sourceProperty?.name || "", sourceFlat.flatName || "");
+const targetDisplayName = formatShiftFlatLabel(targetProperty?.name || "", targetFlat.flatName || "");
+const sourceSummary = getFlatStatusSummary(sourceFlat, bills);
+let carriedForwardAmount = 0;
+let carriedForwardType = "settled";
+if (sourceSummary && sourceSummary.pendingDue > 0) {
+carriedForwardAmount = roundMoney(sourceSummary.pendingDue);
+carriedForwardType = "pending_due";
+} else if (sourceSummary && sourceSummary.overpaidAmount > 0) {
+carriedForwardAmount = roundMoney(sourceSummary.overpaidAmount);
+carriedForwardType = "advance";
+} else {
+const prevShiftCf = roundMoney(Math.abs(Number(sourceFlat.carriedForwardAmount) || 0));
+if (prevShiftCf > 0) {
+carriedForwardAmount = prevShiftCf;
+carriedForwardType = sourceFlat.carriedForwardType === "advance" ? "advance" : "pending_due";
+}
+}
 const resolvedRenterPhotoUrl = String(src.renterPhotoUrl || "").trim();
 const resolvedAadhaarFrontUrl = String(src.aadhaarFrontUrl || "").trim();
 const resolvedAadhaarBackUrl = String(src.aadhaarBackUrl || "").trim();
@@ -3052,6 +3154,16 @@ joinDate: resolvedJoinDate,
 endDate: resolvedEndDate,
 assignedAtMs: nowMs,
 balanceResetAtMs: nowMs,
+shiftedFromFlatId: sourceFlat.id,
+shiftedFromFlatName: sourceDisplayName,
+shiftedFromPropertyName: sourceProperty?.name || "",
+shiftedDate: resolvedShiftDate,
+shiftedFromDate: resolvedShiftDate,
+shiftedToFlatId: "",
+shiftedToFlatName: "",
+shiftedToPropertyName: "",
+carriedForwardAmount,
+carriedForwardType,
 renterPhotoUrl: resolvedRenterPhotoUrl,
 aadhaarFrontUrl: resolvedAadhaarFrontUrl,
 aadhaarBackUrl: resolvedAadhaarBackUrl,
@@ -3093,6 +3205,16 @@ familyMembers: [],
 renterStatus: "Vacant",
 joinDate: "",
 endDate: "",
+shiftedFromFlatId: "",
+shiftedFromFlatName: "",
+shiftedFromPropertyName: "",
+shiftedDate: "",
+shiftedFromDate: "",
+shiftedToFlatId: "",
+shiftedToFlatName: "",
+shiftedToPropertyName: "",
+carriedForwardAmount: 0,
+carriedForwardType: "",
 renterPhotoUrl: "",
 aadhaarFrontUrl: "",
 aadhaarBackUrl: "",
@@ -3109,35 +3231,49 @@ const srcUidLower = resolvedUniqueId.toLowerCase();
 const srcAadhaarDigits = normalizeAadhaarDigits(resolvedAadhaar);
 const srcNameLower = cleanRenterName.toLowerCase();
 const targetPropName = targetProperty?.name || sourceProperty?.name || "";
-const nextHistory = (existingHistory || []).map((entry) => {
-if (!entry || entry.flatId !== sourceFlat.id || entry.status !== "Active") return entry;
+const safeHistory = Array.isArray(existingHistory) ? existingHistory : [];
+const matchingSourceEntry = safeHistory.find((entry) => {
+if (!entry || entry.flatId !== sourceFlat.id || entry.status !== "Active") return false;
 const entryUid = String(entry.uniqueId || entry.renterId || "").trim().toLowerCase();
 const entryAadhaar = normalizeAadhaarDigits(entry.aadhaarNumber);
 const entryName = String(entry.renterName || "").trim().toLowerCase();
-const matches =
+return (
 (Boolean(srcUidLower) && entryUid === srcUidLower) ||
 (srcAadhaarDigits.length === 12 && entryAadhaar === srcAadhaarDigits) ||
-(Boolean(srcNameLower) && entryName === srcNameLower);
-if (!matches) return entry;
-return {
-...entry,
-flatId: targetFlat.id,
-flatName: targetFlat.flatName,
-propertyId: targetFlat.propertyId,
-propertyName: targetPropName || entry.propertyName || "",
+(Boolean(srcNameLower) && entryName === srcNameLower)
+);
+});
+const archivedRecordId = matchingSourceEntry?.id || `hist_${sourceFlat.id}_${resolvedUniqueId || resolvedRenterId || nowMs}`;
+const archivedShiftedRecord = {
+...(matchingSourceEntry || {}),
+id: archivedRecordId,
+flatId: sourceFlat.id,
+flatName: sourceFlat.flatName || matchingSourceEntry?.flatName || "",
+propertyId: sourceFlat.propertyId || matchingSourceEntry?.propertyId || "",
+propertyName: sourceProperty?.name || matchingSourceEntry?.propertyName || "",
+renterId: resolvedRenterId || resolvedUniqueId || matchingSourceEntry?.renterId || "",
+uniqueId: resolvedUniqueId || resolvedRenterId || matchingSourceEntry?.uniqueId || "",
 renterName: cleanRenterName,
-uniqueId: resolvedUniqueId || entry.uniqueId || "",
-renterId: resolvedRenterId || entry.renterId || "",
-aadhaarNumber: resolvedAadhaar,
 mobileNumber: resolvedMobile,
 altMobileNumber: resolvedAltMobile,
+aadhaarNumber: resolvedAadhaar,
 address: resolvedAddress,
 rentPaymentMode: resolvedPaymentMode,
-totalFamilyMembers: resolvedTotalFamily,
+totalFamilyMembers: resolvedTotalFamily || 1,
 familyMembers: clonedFamily.map((fm) => ({ ...fm })),
-status: resolvedRenterStatus,
+status: "Left",
 joinDate: resolvedJoinDate,
-endDate: resolvedEndDate,
+endDate: resolvedShiftDate,
+shiftedToFlatId: targetFlat.id,
+shiftedToFlatName: targetDisplayName,
+shiftedToPropertyName: targetProperty?.name || "",
+shiftedDate: resolvedShiftDate,
+shiftedFromFlatId: sourceFlat.shiftedFromFlatId || matchingSourceEntry?.shiftedFromFlatId || "",
+shiftedFromFlatName: sourceFlat.shiftedFromFlatName || matchingSourceEntry?.shiftedFromFlatName || "",
+shiftedFromPropertyName: sourceFlat.shiftedFromPropertyName || matchingSourceEntry?.shiftedFromPropertyName || "",
+shiftedFromDate: sourceFlat.shiftedFromDate || sourceFlat.shiftedDate || matchingSourceEntry?.shiftedFromDate || "",
+carriedForwardAmount,
+carriedForwardType,
 renterPhotoUrl: resolvedRenterPhotoUrl,
 aadhaarFrontUrl: resolvedAadhaarFrontUrl,
 aadhaarBackUrl: resolvedAadhaarBackUrl,
@@ -3145,13 +3281,75 @@ rentAmount: resolvedRentAmount,
 pngFixedRate: resolvedPngFixedRate,
 waterFixedRate: resolvedWaterFixedRate,
 electricityFixedRate: resolvedElectricityFixedRate,
+electricityMeterNumber: String(sourceFlat.electricityMeterNumber || matchingSourceEntry?.electricityMeterNumber || ""),
+pngMeterNumber: String(sourceFlat.pngMeterNumber || matchingSourceEntry?.pngMeterNumber || ""),
+waterMeterNumber: String(sourceFlat.waterMeterNumber || matchingSourceEntry?.waterMeterNumber || ""),
+archivedAtMs: nowMs,
 };
-});
+const existingIds = new Set(safeHistory.map((h) => String(h?.id || "")));
+existingIds.add(archivedRecordId);
+let activeTargetId = `hist_${targetFlat.id}_${resolvedUniqueId || resolvedRenterId || nowMs}`;
+let idSuffix = 1;
+while (existingIds.has(activeTargetId)) {
+activeTargetId = `hist_${targetFlat.id}_${resolvedUniqueId || resolvedRenterId || nowMs}_${idSuffix++}`;
+}
+const activeTargetHistoryRecord = {
+id: activeTargetId,
+flatId: targetFlat.id,
+flatName: targetFlat.flatName,
+propertyId: targetFlat.propertyId,
+propertyName: targetPropName,
+renterId: resolvedRenterId || resolvedUniqueId,
+uniqueId: resolvedUniqueId || resolvedRenterId,
+renterName: cleanRenterName,
+aadhaarNumber: resolvedAadhaar,
+mobileNumber: resolvedMobile,
+altMobileNumber: resolvedAltMobile,
+address: resolvedAddress,
+rentPaymentMode: resolvedPaymentMode,
+totalFamilyMembers: resolvedTotalFamily || 1,
+familyMembers: clonedFamily.map((fm) => ({ ...fm })),
+status: resolvedRenterStatus,
+joinDate: resolvedJoinDate,
+endDate: resolvedEndDate,
+shiftedFromFlatId: sourceFlat.id,
+shiftedFromFlatName: sourceDisplayName,
+shiftedFromPropertyName: sourceProperty?.name || "",
+shiftedDate: resolvedShiftDate,
+shiftedFromDate: resolvedShiftDate,
+shiftedToFlatId: "",
+shiftedToFlatName: "",
+shiftedToPropertyName: "",
+carriedForwardAmount,
+carriedForwardType,
+renterPhotoUrl: resolvedRenterPhotoUrl,
+aadhaarFrontUrl: resolvedAadhaarFrontUrl,
+aadhaarBackUrl: resolvedAadhaarBackUrl,
+rentAmount: resolvedRentAmount,
+pngFixedRate: resolvedPngFixedRate,
+waterFixedRate: resolvedWaterFixedRate,
+electricityFixedRate: resolvedElectricityFixedRate,
+electricityMeterNumber: String(targetFlat.electricityMeterNumber || ""),
+pngMeterNumber: String(targetFlat.pngMeterNumber || ""),
+waterMeterNumber: String(targetFlat.waterMeterNumber || ""),
+createdAtMs: nowMs,
+};
+const updatedHistoryList = matchingSourceEntry
+? safeHistory.map((entry) => (entry.id === matchingSourceEntry.id ? archivedShiftedRecord : entry))
+: [archivedShiftedRecord, ...safeHistory];
+const nextHistory = [activeTargetHistoryRecord, ...updatedHistoryList];
 return {
 ok: true,
 shiftedTargetFlat,
 vacatedSourceFlat,
+archivedShiftedRecord,
+activeTargetHistoryRecord,
 nextHistory,
+shiftDate: resolvedShiftDate,
+sourceDisplayName,
+targetDisplayName,
+carriedForwardAmount,
+carriedForwardType,
 transferredDocSummary: {
 renterPhotoUrl: resolvedRenterPhotoUrl,
 aadhaarFrontUrl: resolvedAadhaarFrontUrl,
@@ -3310,6 +3508,16 @@ lastPngReading: "",
 lastWaterReading: "",
 lastReadingMonth: "",
 rentHistory: [],
+shiftedFromFlatId: "",
+shiftedFromFlatName: "",
+shiftedFromPropertyName: "",
+shiftedToFlatId: "",
+shiftedToFlatName: "",
+shiftedToPropertyName: "",
+shiftedDate: "",
+shiftedFromDate: "",
+carriedForwardAmount: 0,
+carriedForwardType: "",
 };
 const existingIds = new Set((Array.isArray(existingHistory) ? existingHistory : []).map((h) => String(h?.id || "")));
 let newRecordId = `hist_${targetFlat.id}_${nowMs}`;
@@ -3346,6 +3554,16 @@ waterFixedRate: "",
 electricityMeterNumber: targetFlat.electricityMeterNumber || "",
 pngMeterNumber: targetFlat.pngMeterNumber || "",
 waterMeterNumber: targetFlat.waterMeterNumber || "",
+shiftedFromFlatId: "",
+shiftedFromFlatName: "",
+shiftedFromPropertyName: "",
+shiftedToFlatId: "",
+shiftedToFlatName: "",
+shiftedToPropertyName: "",
+shiftedDate: "",
+shiftedFromDate: "",
+carriedForwardAmount: 0,
+carriedForwardType: "",
 createdAtMs: nowMs,
 };
 const nextHistory = [
@@ -3751,6 +3969,7 @@ RENT_SCHEDULES: "kirayahub_rent_schedules_v1",
 FLAT_RATES: "kirayahub_flat_rates_v1",
 LOCAL_CHAT_ROOMS: "kirayahub_private_chat_rooms_cache_v1",
 LOCAL_CHAT_MESSAGES: "kirayahub_private_chat_messages_cache_v1",
+LOCAL_CONTACT_SETTINGS: "kirayahub_contact_settings_cache_v1",
 };
 function getRentScheduleKey(flat) {
 if (!flat) return "";
@@ -3818,6 +4037,190 @@ const ACCOUNT_BLOCKED_MESSAGE = "Your account is blocked.";
 const USERNAME_PATTERN = /^[a-zA-Z0-9._-]+$/;
 const VALID_ROLES = new Set(["admin", "renter", "manager", "viewer"]);
 const ROLE_PREFIX_MAP = { admin: "ADM", renter: "RNT", manager: "MGR", viewer: "VWR" };
+const SITE4_PERMISSION_MODULES = [
+{
+key: "dashboard_overview",
+label: "Properties & Dashboard Overview",
+category: "Core Workspace",
+viewerDesc: "View properties, flat status cards & revenue overview (read-only)",
+managerDesc: "View & monitor property overview and flat occupancy status",
+defaultViewer: true,
+defaultManager: true,
+},
+{
+key: "properties_flats",
+label: "Properties & Flats Management",
+category: "Core Workspace",
+viewerDesc: "View property details, flat rooms, BHK & checklists",
+managerDesc: "Add/edit properties, flat details, BHK configuration & checklists",
+defaultViewer: true,
+defaultManager: true,
+},
+{
+key: "renters_profiles",
+label: "Renter Profiles, KYC & Shifting",
+category: "Core Workspace",
+viewerDesc: "View renter profiles, Aadhaar/KYC & family details",
+managerDesc: "Add/edit renters, upload KYC documents & shift flats",
+defaultViewer: false,
+defaultManager: true,
+},
+{
+key: "rent_calculation",
+label: "Monthly Rent Calculation & Meters",
+category: "Billing & Finance",
+viewerDesc: "View monthly rent breakdown & meter calculations",
+managerDesc: "Enter meter readings, calculate & save monthly bills",
+defaultViewer: false,
+defaultManager: true,
+},
+{
+key: "billing_history",
+label: "Billing History & Receipts",
+category: "Billing & Finance",
+viewerDesc: "View billing history & download payment receipts",
+managerDesc: "View, download, share & manage tenant billing history",
+defaultViewer: true,
+defaultManager: true,
+},
+{
+key: "renter_history",
+label: "Renter History & Past Archives",
+category: "Core Workspace",
+viewerDesc: "View past/shifted tenant records & stay history",
+managerDesc: "Edit past tenant records & reactivate archived renters",
+defaultViewer: true,
+defaultManager: true,
+},
+{
+key: "global_search",
+label: "Global Search Directory",
+category: "Core Workspace",
+viewerDesc: "Search across properties, flats & renter profiles",
+managerDesc: "Full search access across properties, flats & renter records",
+defaultViewer: true,
+defaultManager: true,
+},
+{
+key: "private_chat",
+label: "Private Live Chat",
+category: "Communication",
+viewerDesc: "View renter & staff chat threads (read-only)",
+managerDesc: "Reply to renters & manage private live chat threads",
+defaultViewer: false,
+defaultManager: true,
+},
+{
+key: "control_notifications",
+label: "Control Center: Broadcast Notifications",
+category: "Control Center",
+viewerDesc: "View broadcast notices & rent reminders",
+managerDesc: "Send, schedule & delete tenant broadcast notifications",
+defaultViewer: false,
+defaultManager: true,
+},
+{
+key: "control_media",
+label: "Control Center: Media Verification",
+category: "Control Center",
+viewerDesc: "View electricity, water & PNG meter photo uploads",
+managerDesc: "Send camera requests, verify & recapture meter photos",
+defaultViewer: false,
+defaultManager: true,
+},
+{
+key: "control_utr",
+label: "Control Center: UTR Payment Verification",
+category: "Control Center",
+viewerDesc: "View tenant UTR payment proofs & statuses",
+managerDesc: "Approve, reject & record tenant UTR payment proofs",
+defaultViewer: false,
+defaultManager: true,
+},
+{
+key: "control_tickets",
+label: "Control Center: Maintenance Tickets",
+category: "Control Center",
+viewerDesc: "View tenant maintenance & repair tickets",
+managerDesc: "Create, update status & resolve maintenance tickets",
+defaultViewer: false,
+defaultManager: true,
+},
+{
+key: "control_contact",
+label: "Control Center: Contact Info & Helpdesk",
+category: "Control Center",
+viewerDesc: "View helpdesk & office contact directory",
+managerDesc: "Update helpdesk & property contact information",
+defaultViewer: false,
+defaultManager: false,
+},
+{
+key: "control_apps",
+label: "Control Center: App Links",
+category: "Control Center",
+viewerDesc: "View tenant portal Android & iOS download links",
+managerDesc: "Edit & publish tenant app download links",
+defaultViewer: false,
+defaultManager: false,
+},
+{
+key: "expenses_land_fd",
+label: "Expenses, Land Records & Fixed Deposits",
+category: "Billing & Finance",
+viewerDesc: "View expenses, land plots & FD portfolio (read-only)",
+managerDesc: "Add & manage expenses, land records & FD entries",
+defaultViewer: false,
+defaultManager: false,
+},
+];
+function buildDefaultRolePermissions(role = "viewer") {
+const r = String(role || "viewer").trim().toLowerCase();
+const map = {};
+for (const mod of SITE4_PERMISSION_MODULES) {
+map[mod.key] = r === "manager" ? Boolean(mod.defaultManager) : Boolean(mod.defaultViewer);
+}
+return map;
+}
+function normalizeRolePermissions(role, rawPermissions, rawAllowedModules) {
+const r = String(role || "").trim().toLowerCase();
+if (r !== "viewer" && r !== "manager") return null;
+const allowedSet = new Set(Array.isArray(rawAllowedModules) ? rawAllowedModules.map((x) => String(x || "").trim()) : []);
+const hasRawObj = rawPermissions && typeof rawPermissions === "object" && !Array.isArray(rawPermissions) && Object.keys(rawPermissions).length > 0;
+if (!hasRawObj && allowedSet.size === 0) {
+return buildDefaultRolePermissions(r);
+}
+const map = {};
+for (const mod of SITE4_PERMISSION_MODULES) {
+if (hasRawObj && mod.key in rawPermissions) {
+map[mod.key] = Boolean(rawPermissions[mod.key]);
+} else if (allowedSet.size > 0) {
+map[mod.key] = allowedSet.has(mod.key);
+} else {
+map[mod.key] = false;
+}
+}
+return map;
+}
+function buildRolePermissionsPayload(role, permissionsMap) {
+const r = String(role || "").trim().toLowerCase();
+if (r !== "viewer" && r !== "manager") {
+return {
+permissions: {},
+allowedModules: [],
+accessLevel: r === "admin" ? "full" : "renter",
+portalScope: r === "admin" ? "site2" : "site3",
+};
+}
+const normalized = normalizeRolePermissions(r, permissionsMap, null) || buildDefaultRolePermissions(r);
+const allowedModules = SITE4_PERMISSION_MODULES.filter((m) => Boolean(normalized[m.key])).map((m) => m.key);
+return {
+permissions: normalized,
+allowedModules,
+accessLevel: r === "manager" ? "manage" : "view_only",
+portalScope: "site4",
+};
+}
 const MONTH_OPTIONS = buildISTMonthOptions();
 function getMonthOptionsForBills(bills = [], extraMonthKey = "") {
 const extra = (bills || []).map((b) => b && b.billingMonthKey).filter(Boolean);
@@ -4620,6 +5023,19 @@ resolveBillMonthKey(b).localeCompare(resolveBillMonthKey(a)) ||
 )[0]
 : undefined;
 if (!latest) {
+const cfAmt = roundMoney(Math.abs(Number(flat.carriedForwardAmount) || 0));
+if (cfAmt > 0) {
+const isAdv = flat.carriedForwardType === "advance";
+return {
+latestBill: undefined,
+pendingDue: isAdv ? 0 : cfAmt,
+overpaidAmount: isAdv ? cfAmt : 0,
+isDue: !isAdv,
+isOccupied: true,
+visualStatus: isAdv ? "overpaid" : "due",
+latestReceiptMonth: "Carried Forward",
+};
+}
 return {
 latestBill: undefined,
 pendingDue: 0,
@@ -4652,9 +5068,9 @@ visualStatus,
 latestReceiptMonth: formatReceiptMonthYear(latest),
 };
 }
-function buildRenterFinancialSummary(renterId, bills, tenantStatus = "Active") {
+function buildRenterFinancialSummary(renterId, bills, tenantStatus = "Active", flatId = "") {
 const matched = (bills || [])
-.filter((b) => b.renterId === renterId)
+.filter((b) => b.renterId === renterId && (!flatId || b.flatId === flatId))
 .sort((a, b) => String(b.billingMonthKey).localeCompare(String(a.billingMonthKey)) || (Number(b.createdAtMs) || 0) - (Number(a.createdAtMs) || 0));
 const totalBilled = roundMoney(matched.reduce((s, b) => s + (Number(b.grandTotalBilled) || 0), 0));
 const totalPaid = roundMoney(matched.reduce((s, b) => s + (Number(b.totalAmountPaid) || 0), 0));
@@ -4678,23 +5094,11 @@ return { bills: matched, totalBilled, totalPaid, totalRent, totalUtility, balanc
  * INLINED PURE UTILITIES — GLOBAL SEARCH DIRECTORY & DATE FORMATTING
  * ========================================================================== */
 function formatSearchDateDDMMYYYY(raw) {
-const s = String(raw || "").trim();
-if (!s) return "";
-if (/^\d{2}\/\d{2}\/\d{4}$/.test(s)) return s;
-const isoMatch = /^(\d{4})-(\d{2})-(\d{2})/.exec(s);
-if (isoMatch) return `${isoMatch[3]}/${isoMatch[2]}/${isoMatch[1]}`;
-const dt = new Date(s);
-if (!Number.isNaN(dt.getTime())) {
-const dd = String(dt.getDate()).padStart(2, "0");
-const mm = String(dt.getMonth() + 1).padStart(2, "0");
-const yyyy = String(dt.getFullYear());
-return `${dd}/${mm}/${yyyy}`;
-}
-return s;
+return formatDisplayDateDDMMYYYY(raw);
 }
 function formatSearchStayDuration(joinDate, endDate, isActive = true) {
-const start = formatSearchDateDDMMYYYY(joinDate) || "—";
-const endFmt = formatSearchDateDDMMYYYY(endDate);
+const start = formatDisplayDateDDMMYYYY(joinDate) || "—";
+const endFmt = formatDisplayDateDDMMYYYY(endDate);
 const end = endFmt || (isActive ? "Present" : "—");
 return `Stay: ${start} to ${end}`;
 }
@@ -4710,13 +5114,15 @@ const uidSet = new Set(
 .filter(Boolean)
 );
 const cleanName = String(params.renterName || "").trim().toLowerCase();
+const targetFlatId = String(params.flatId || "").trim();
 return (bills || [])
 .filter((b) => {
 if (!b) return false;
+if (targetFlatId && b.flatId && b.flatId !== targetFlatId) return false;
 const bRenterId = String(b.renterId || "").trim().toLowerCase();
 const bUid = String(b.uniqueId || "").trim().toLowerCase();
 if ((bRenterId && uidSet.has(bRenterId)) || (bUid && uidSet.has(bUid))) return true;
-if (params.flatId && b.flatId === params.flatId && cleanName) {
+if (targetFlatId && b.flatId === targetFlatId && cleanName) {
 const bName = String(b.renterName || "").trim().toLowerCase();
 if (bName && bName === cleanName && (!bRenterId || uidSet.size === 0)) return true;
 }
@@ -4824,6 +5230,14 @@ aadhaarNumber: String(flat.aadhaarNumber || histMatch?.aadhaarNumber || "").trim
 address: String(flat.address || histMatch?.address || "").trim(),
 joinDate: String(flat.joinDate || histMatch?.joinDate || "").trim(),
 endDate: String(flat.endDate || histMatch?.endDate || "").trim(),
+shiftedFromFlatId: String(flat.shiftedFromFlatId || histMatch?.shiftedFromFlatId || "").trim(),
+shiftedFromFlatName: String(flat.shiftedFromFlatName || histMatch?.shiftedFromFlatName || "").trim(),
+shiftedFromPropertyName: String(flat.shiftedFromPropertyName || histMatch?.shiftedFromPropertyName || "").trim(),
+shiftedDate: String(flat.shiftedDate || histMatch?.shiftedDate || "").trim(),
+shiftedFromDate: String(flat.shiftedFromDate || flat.shiftedDate || histMatch?.shiftedFromDate || histMatch?.shiftedDate || "").trim(),
+shiftedToFlatName: "",
+carriedForwardAmount: Number(flat.carriedForwardAmount ?? histMatch?.carriedForwardAmount) || 0,
+carriedForwardType: String(flat.carriedForwardType || histMatch?.carriedForwardType || "").trim(),
 rentPaymentMode: String(flat.rentPaymentMode || histMatch?.rentPaymentMode || "Advance").trim(),
 totalFamilyMembers: Number(flat.totalFamilyMembers ?? histMatch?.totalFamilyMembers) || 1,
 familyMembers: Array.isArray(flat.familyMembers)
@@ -4884,6 +5298,16 @@ aadhaarNumber: String(h.aadhaarNumber || "").trim(),
 address: String(h.address || "").trim(),
 joinDate: String(h.joinDate || "").trim(),
 endDate: String(h.endDate || "").trim(),
+shiftedFromFlatId: String(h.shiftedFromFlatId || "").trim(),
+shiftedFromFlatName: String(h.shiftedFromFlatName || "").trim(),
+shiftedFromPropertyName: String(h.shiftedFromPropertyName || "").trim(),
+shiftedDate: String(h.shiftedDate || "").trim(),
+shiftedFromDate: String(h.shiftedFromDate || h.shiftedDate || "").trim(),
+shiftedToFlatId: String(h.shiftedToFlatId || "").trim(),
+shiftedToFlatName: String(h.shiftedToFlatName || "").trim(),
+shiftedToPropertyName: String(h.shiftedToPropertyName || "").trim(),
+carriedForwardAmount: Number(h.carriedForwardAmount) || 0,
+carriedForwardType: String(h.carriedForwardType || "").trim(),
 rentPaymentMode: String(h.rentPaymentMode || "Advance").trim(),
 totalFamilyMembers: Number(h.totalFamilyMembers) || 1,
 familyMembers: Array.isArray(h.familyMembers) ? h.familyMembers : [],
@@ -5860,6 +6284,15 @@ typeof data.uniqueId === "string" && data.uniqueId.trim()
 renterId: typeof data.renterId === "string" ? data.renterId : "",
 assignedProperty: typeof data.assignedProperty === "string" ? data.assignedProperty : "",
 assignedFlat: typeof data.assignedFlat === "string" ? data.assignedFlat : "",
+permissions:
+data.permissions && typeof data.permissions === "object" && !Array.isArray(data.permissions)
+? { ...data.permissions }
+: undefined,
+allowedModules: Array.isArray(data.allowedModules)
+? data.allowedModules.map((x) => String(x || "").trim()).filter(Boolean)
+: undefined,
+accessLevel: typeof data.accessLevel === "string" ? data.accessLevel : undefined,
+portalScope: typeof data.portalScope === "string" ? data.portalScope : undefined,
 activeSessionToken: extractActiveSessionId(data) || undefined,
 themePreference: normalizeThemePreference(data.themePreference) || undefined,
 createdAtMs,
@@ -5978,6 +6411,9 @@ uniqueId: String(user.uniqueId || user.renterId || "").trim(),
 renterId: String(user.renterId || user.uniqueId || "").trim(),
 assignedProperty: String(user.assignedProperty || "").trim(),
 assignedFlat: String(user.assignedFlat || "").trim(),
+...(user.role === "viewer" || user.role === "manager"
+? buildRolePermissionsPayload(user.role, user.permissions)
+: {}),
 };
 const docId = `usr_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
 if (db) {
@@ -6033,105 +6469,29 @@ await withFastFirestoreTimeout(deleteDoc(doc(db, colName, id)), 1200);
 } catch {}
 }
 }
-function parseFirebaseLoginLogDoc(docSnap) {
-const data = docSnap.data() || {};
-return {
-id: docSnap.id,
-userId: String(data.userId || ""),
-name: String(data.name || ""),
-username: String(data.username || ""),
-role: resolveAccountRole(data.role),
-timestampMs: resolveLogTimestampMs(data),
-deviceInfo: String(data.deviceInfo || "Web Browser"),
-status: data.status === "blocked" ? "blocked" : "success",
-};
-}
-let loginLogPrunePromise = null;
-async function pruneFirebaseLoginLogs(db, preloadedList) {
-if (!db) {
-const fallback = Array.isArray(preloadedList) ? preloadedList : [];
-return planLoginLogsRetention(fallback, MAX_LOGIN_LOG_RECORDS, LOGIN_LOG_CLEANUP_BATCH_SIZE).kept;
-}
-const runCleanup = async () => {
-let list = Array.isArray(preloadedList) ? preloadedList : null;
-if (!list) {
-const snap = await withFastFirestoreTimeout(getDocs(collection(db, FIREBASE_COLLECTIONS.LOGIN_LOGS)), 1200);
-list = [];
-snap.forEach((d) => {
-list.push(parseFirebaseLoginLogDoc(d));
-});
-}
-const { toDelete, kept } = planLoginLogsRetention(
-list,
-MAX_LOGIN_LOG_RECORDS,
-LOGIN_LOG_CLEANUP_BATCH_SIZE
-);
-if (toDelete.length > 0) {
-await Promise.allSettled(
-toDelete.map((rec) =>
-withFastFirestoreTimeout(deleteDoc(doc(db, FIREBASE_COLLECTIONS.LOGIN_LOGS, rec.id)), 1200)
-)
-);
-}
-return kept;
-};
-// Serialize cleanup runs so rapid consecutive logins never race while pruning oldest records
-const chained = (loginLogPrunePromise || Promise.resolve()).then(runCleanup, runCleanup);
-loginLogPrunePromise = chained.catch(() => {});
-return chained;
-}
-async function appendFirebaseLoginLog(entry) {
+async function purgeFirebaseLoginLogs() {
+try {
+window.localStorage.removeItem(STORAGE_KEYS.LOCAL_LOGIN_LOGS);
+} catch {}
 const db = getFirebaseDb();
-if (db) {
+if (!db) return [];
 try {
-const ref = await withFastFirestoreTimeout(
-addDoc(collection(db, FIREBASE_COLLECTIONS.LOGIN_LOGS), {
-...entry,
-createdAt: serverTimestamp(),
-}),
-1200
-);
-const saved = { ...entry, id: ref.id };
-try {
-const keptLogs = await pruneFirebaseLoginLogs(db);
-const hasSaved = keptLogs.some((item) => item.id === saved.id);
-const syncedLogs = hasSaved
-? keptLogs
-: planLoginLogsRetention([saved, ...keptLogs], MAX_LOGIN_LOG_RECORDS, LOGIN_LOG_CLEANUP_BATCH_SIZE).kept;
-return { entry: saved, logs: syncedLogs };
-} catch {
-return { entry: saved, logs: null };
+const snap = await withFastFirestoreTimeout(getDocs(collection(db, FIREBASE_COLLECTIONS.LOGIN_LOGS)), 1500);
+const deletions = [];
+snap.forEach((d) => {
+deletions.push(withFastFirestoreTimeout(deleteDoc(doc(db, FIREBASE_COLLECTIONS.LOGIN_LOGS, d.id)), 1200));
+});
+if (deletions.length > 0) {
+await Promise.allSettled(deletions);
 }
 } catch {}
+return [];
 }
-const localEntry = { ...entry, id: `log_${Date.now()}_${Math.random().toString(36).slice(2, 6)}` };
-return { entry: localEntry, logs: null };
+async function appendFirebaseLoginLog() {
+return { entry: null, logs: [] };
 }
-async function fetchFirebaseLoginLogs(fallbackLogs) {
-const db = getFirebaseDb();
-if (!db) {
-const local = loadLocalFallback(STORAGE_KEYS.LOCAL_LOGIN_LOGS, fallbackLogs);
-return planLoginLogsRetention(local, MAX_LOGIN_LOG_RECORDS, LOGIN_LOG_CLEANUP_BATCH_SIZE).kept;
-}
-try {
-const snap = await withFastFirestoreTimeout(getDocs(collection(db, FIREBASE_COLLECTIONS.LOGIN_LOGS)), 1200);
-const list = [];
-snap.forEach((d) => {
-list.push(parseFirebaseLoginLogDoc(d));
-});
-if (list.length > 0) {
-const kept = list.length > MAX_LOGIN_LOG_RECORDS
-? await pruneFirebaseLoginLogs(db, list)
-: planLoginLogsRetention(list, MAX_LOGIN_LOG_RECORDS, LOGIN_LOG_CLEANUP_BATCH_SIZE).kept;
-saveLocalFallback(STORAGE_KEYS.LOCAL_LOGIN_LOGS, kept);
-return kept;
-}
-const local = loadLocalFallback(STORAGE_KEYS.LOCAL_LOGIN_LOGS, fallbackLogs);
-return planLoginLogsRetention(local, MAX_LOGIN_LOG_RECORDS, LOGIN_LOG_CLEANUP_BATCH_SIZE).kept;
-} catch {
-const local = loadLocalFallback(STORAGE_KEYS.LOCAL_LOGIN_LOGS, fallbackLogs);
-return planLoginLogsRetention(local, MAX_LOGIN_LOG_RECORDS, LOGIN_LOG_CLEANUP_BATCH_SIZE).kept;
-}
+async function fetchFirebaseLoginLogs() {
+return purgeFirebaseLoginLogs();
 }
 async function fetchFirebaseBackground(fallbackBg) {
 try {
@@ -6825,6 +7185,16 @@ appendFormField(fd, "lastWaterReading", flat.lastWaterReading === "" || flat.las
 appendFormField(fd, "lastReadingMonth", flat.lastReadingMonth || "");
 appendFormField(fd, "assignedAtMs", Number(flat.assignedAtMs) || 0);
 appendFormField(fd, "balanceResetAtMs", Number(flat.balanceResetAtMs) || 0);
+appendFormField(fd, "shiftedFromFlatId", flat.shiftedFromFlatId || "");
+appendFormField(fd, "shiftedFromFlatName", flat.shiftedFromFlatName || "");
+appendFormField(fd, "shiftedFromPropertyName", flat.shiftedFromPropertyName || "");
+appendFormField(fd, "shiftedToFlatId", flat.shiftedToFlatId || "");
+appendFormField(fd, "shiftedToFlatName", flat.shiftedToFlatName || "");
+appendFormField(fd, "shiftedToPropertyName", flat.shiftedToPropertyName || "");
+appendFormField(fd, "shiftedDate", flat.shiftedDate || "");
+appendFormField(fd, "shiftedFromDate", flat.shiftedFromDate || "");
+appendFormField(fd, "carriedForwardAmount", Number(flat.carriedForwardAmount) || 0);
+appendFormField(fd, "carriedForwardType", flat.carriedForwardType || "");
 const bhk = flat.bhk || {};
 appendFormField(fd, "bhkFlatLocation", bhk.flatLocation || "");
 appendFormField(fd, "bhkRooms", Number(bhk.rooms) || 0);
@@ -6886,6 +7256,16 @@ appendFormField(fd, "aadhaarNumber", formatAadhaarNumber(flat.aadhaarNumber || "
 appendFormField(fd, "address", flat.address || "");
 appendFormField(fd, "joinDate", flat.joinDate || "");
 appendFormField(fd, "endDate", flat.endDate || "");
+appendFormField(fd, "shiftedFromFlatId", flat.shiftedFromFlatId || "");
+appendFormField(fd, "shiftedFromFlatName", flat.shiftedFromFlatName || "");
+appendFormField(fd, "shiftedFromPropertyName", flat.shiftedFromPropertyName || "");
+appendFormField(fd, "shiftedToFlatId", flat.shiftedToFlatId || "");
+appendFormField(fd, "shiftedToFlatName", flat.shiftedToFlatName || "");
+appendFormField(fd, "shiftedToPropertyName", flat.shiftedToPropertyName || "");
+appendFormField(fd, "shiftedDate", flat.shiftedDate || "");
+appendFormField(fd, "shiftedFromDate", flat.shiftedFromDate || "");
+appendFormField(fd, "carriedForwardAmount", Number(flat.carriedForwardAmount) || 0);
+appendFormField(fd, "carriedForwardType", flat.carriedForwardType || "");
 appendFormField(fd, "rentPaymentMode", flat.rentPaymentMode || "Advance");
 appendFormField(fd, "totalFamilyMembers", Number(flat.totalFamilyMembers) || 1);
 appendFormField(fd, "renterStatus", flat.renterStatus || "Active");
@@ -7140,6 +7520,12 @@ renterPhotoUrl: shiftedTargetFlat.renterPhotoUrl || "",
 aadhaarFrontUrl: shiftedTargetFlat.aadhaarFrontUrl || "",
 aadhaarBackUrl: shiftedTargetFlat.aadhaarBackUrl || "",
 kycStatus: shiftedTargetFlat.kycStatus || "0/3 Uploaded",
+shiftedFromFlatId: shiftedTargetFlat.shiftedFromFlatId || "",
+shiftedFromFlatName: shiftedTargetFlat.shiftedFromFlatName || "",
+shiftedDate: shiftedTargetFlat.shiftedDate || "",
+shiftedFromDate: shiftedTargetFlat.shiftedFromDate || "",
+carriedForwardAmount: Number(shiftedTargetFlat.carriedForwardAmount) || 0,
+carriedForwardType: shiftedTargetFlat.carriedForwardType || "",
 driveFolderId: GOOGLE_DRIVE_FOLDER_ID,
 lastSyncedAtMs: nowMs,
 updatedAt: nowIso,
@@ -7331,17 +7717,7 @@ if (p && normalizeUtrStatus(p.status) === "Pending") count += 1;
 return count;
 }
 function formatUtrDateDdMmYyyy(rawDate) {
-const s = String(rawDate || "").trim();
-if (!s) return "—";
-const iso = /^(\d{4})-(\d{2})-(\d{2})/.exec(s);
-if (iso) return `${iso[3]}/${iso[2]}/${iso[1]}`;
-const dmy = /^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/.exec(s);
-if (dmy) return `${String(dmy[1]).padStart(2, "0")}/${String(dmy[2]).padStart(2, "0")}/${dmy[3]}`;
-const parsed = new Date(s);
-if (!Number.isNaN(parsed.getTime())) {
-return `${String(parsed.getDate()).padStart(2, "0")}/${String(parsed.getMonth() + 1).padStart(2, "0")}/${parsed.getFullYear()}`;
-}
-return s;
+return formatDisplayDateDDMMYYYY(rawDate) || "—";
 }
 function resolveUtrProofImageUrl(proofFileId, proofUrl) {
 const fileId = extractGoogleDriveFileId(proofFileId) || extractGoogleDriveFileId(proofUrl);
@@ -7746,7 +8122,104 @@ return (Number(b.uploadedAtMs) || 0) - (Number(a.uploadedAtMs) || 0);
 });
 return { kept, expiredToDelete };
 }
-function buildActiveRenterVerificationCards(flats, properties, renterDocs, globalDoc, monthKey, searchQuery = "") {
+function findMatchedFirebaseRenterUser(users, { uniqueId = "", renterId = "", flatId = "", flatName = "", renterName = "" } = {}) {
+const list = Array.isArray(users) ? users : [];
+const normUid = String(uniqueId || "").trim().toUpperCase();
+const normRid = String(renterId || "").trim().toUpperCase();
+const normFlatId = String(flatId || "").trim();
+const normFlatName = String(flatName || "").trim().toLowerCase();
+const normName = String(renterName || "").trim().toLowerCase();
+const renterUsers = list.filter((u) => u && String(u.role || "").trim().toLowerCase() === "renter");
+if (normUid) {
+const hit = renterUsers.find((u) => {
+const uKeys = [u.uniqueId, u.renterId, u.userId].map((x) => String(x || "").trim().toUpperCase()).filter(Boolean);
+return uKeys.includes(normUid);
+});
+if (hit) return hit;
+}
+if (normRid) {
+const hit = renterUsers.find((u) => {
+const uKeys = [u.id, u.renterId, u.uniqueId, u.userId].map((x) => String(x || "").trim().toUpperCase()).filter(Boolean);
+return uKeys.includes(normRid);
+});
+if (hit) return hit;
+}
+if (normFlatId && normName) {
+const hit = renterUsers.find(
+(u) => String(u.flatId || "").trim() === normFlatId && String(u.name || "").trim().toLowerCase() === normName
+);
+if (hit) return hit;
+}
+if (normFlatName && normName) {
+const hit = renterUsers.find(
+(u) => String(u.assignedFlat || "").trim().toLowerCase() === normFlatName && String(u.name || "").trim().toLowerCase() === normName
+);
+if (hit) return hit;
+}
+if (normName) {
+const exactMatches = renterUsers.filter((u) => String(u.name || "").trim().toLowerCase() === normName);
+if (exactMatches.length === 1) return exactMatches[0];
+}
+return null;
+}
+function resolveRenterStatusMeta({ isLeft = false, matchedUser = null } = {}) {
+const hasUserId = Boolean(matchedUser);
+const isBlocked = Boolean(matchedUser && matchedUser.isBlocked);
+const badges = [];
+if (isLeft) {
+badges.push({ key: "left", label: "Left" });
+} else if (!isBlocked) {
+badges.push({ key: "active", label: "Active" });
+}
+if (isBlocked) {
+badges.push({ key: "blocked", label: "Blocked" });
+} else if (!hasUserId) {
+badges.push({ key: "no_id", label: "No ID" });
+}
+return {
+isLeft: Boolean(isLeft),
+hasUserId,
+isBlocked,
+primaryStatus: isBlocked ? "Blocked" : isLeft ? "Left" : hasUserId ? "Active" : "No ID",
+badges,
+searchTokens: badges.map((b) => b.label).join(" "),
+};
+}
+function renderRenterStatusBadgesHtml(badges, testIdPrefix = "") {
+const list = Array.isArray(badges) ? badges : [];
+const isDark = typeof getResolvedTheme === "function" ? getResolvedTheme() === "dark" : false;
+return list
+.map((b) => {
+const cls =
+b.key === "active"
+? isDark
+? "bg-emerald-500/20 text-emerald-200 border border-emerald-400/40"
+: "bg-emerald-50 text-emerald-700 border border-emerald-300"
+: b.key === "left"
+? isDark
+? "bg-orange-500/20 text-orange-200 border border-orange-400/40"
+: "bg-orange-50 text-orange-700 border border-orange-300"
+: b.key === "blocked"
+? isDark
+? "bg-rose-500/20 text-rose-200 border border-rose-400/40"
+: "bg-rose-50 text-rose-700 border border-rose-300"
+: isDark
+? "bg-amber-500/20 text-amber-200 border border-amber-400/40"
+: "bg-amber-50 text-amber-800 border border-amber-300";
+const tid = testIdPrefix ? ` data-testid="${esc(testIdPrefix)}-${esc(b.key)}"` : "";
+return `<span${tid} class="inline-flex items-center rounded-md px-1.5 py-0.5 text-[10px] font-extrabold leading-none shrink-0 ${cls}">${esc(b.label)}</span>`;
+})
+.join("");
+}
+function buildActiveRenterVerificationCards(flats, properties, renterDocs, globalDoc, monthKey, searchQuery = "", extraSources = null) {
+const sources = extraSources || {
+renterHistory: typeof state !== "undefined" && Array.isArray(state.workspace?.renterHistory) ? state.workspace.renterHistory : [],
+users: typeof state !== "undefined" && Array.isArray(state.users) ? state.users : [],
+mediaHistoryPhotos: typeof state !== "undefined" && Array.isArray(state.adminPanel?.mediaHistoryPhotos) ? state.adminPanel.mediaHistoryPhotos : [],
+};
+const renterHistory = Array.isArray(sources.renterHistory) ? sources.renterHistory : [];
+const users = Array.isArray(sources.users) ? sources.users : [];
+const mediaHistoryPhotos = Array.isArray(sources.mediaHistoryPhotos) ? sources.mediaHistoryPhotos : [];
 const propById = new Map((properties || []).map((p) => [p.id, p]));
 const q = String(searchQuery || "").trim().toLowerCase();
 const docByUid = new Map();
@@ -7756,77 +8229,199 @@ docByUid.set(String(d.uniqueId || "").trim().toUpperCase(), d);
 }
 const results = [];
 const seenUids = new Set();
-for (const flat of flats || []) {
-const cleanName = String(flat?.renterName || "").trim();
-const statusLower = String(flat?.renterStatus || "Active").trim().toLowerCase();
-if (!cleanName || statusLower === "vacant" || statusLower === "left") continue;
-const prop = propById.get(flat.propertyId);
-const propertyName = prop?.name || "";
-const uid = String(flat.uniqueId || flat.renterId || `UID-${flat.id}`).trim().toUpperCase();
-if (seenUids.has(uid)) continue;
-seenUids.add(uid);
-const existing = docByUid.get(uid);
-const flatLabel = String(flat.flatName || flat.name || "").trim();
+const addCardEntry = ({ uid, cleanName, flatId = "", flatLabel = "", propertyId = "", propertyName = "", isLeft = false, matchedUser = null }) => {
+const normUid = String(uid || "").trim().toUpperCase();
+if (!normUid || !cleanName || seenUids.has(normUid)) return;
+seenUids.add(normUid);
+const existing = docByUid.get(normUid);
+const statusMeta = resolveRenterStatusMeta({ isLeft, matchedUser });
 const mergedDoc = existing
 ? {
 ...existing,
-uniqueId: uid,
+uniqueId: normUid,
 renterName: cleanName,
-flatId: flat.id,
+flatId: flatId || existing.flatId || "",
 flatName: flatLabel || existing.flatName || "",
-propertyId: flat.propertyId || existing.propertyId || "",
+propertyId: propertyId || existing.propertyId || "",
 propertyName: propertyName || existing.propertyName || "",
 slots: normalizeMediaVerificationSlots(existing.slots),
 }
 : {
-id: buildRenterMonthDocId(uid, monthKey),
-uniqueId: uid,
+id: buildRenterMonthDocId(normUid, monthKey),
+uniqueId: normUid,
 renterName: cleanName,
-flatId: flat.id,
+flatId,
 flatName: flatLabel,
-propertyId: flat.propertyId || "",
+propertyId,
 propertyName,
 monthKey,
 monthLabel: formatMediaMonthLabel(monthKey),
 personalOverride: null,
-requestStatus: globalDoc?.active ? "active" : "idle",
+requestStatus: globalDoc?.active && !isLeft && !statusMeta.isBlocked ? "active" : "idle",
 slots: createEmptyMediaSlots(),
 requestedAtMs: 0,
 updatedAtMs: 0,
 updatedAt: "",
 };
 if (q) {
-const hay = `${cleanName} ${uid} ${mergedDoc.flatName} ${mergedDoc.propertyName}`.toLowerCase();
-if (!hay.includes(q)) continue;
+const hay = `${cleanName} ${normUid} ${mergedDoc.flatName} ${mergedDoc.propertyName} ${statusMeta.searchTokens} ${matchedUser?.username || ""}`.toLowerCase();
+if (!hay.includes(q)) return;
 }
 const effective = resolveRenterEffectiveRequestState(globalDoc, mergedDoc);
 results.push({
 renter: {
-flatId: flat.id,
-flatName: flatLabel,
-propertyId: flat.propertyId || "",
-propertyName,
+flatId: mergedDoc.flatId,
+flatName: mergedDoc.flatName,
+propertyId: mergedDoc.propertyId,
+propertyName: mergedDoc.propertyName,
 renterName: cleanName,
-uniqueId: uid,
+uniqueId: normUid,
+isLeft: statusMeta.isLeft,
+isBlocked: statusMeta.isBlocked,
+hasUserId: statusMeta.hasUserId,
+accountBadges: statusMeta.badges,
+username: matchedUser?.username || "",
 },
 doc: mergedDoc,
 effective,
 });
+};
+
+// 1. All flats with a renter assigned (Active AND Left)
+for (const flat of flats || []) {
+const cleanName = String(flat?.renterName || "").trim();
+const statusLower = String(flat?.renterStatus || "Active").trim().toLowerCase();
+if (!cleanName || statusLower === "vacant") continue;
+const isLeft = statusLower === "left";
+const prop = propById.get(flat.propertyId);
+const propertyName = prop?.name || "";
+const uid = String(flat.uniqueId || flat.renterId || `UID-${flat.id}`).trim().toUpperCase();
+const flatLabel = String(flat.flatName || flat.name || "").trim();
+const matchedUser = findMatchedFirebaseRenterUser(users, {
+uniqueId: flat.uniqueId,
+renterId: flat.renterId,
+flatId: flat.id,
+flatName: flatLabel,
+renterName: cleanName,
+});
+addCardEntry({
+uid,
+cleanName,
+flatId: flat.id,
+flatLabel,
+propertyId: flat.propertyId || "",
+propertyName,
+isLeft,
+matchedUser,
+});
 }
-results.sort((a, b) => a.renter.renterName.localeCompare(b.renter.renterName));
+
+// 2. Past / Vacated renters from Renter History
+for (const rec of renterHistory) {
+const cleanName = String(rec?.renterName || "").trim();
+if (!cleanName) continue;
+const prop = propById.get(rec.propertyId);
+const propertyName = rec.propertyName || prop?.name || "";
+const flatLabel = String(rec.flatName || "").trim();
+const uid = String(rec.uniqueId || rec.renterId || `HIST-${rec.id || cleanName.replace(/\s+/g, "_")}`).trim().toUpperCase();
+const matchedUser = findMatchedFirebaseRenterUser(users, {
+uniqueId: rec.uniqueId,
+renterId: rec.renterId,
+flatId: rec.flatId,
+flatName: flatLabel,
+renterName: cleanName,
+});
+addCardEntry({
+uid,
+cleanName,
+flatId: rec.flatId || "",
+flatLabel,
+propertyId: rec.propertyId || "",
+propertyName,
+isLeft: true,
+matchedUser,
+});
+}
+
+// 3. All Firebase renter accounts (including Blocked or unlinked accounts)
+for (const user of users) {
+if (!user || String(user.role || "").trim().toLowerCase() !== "renter") continue;
+const cleanName = String(user.name || user.username || "").trim();
+if (!cleanName) continue;
+const uid = String(user.uniqueId || user.renterId || user.userId || `USR-${user.id}`).trim().toUpperCase();
+const prop = user.propertyId ? propById.get(user.propertyId) : null;
+const flatMatch = user.flatId ? (flats || []).find((f) => f.id === user.flatId) : null;
+addCardEntry({
+uid,
+cleanName,
+flatId: user.flatId || "",
+flatLabel: flatMatch?.flatName || user.assignedFlat || "",
+propertyId: user.propertyId || "",
+propertyName: prop?.name || user.assignedProperty || "",
+isLeft: false,
+matchedUser: user,
+});
+}
+
+// 4. Any renter with existing month verification docs in Firebase
+for (const d of renterDocs || []) {
+if (!d || d.monthKey !== monthKey) continue;
+const uid = String(d.uniqueId || "").trim().toUpperCase();
+const cleanName = String(d.renterName || uid || "Renter").trim();
+if (!uid || seenUids.has(uid)) continue;
+const matchedUser = findMatchedFirebaseRenterUser(users, { uniqueId: uid, flatId: d.flatId, flatName: d.flatName, renterName: cleanName });
+addCardEntry({
+uid,
+cleanName,
+flatId: d.flatId || "",
+flatLabel: d.flatName || "",
+propertyId: d.propertyId || "",
+propertyName: d.propertyName || "",
+isLeft: true,
+matchedUser,
+});
+}
+
+// 5. Any renter with archived meter history photos
+for (const h of mediaHistoryPhotos) {
+if (!h || !h.uniqueId) continue;
+const uid = String(h.uniqueId).trim().toUpperCase();
+if (seenUids.has(uid)) continue;
+const cleanName = String(h.renterName || uid || "Renter").trim();
+const matchedUser = findMatchedFirebaseRenterUser(users, { uniqueId: uid, flatName: h.flatName, renterName: cleanName });
+addCardEntry({
+uid,
+cleanName,
+flatId: h.flatId || "",
+flatLabel: h.flatName || "",
+propertyId: h.propertyId || "",
+propertyName: h.propertyName || "",
+isLeft: true,
+matchedUser,
+});
+}
+
+results.sort((a, b) => {
+const rankA = a.renter.isLeft ? 2 : a.renter.isBlocked ? 1 : 0;
+const rankB = b.renter.isLeft ? 2 : b.renter.isBlocked ? 1 : 0;
+if (rankA !== rankB) return rankA - rankB;
+return a.renter.renterName.localeCompare(b.renter.renterName);
+});
 return results;
 }
-function groupHistoryByRenterAndMonth(historyEntries, searchQuery = "", categoryFilter = "all") {
+function groupHistoryByRenterAndMonth(historyEntries, searchQuery = "", categoryFilter = "all", statusLookupByUid = null) {
 const q = String(searchQuery || "").trim().toLowerCase();
 const byRenter = new Map();
 for (const item of historyEntries || []) {
 if (!item || !item.uniqueId || !item.imageUrl) continue;
 if (categoryFilter !== "all" && item.category !== categoryFilter) continue;
+const uid = String(item.uniqueId).trim().toUpperCase();
+const statusInfo = statusLookupByUid instanceof Map ? statusLookupByUid.get(uid) : null;
+const badgeText = statusInfo?.badges ? statusInfo.badges.map((b) => b.label).join(" ") : "";
 if (q) {
-const hay = `${item.renterName} ${item.uniqueId} ${item.flatName} ${item.propertyName} ${item.monthLabel} ${item.monthKey} ${item.categoryLabel}`.toLowerCase();
+const hay = `${item.renterName} ${item.uniqueId} ${item.flatName} ${item.propertyName} ${item.monthLabel} ${item.monthKey} ${item.categoryLabel} ${badgeText}`.toLowerCase();
 if (!hay.includes(q)) continue;
 }
-const uid = String(item.uniqueId).trim().toUpperCase();
 if (!byRenter.has(uid)) byRenter.set(uid, []);
 byRenter.get(uid).push(item);
 }
@@ -7850,11 +8445,13 @@ return (order[a.category] ?? 9) - (order[b.category] ?? 9);
 }),
 }));
 const latest = items[0];
+const statusInfo = statusLookupByUid instanceof Map ? statusLookupByUid.get(uid) : null;
 groups.push({
 uniqueId: uid,
 renterName: latest.renterName || "Renter",
 flatName: latest.flatName || "",
 propertyName: latest.propertyName || "",
+accountBadges: statusInfo?.badges || [],
 countsByCategory,
 months,
 });
@@ -8258,6 +8855,7 @@ return Math.max(0, Number(room.unreadByParticipant?.[currentAdminKey] || 0));
 }
 function buildPrivateChatDirectory() {
 const flats = Array.isArray(state.workspace?.flats) ? state.workspace.flats : [];
+const renterHistory = Array.isArray(state.workspace?.renterHistory) ? state.workspace.renterHistory : [];
 const properties = Array.isArray(state.workspace?.properties) ? state.workspace.properties : [];
 const users = Array.isArray(state.users) ? state.users : [];
 const currentAdmin = state.session;
@@ -8270,12 +8868,15 @@ const currentAdminUserId = String(currentAdmin?.userId || "").trim().toLowerCase
 
 const contacts = [];
 const seenRoomIds = new Set();
+const seenRenterUniqueIds = new Set();
+const seenFirebaseUserIds = new Set();
 
-// 1. Active Renters from Flats (Site 3 Portal users)
+// 1. ALL Renters from Flats (Active AND Left, with or without Firebase User ID)
 for (const flat of flats) {
 const renterName = String(flat.renterName || "").trim();
 const status = String(flat.renterStatus || "").trim().toLowerCase();
-if (!renterName || status === "vacant" || status === "left") continue;
+if (!renterName || status === "vacant") continue;
+const isLeft = status === "left";
 const prop = propById.get(flat.propertyId);
 const propName = prop?.name || "Property";
 const roomId = buildAdminToRenterRoomId({
@@ -8286,6 +8887,17 @@ renterName,
 });
 if (seenRoomIds.has(roomId)) continue;
 seenRoomIds.add(roomId);
+const normUid = String(flat.uniqueId || flat.renterId || "").trim().toUpperCase();
+if (normUid) seenRenterUniqueIds.add(normUid);
+const matchedUser = findMatchedFirebaseRenterUser(users, {
+uniqueId: flat.uniqueId,
+renterId: flat.renterId,
+flatId: flat.id,
+flatName: flat.flatName || "",
+renterName,
+});
+if (matchedUser?.id) seenFirebaseUserIds.add(matchedUser.id);
+const statusMeta = resolveRenterStatusMeta({ isLeft, matchedUser });
 const room = roomsMap[roomId];
 const hasVisibleLast = Boolean(room?.lastMessageText) && Number(room?.lastMessageAtMs || 0) > Number(room?.clearedAtMs || 0);
 const unreadCount = getPrivateChatRoomUnread(room, currentAdminKey);
@@ -8303,13 +8915,18 @@ name: renterName,
 initials: getChatContactInitials(renterName),
 role: "renter",
 roleLabel: "Renter",
+statusBadges: statusMeta.badges,
+statusTokens: statusMeta.searchTokens,
+isLeft: statusMeta.isLeft,
+isBlocked: statusMeta.isBlocked,
+hasUserId: statusMeta.hasUserId,
 propertyId: flat.propertyId || "",
 propertyName: propName,
 flatId: flat.id,
 flatName: flat.flatName || "",
 renterId: flat.renterId || "",
 renterUniqueId: String(flat.uniqueId || "").trim(),
-username: "",
+username: matchedUser?.username || "",
 locationLine: formatChatRenterLocation(propName, flat.flatName || ""),
 previewText: hasVisibleLast ? String(room.lastMessageText) : `Tap to chat with ${renterName}...`,
 lastMessageAtMs: hasVisibleLast ? Number(room.lastMessageAtMs || 0) : 0,
@@ -8318,13 +8935,80 @@ hasHistory: hasVisibleLast,
 });
 }
 
-// 2. Registered Renters in Firebase users not yet linked to a flat
+// 2. Left / Vacated Renters from Renter History (deduplicated against active tenants)
+for (const rec of renterHistory) {
+const renterName = String(rec?.renterName || "").trim();
+if (!renterName) continue;
+const normUid = String(rec.uniqueId || rec.renterId || "").trim().toUpperCase();
+if (normUid && seenRenterUniqueIds.has(normUid)) continue;
+const prop = propById.get(rec.propertyId);
+const propName = rec.propertyName || prop?.name || "Property";
+const flatName = String(rec.flatName || "").trim();
+const roomId = buildAdminToRenterRoomId({
+renterUniqueId: rec.uniqueId,
+flatId: rec.flatId,
+renterId: rec.renterId || rec.id,
+renterName,
+});
+if (seenRoomIds.has(roomId)) continue;
+seenRoomIds.add(roomId);
+if (normUid) seenRenterUniqueIds.add(normUid);
+const matchedUser = findMatchedFirebaseRenterUser(users, {
+uniqueId: rec.uniqueId,
+renterId: rec.renterId,
+flatId: rec.flatId,
+flatName,
+renterName,
+});
+if (matchedUser?.id) seenFirebaseUserIds.add(matchedUser.id);
+const statusMeta = resolveRenterStatusMeta({ isLeft: true, matchedUser });
+const room = roomsMap[roomId];
+const hasVisibleLast = Boolean(room?.lastMessageText) && Number(room?.lastMessageAtMs || 0) > Number(room?.clearedAtMs || 0);
+const unreadCount = getPrivateChatRoomUnread(room, currentAdminKey);
+contacts.push({
+id: `renter_hist_${rec.id || normUid || roomId}`,
+participantKey: getRenterChatParticipantKey({
+renterUniqueId: rec.uniqueId,
+flatId: rec.flatId,
+renterId: rec.renterId || rec.id,
+renterName,
+}),
+roomId,
+roomType: "admin_renter",
+name: renterName,
+initials: getChatContactInitials(renterName),
+role: "renter",
+roleLabel: "Renter",
+statusBadges: statusMeta.badges,
+statusTokens: statusMeta.searchTokens,
+isLeft: true,
+isBlocked: statusMeta.isBlocked,
+hasUserId: statusMeta.hasUserId,
+propertyId: rec.propertyId || "",
+propertyName: propName,
+flatId: rec.flatId || "",
+flatName,
+renterId: rec.renterId || "",
+renterUniqueId: String(rec.uniqueId || "").trim(),
+username: matchedUser?.username || "",
+locationLine: propName || flatName ? formatChatRenterLocation(propName, flatName) : "Past Renter",
+previewText: hasVisibleLast ? String(room.lastMessageText) : `Tap to view or message ${renterName}...`,
+lastMessageAtMs: hasVisibleLast ? Number(room.lastMessageAtMs || 0) : 0,
+unreadCount,
+hasHistory: hasVisibleLast,
+});
+}
+
+// 3. ALL Registered Renters in Firebase users (INCLUDING Blocked users) not already linked above
 for (const user of users) {
 const role = String(user.role || "").trim().toLowerCase();
-if (role !== "renter" || user.isBlocked) continue;
+if (role !== "renter") continue;
+if (user.id && seenFirebaseUserIds.has(user.id)) continue;
 const name = String(user.name || user.username || "").trim();
 if (!name) continue;
-const uniqueKey = String(user.userId || user.username || user.id || "").trim();
+const uniqueKey = String(user.uniqueId || user.renterId || user.userId || user.username || user.id || "").trim();
+const normUid = uniqueKey.toUpperCase();
+if (normUid && seenRenterUniqueIds.has(normUid)) continue;
 const roomId = buildAdminToRenterRoomId({
 renterUniqueId: uniqueKey,
 flatId: user.flatId,
@@ -8333,10 +9017,13 @@ renterName: name,
 });
 if (seenRoomIds.has(roomId)) continue;
 seenRoomIds.add(roomId);
+if (normUid) seenRenterUniqueIds.add(normUid);
+if (user.id) seenFirebaseUserIds.add(user.id);
 const prop = user.propertyId ? propById.get(user.propertyId) : null;
 const flatMatch = user.flatId ? flats.find((f) => f.id === user.flatId) : null;
-const propName = prop?.name || "";
-const flatName = flatMatch?.flatName || "";
+const propName = prop?.name || user.assignedProperty || "";
+const flatName = flatMatch?.flatName || user.assignedFlat || "";
+const statusMeta = resolveRenterStatusMeta({ isLeft: false, matchedUser: user });
 const room = roomsMap[roomId];
 const hasVisibleLast = Boolean(room?.lastMessageText) && Number(room?.lastMessageAtMs || 0) > Number(room?.clearedAtMs || 0);
 const unreadCount = getPrivateChatRoomUnread(room, currentAdminKey);
@@ -8354,6 +9041,11 @@ name,
 initials: getChatContactInitials(name),
 role: "renter",
 roleLabel: "Renter",
+statusBadges: statusMeta.badges,
+statusTokens: statusMeta.searchTokens,
+isLeft: false,
+isBlocked: Boolean(user.isBlocked),
+hasUserId: true,
 propertyId: user.propertyId || "",
 propertyName: propName,
 flatId: user.flatId || "",
@@ -8369,7 +9061,50 @@ hasHistory: hasVisibleLast,
 });
 }
 
-// 3. Other Admins from Firebase (Site 2 <-> Site 2)
+// 4. Existing Firebase chat rooms for archived/unlisted renters so chat history is never lost
+for (const [roomId, room] of Object.entries(roomsMap)) {
+if (!room || room.roomType !== "admin_renter" || seenRoomIds.has(roomId)) continue;
+const hasVisibleLast = Boolean(room.lastMessageText) && Number(room.lastMessageAtMs || 0) > Number(room.clearedAtMs || 0);
+if (!hasVisibleLast) continue;
+seenRoomIds.add(roomId);
+const rName = String(room.renterName || "Past Renter").trim();
+const statusMeta = resolveRenterStatusMeta({ isLeft: true, matchedUser: null });
+const unreadCount = getPrivateChatRoomUnread(room, currentAdminKey);
+contacts.push({
+id: `renter_room_${roomId}`,
+participantKey: getRenterChatParticipantKey({
+renterUniqueId: room.renterUniqueId,
+flatId: room.flatId,
+renterId: room.renterId,
+renterName: rName,
+}),
+roomId,
+roomType: "admin_renter",
+name: rName,
+initials: getChatContactInitials(rName),
+role: "renter",
+roleLabel: "Renter",
+statusBadges: statusMeta.badges,
+statusTokens: statusMeta.searchTokens,
+isLeft: true,
+isBlocked: false,
+hasUserId: false,
+propertyId: room.propertyId || "",
+propertyName: room.propertyName || "",
+flatId: room.flatId || "",
+flatName: room.flatName || "",
+renterId: room.renterId || "",
+renterUniqueId: room.renterUniqueId || "",
+username: "",
+locationLine: room.propertyName || room.flatName ? formatChatRenterLocation(room.propertyName || "", room.flatName || "") : "Archived Chat",
+previewText: String(room.lastMessageText),
+lastMessageAtMs: Number(room.lastMessageAtMs || 0),
+unreadCount,
+hasHistory: true,
+});
+}
+
+// 5. Other Admins from Firebase (Site 2 <-> Site 2)
 for (const user of users) {
 const role = String(user.role || "admin").trim().toLowerCase();
 if (role !== "admin" && role !== "manager") continue;
@@ -8398,7 +9133,12 @@ roomType: "admin_admin",
 name,
 initials: getChatContactInitials(name),
 role: "admin",
-roleLabel: "Admin",
+roleLabel: role === "manager" ? "Manager" : "Admin",
+statusBadges: [{ key: "active", label: "Active" }],
+statusTokens: "Active",
+isLeft: false,
+isBlocked: false,
+hasUserId: true,
 propertyId: "",
 propertyName: "",
 flatId: "",
@@ -8406,7 +9146,7 @@ flatName: "",
 renterId: "",
 renterUniqueId: "",
 username: user.username || "",
-locationLine: user.username ? `Admin • @${user.username}` : "Admin • Site 2 Control Panel",
+locationLine: user.username ? `${role === "manager" ? "Manager" : "Admin"} • @${user.username}` : "Admin • Site 2 Control Panel",
 previewText: hasVisibleLast ? String(room.lastMessageText) : `Tap to chat with ${name}...`,
 lastMessageAtMs: hasVisibleLast ? Number(room.lastMessageAtMs || 0) : 0,
 unreadCount,
@@ -8418,6 +9158,9 @@ contacts.sort((a, b) => {
 if (b.unreadCount !== a.unreadCount) return b.unreadCount - a.unreadCount;
 if (b.lastMessageAtMs !== a.lastMessageAtMs) return b.lastMessageAtMs - a.lastMessageAtMs;
 if (a.role !== b.role) return a.role === "renter" ? -1 : 1;
+const rankA = a.isLeft ? 2 : a.isBlocked ? 1 : 0;
+const rankB = b.isLeft ? 2 : b.isBlocked ? 1 : 0;
+if (rankA !== rankB) return rankA - rankB;
 return a.name.localeCompare(b.name);
 });
 return contacts;
@@ -8426,7 +9169,7 @@ function filterPrivateChatContacts(contacts, query) {
 const q = String(query || "").trim().toLowerCase();
 if (!q) return contacts;
 return contacts.filter((c) => {
-const haystack = [c.name, c.roleLabel, c.role, c.propertyName, c.flatName, c.locationLine, c.renterUniqueId, c.username]
+const haystack = [c.name, c.roleLabel, c.role, c.statusTokens || "", c.propertyName, c.flatName, c.locationLine, c.renterUniqueId, c.username]
 .join(" ")
 .toLowerCase();
 return haystack.includes(q);
@@ -8810,13 +9553,54 @@ await Promise.allSettled(msgsSnap.docs.map((d) => deleteDoc(d.ref)));
 state.privateChat.clearing = false;
 showToast("Private conversation cleared.");
 }
+function normalizeContactSettingRow(raw) {
+if (!raw || typeof raw !== "object") return null;
+const scopeKey = String(raw.scopeKey ?? raw.Scope_Key ?? raw.scope ?? "all").trim() || "all";
+const name = String(raw.name ?? raw.Contact_Name ?? raw.officeName ?? raw.Office_Name ?? "").trim();
+const phone = String(raw.phone ?? raw.Primary_Phone ?? raw.primaryPhone ?? raw.Phone ?? "").trim();
+const email = String(raw.email ?? raw.Email ?? raw.supportEmail ?? raw.Support_Email ?? "").trim();
+const secondaryPhone = String(raw.secondaryPhone ?? raw.Secondary_Phone ?? raw.emergencyPhone ?? "").trim();
+const address = String(raw.address ?? raw.Address ?? raw.officeAddress ?? raw.Office_Address ?? "").trim();
+const scopeLabel = String(raw.scopeLabel ?? raw.Scope_Label ?? (scopeKey === "all" ? "All Properties" : scopeKey)).trim();
+if (!name && !phone && !email && !secondaryPhone && !address) return null;
+return {
+scopeKey,
+scopeLabel,
+name,
+phone,
+email,
+secondaryPhone,
+address,
+updatedBy: String(raw.updatedBy ?? raw.Updated_By ?? "").trim(),
+updatedAt: String(raw.updatedAt ?? raw.Updated_At ?? "").trim(),
+};
+}
+function extractContactSettingsArray(resData) {
+if (!resData) return [];
+let rawList = [];
+if (Array.isArray(resData)) {
+rawList = resData;
+} else if (Array.isArray(resData.contactSettings)) {
+rawList = resData.contactSettings;
+} else if (Array.isArray(resData.data)) {
+rawList = resData.data;
+} else if (resData.contact && typeof resData.contact === "object") {
+rawList = [resData.contact];
+} else if (typeof resData === "object" && (resData.name || resData.Contact_Name || resData.phone || resData.Primary_Phone || resData.email || resData.Email)) {
+rawList = [resData];
+}
+return rawList.map(normalizeContactSettingRow).filter(Boolean);
+}
 function syncContactDraftForScope(scopeKey) {
 const ap = state.adminPanel;
 const key = String(scopeKey || "all").trim() || "all";
+const keyLower = key.toLowerCase();
 ap.contactScopeKey = key;
-const match = (ap.contactSettings || []).find(
-(c) => String(c.scopeKey || "all").trim() === key
-);
+const list = Array.isArray(ap.contactSettings) ? ap.contactSettings : [];
+let match = list.find((c) => String(c.scopeKey || "all").trim().toLowerCase() === keyLower);
+if (!match && keyLower === "all") {
+match = list.find((c) => !String(c.scopeKey || "").trim() || String(c.scopeLabel || "").trim().toLowerCase() === "all properties");
+}
 ap.contactDraft = {
 name: String(match?.name || ""),
 phone: String(match?.phone || ""),
@@ -8837,7 +9621,13 @@ const res = await callAppsScript("get_admin_panel_data");
 if (res.ok && res.data && typeof res.data === "object") {
 ap.utrPayments = Array.isArray(res.data.utrPayments) ? res.data.utrPayments : [];
 ap.tickets = Array.isArray(res.data.maintenanceTickets) ? res.data.maintenanceTickets : [];
-ap.contactSettings = Array.isArray(res.data.contactSettings) ? res.data.contactSettings : [];
+const parsedContacts = extractContactSettingsArray(res.data);
+if (parsedContacts.length > 0 || ap.contactSettings.length === 0) {
+ap.contactSettings = parsedContacts;
+if (parsedContacts.length > 0) {
+saveLocalFallback(STORAGE_KEYS.LOCAL_CONTACT_SETTINGS, parsedContacts);
+}
+}
 ap.sheetLoadedOnce = true;
 ap.sheetError = "";
 syncContactDraftForScope(ap.contactScopeKey);
@@ -8859,7 +9649,11 @@ showToast(res.error);
 } else if (section === "tickets") {
 const res = await callAppsScript("get_maintenance_tickets");
 if (res.ok && res.data) {
-ap.tickets = Array.isArray(res.data.maintenanceTickets) ? res.data.maintenanceTickets : [];
+ap.tickets = Array.isArray(res.data)
+? res.data
+: Array.isArray(res.data.maintenanceTickets)
+? res.data.maintenanceTickets
+: [];
 ap.sheetError = "";
 } else if (res.error) {
 showToast(res.error);
@@ -8867,9 +9661,17 @@ showToast(res.error);
 } else if (section === "contact") {
 const res = await callAppsScript("get_contact_settings");
 if (res.ok && res.data) {
-ap.contactSettings = Array.isArray(res.data.contactSettings) ? res.data.contactSettings : [];
+const parsedContacts = extractContactSettingsArray(res.data);
+if (parsedContacts.length > 0 || ap.contactSettings.length === 0) {
+ap.contactSettings = parsedContacts;
+if (parsedContacts.length > 0) {
+saveLocalFallback(STORAGE_KEYS.LOCAL_CONTACT_SETTINGS, parsedContacts);
+}
+}
 syncContactDraftForScope(ap.contactScopeKey);
 ap.sheetError = "";
+} else if (!silent && res.error) {
+ap.sheetError = res.error;
 }
 }
 } finally {
@@ -9360,6 +10162,7 @@ createUserRole: "renter",
 registerRoleFilter: "admin",
 registerUserSearch: "",
 editingUser: null,
+pendingRolePermissionsModal: null,
 billSearch: "",
 deletePropId: "",
 deleteFlatId: "",
@@ -9460,9 +10263,19 @@ utrBusyId: "",
 tickets: [],
 ticketStatusFilter: "all",
 ticketCreateOpen: false,
-contactSettings: [],
+contactSettings: extractContactSettingsArray(loadLocalFallback(STORAGE_KEYS.LOCAL_CONTACT_SETTINGS, [])),
 contactScopeKey: "all",
-contactDraft: { name: "", phone: "", email: "", secondaryPhone: "", address: "" },
+contactDraft: (() => {
+const cached = extractContactSettingsArray(loadLocalFallback(STORAGE_KEYS.LOCAL_CONTACT_SETTINGS, []));
+const def = cached.find((c) => String(c.scopeKey || "all").toLowerCase() === "all") || cached[0] || null;
+return {
+name: String(def?.name || ""),
+phone: String(def?.phone || ""),
+email: String(def?.email || ""),
+secondaryPhone: String(def?.secondaryPhone || ""),
+address: String(def?.address || ""),
+};
+})(),
 contactSaving: false,
 appLinks: {
 android: { ...DEFAULT_APP_LINKS.android },
@@ -9930,24 +10743,6 @@ state.users = liveUsers;
 } catch {}
 const evalResult = evaluateAdminLogin(liveUsers, trimmedUser, rawPassword);
 if (!evalResult.allowed || !evalResult.account) {
-const attempted = liveUsers.find(
-(u) => String(u.username || "").trim().toLowerCase() === trimmedUser.toLowerCase()
-);
-if (attempted) {
-const logResult = await appendFirebaseLoginLog({
-userId: attempted.userId,
-name: attempted.name,
-username: attempted.username,
-role: attempted.role,
-timestampMs: Date.now(),
-deviceInfo: navigator.userAgent.slice(0, 75),
-status: "blocked",
-});
-state.loginLogs = Array.isArray(logResult.logs)
-? logResult.logs
-: planLoginLogsRetention([logResult.entry, ...state.loginLogs], MAX_LOGIN_LOG_RECORDS, LOGIN_LOG_CLEANUP_BATCH_SIZE).kept;
-saveLocalFallback(STORAGE_KEYS.LOCAL_LOGIN_LOGS, state.loginLogs);
-}
 return { ok: false, error: evalResult.error || INVALID_CREDENTIALS_MESSAGE };
 }
 const auth = getFirebaseAuth();
@@ -9983,19 +10778,8 @@ sessionToken,
 deviceId,
 navigator.userAgent.slice(0, 90)
 );
-const logResult = await appendFirebaseLoginLog({
-userId: acc.userId,
-name: acc.name,
-username: acc.username,
-role: "admin",
-timestampMs: Date.now(),
-deviceInfo: navigator.userAgent.slice(0, 75),
-status: "success",
-});
-state.loginLogs = Array.isArray(logResult.logs)
-? logResult.logs
-: planLoginLogsRetention([logResult.entry, ...state.loginLogs], MAX_LOGIN_LOG_RECORDS, LOGIN_LOG_CLEANUP_BATCH_SIZE).kept;
-saveLocalFallback(STORAGE_KEYS.LOCAL_LOGIN_LOGS, state.loginLogs);
+purgeFirebaseLoginLogs().catch(() => {});
+state.loginLogs = [];
 state.loginUsername = "";
 state.loginPassword = "";
 state.loginError = null;
@@ -11370,6 +12154,7 @@ ${yearOpts.join("")}
 <div>
 <label class="block text-xs font-semibold text-slate-300 mb-1.5">Billing Date (IST)</label>
 <input type="date" data-calc-field="billingDate" data-testid="calc-billing-date-input" value="${esc(d.billingDate)}" ${lockInputAttr} class="w-full h-11 rounded-xl border px-3.5 text-sm font-mono outline-none ${isSavedReceiptLocked ? "border-white/15 bg-white/5 text-white/90 cursor-not-allowed" : "border-white/20 bg-slate-900/80 text-white focus:border-[#007BFF]"}" />
+${d.billingDate ? `<div class="mt-0.5 text-[10px] font-mono text-slate-400" data-testid="calc-billing-date-formatted">${esc(formatDisplayDateDDMMYYYY(d.billingDate))}</div>` : ""}
 </div>
 <div>
 <div class="flex items-center justify-between gap-2 mb-1.5">
@@ -11554,6 +12339,8 @@ existingReceipt
 ? `Loaded saved carry-forward for ${esc(existingReceipt.billingMonth || formatMonthLabel(d.billingMonthKey))} (${d.carryType === "advance" ? "Advance" : "Due"} ₹${formatINR(Math.abs(Number(d.carryAmount) || 0))}).`
 : carryInfo.reason === "vacant_or_left"
 ? "Tenant status is Left / Vacant — carry-forward balance reset to ₹0."
+: carryInfo.reason === "shifted_carry_forward"
+? `Carried forward from ${esc(carryInfo.sourceFlatName || "previous flat")} (${carryInfo.carryType === "advance" ? "Advance" : "Pending Due"} ₹${formatINR(carryInfo.carryAmount)}).`
 : carryInfo.sourceBill
 ? carryInfo.carryAmount > 0
 ? `Auto-filled from ${esc(carryInfo.sourceBill.billingMonth)} (${carryInfo.carryType === "advance" ? "Advance" : "Due"} ₹${formatINR(carryInfo.carryAmount)}).`
@@ -11580,6 +12367,7 @@ ${iconHtml("split", "h-3.5 w-3.5")}
 <div>
 <label class="block text-[11px] text-slate-300 mb-1">Payment Date (IST)</label>
 <input type="date" data-calc-field="paymentDate" data-testid="calc-payment-date-input" value="${esc(d.paymentDate)}" ${lockInputAttr} class="w-full h-10 rounded-xl border px-3 text-sm font-mono outline-none ${isSavedReceiptLocked ? "border-white/15 bg-white/5 text-white/90 cursor-not-allowed" : "border-white/20 bg-slate-900/80 text-white focus:border-[#007BFF]"}" />
+${d.paymentDate ? `<div class="mt-0.5 text-[10px] font-mono text-slate-400" data-testid="calc-payment-date-formatted">${esc(formatDisplayDateDDMMYYYY(d.paymentDate))}</div>` : ""}
 </div>
 <div>
 <label class="block text-[11px] text-slate-300 mb-1">Payment Mode</label>
@@ -11703,7 +12491,7 @@ d.installments
 <div class="flex items-center justify-between rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs">
 <div>
 <div class="font-bold font-mono text-emerald-300">₹${formatINR(inst.amount)} · ${esc(inst.mode)}</div>
-<div class="text-slate-300">${esc(inst.date)} — ${esc(inst.note)}</div>
+<div class="text-slate-300">${esc(formatDisplayDateDDMMYYYY(inst.date) || inst.date)} — ${esc(inst.note)}</div>
 </div>
 <button type="button" data-remove-inst="${esc(inst.id)}" class="p-1.5 text-rose-300 hover:bg-rose-500/20 rounded-lg cursor-pointer">${iconHtml("trash-2", "h-3.5 w-3.5")}</button>
 </div>`
@@ -11837,17 +12625,7 @@ if (!imgBtn) return stackHtml;
 return `<div class="kh-history-cell-row">${stackHtml}${imgBtn}</div>`;
 }
 function formatExactPaymentDate(raw) {
-const s = String(raw || "").trim();
-if (!s) return "—";
-const iso = /^(\d{4})-(\d{2})-(\d{2})/.exec(s);
-if (iso) {
-const shortMonths = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const moIdx = Number(iso[2]) - 1;
-if (moIdx >= 0 && moIdx < 12) {
-return `${iso[3]} ${shortMonths[moIdx]} ${iso[1]}`;
-}
-}
-return s;
+return formatDisplayDateDDMMYYYY(raw) || "—";
 }
 function formatPaymentCellDetails(bill) {
 const b = bill || {};
@@ -11885,25 +12663,11 @@ return `<div class="kh-history-cell-row">${stackHtml}${imgBtn}</div>`;
 function formatBillingDateDdMmmYyyy(bill) {
 const b = bill || {};
 const raw = String(b.billingDate || "").trim();
-const shortMonths = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 if (raw) {
-const iso = /^(\d{4})-(\d{2})-(\d{2})/.exec(raw);
-if (iso) {
-const moIdx = Number(iso[2]) - 1;
-if (moIdx >= 0 && moIdx < 12) return `${iso[3]} ${shortMonths[moIdx]} ${iso[1]}`;
-}
-const dmy = /^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/.exec(raw);
-if (dmy) {
-const moIdx = Number(dmy[2]) - 1;
-if (moIdx >= 0 && moIdx < 12) return `${String(dmy[1]).padStart(2, "0")} ${shortMonths[moIdx]} ${dmy[3]}`;
-}
-return raw;
+return formatDisplayDateDDMMYYYY(raw) || raw;
 }
 if (b.createdAtMs && Number.isFinite(Number(b.createdAtMs))) {
-const dt = new Date(Number(b.createdAtMs));
-if (!Number.isNaN(dt.getTime())) {
-return `${String(dt.getDate()).padStart(2, "0")} ${shortMonths[dt.getMonth()]} ${dt.getFullYear()}`;
-}
+return formatDisplayDateDDMMYYYY(Number(b.createdAtMs)) || "—";
 }
 return "—";
 }
@@ -12040,6 +12804,11 @@ return `
 <div>
 <label class="block text-[11px] text-slate-300 mb-1">Renter Name *</label>
 <input type="text" data-prof-field="renterName" value="${esc(p.renterName)}" class="w-full h-9 rounded-lg border border-white/20 bg-slate-900/80 px-3 text-white outline-none focus:border-[#007BFF]" />
+${
+flat.shiftedFromFlatName && p.renterStatus !== "Vacant" && p.renterStatus !== "Left"
+? `<div data-testid="profile-shifted-from-tag" class="kh-shifted-from-tag mt-1.5 inline-flex items-center gap-1.5 rounded-lg border border-sky-400/35 bg-sky-500/15 px-2.5 py-1 text-[11px] font-semibold text-sky-200">${iconHtml("arrow-right-left", "h-3 w-3 shrink-0")}<span>Shifted from ${esc(flat.shiftedFromFlatName)} on ${esc(formatDisplayDateDDMMYYYY(flat.shiftedFromDate || flat.shiftedDate || p.joinDate))}</span></div>`
+: ""
+}
 </div>
 <div>
 <label class="block text-[11px] text-slate-300 mb-1">Unique ID (Lifetime Locked)</label>
@@ -12094,10 +12863,12 @@ ${p.familyMembers.length > 0 ? `<p class="mt-1 text-[11px] text-sky-300">${p.fam
 <div>
 <label class="block text-[11px] text-slate-300 mb-1">Join Date</label>
 <input type="date" data-prof-field="joinDate" value="${esc(p.joinDate)}" class="w-full h-9 rounded-lg border border-white/20 bg-slate-900/80 px-2 font-mono text-[11px] text-white" />
+${p.joinDate ? `<div class="mt-0.5 text-[10px] font-mono text-slate-400" data-testid="profile-join-date-formatted">${esc(formatDisplayDateDDMMYYYY(p.joinDate))}</div>` : ""}
 </div>
 <div>
 <label class="block text-[11px] text-slate-300 mb-1">End Date</label>
 <input type="date" data-prof-field="endDate" value="${esc(p.endDate)}" class="w-full h-9 rounded-lg border border-white/20 bg-slate-900/80 px-2 font-mono text-[11px] text-white" />
+${p.endDate ? `<div class="mt-0.5 text-[10px] font-mono text-slate-400" data-testid="profile-end-date-formatted">${esc(formatDisplayDateDDMMYYYY(p.endDate))}</div>` : ""}
 </div>
 </div>
 <div class="pt-2 flex flex-wrap gap-2">
@@ -12453,6 +13224,16 @@ waterFixedRate: flat.waterFixedRate,
 electricityMeterNumber: flat.electricityMeterNumber,
 pngMeterNumber: flat.pngMeterNumber,
 waterMeterNumber: flat.waterMeterNumber,
+shiftedFromFlatId: flat.shiftedFromFlatId || "",
+shiftedFromFlatName: flat.shiftedFromFlatName || "",
+shiftedFromPropertyName: flat.shiftedFromPropertyName || "",
+shiftedDate: flat.shiftedDate || "",
+shiftedFromDate: flat.shiftedFromDate || "",
+shiftedToFlatId: flat.shiftedToFlatId || "",
+shiftedToFlatName: flat.shiftedToFlatName || "",
+shiftedToPropertyName: flat.shiftedToPropertyName || "",
+carriedForwardAmount: Number(flat.carriedForwardAmount) || 0,
+carriedForwardType: flat.carriedForwardType || "",
 },
 ...flatHistory,
 ];
@@ -12466,7 +13247,7 @@ String(p.aadhaarNumber || "").toLowerCase().includes(q) ||
 String(p.renterId || "").toLowerCase().includes(q)
 );
 const viewing = state.rhViewingProfile;
-const viewingSummary = viewing ? buildRenterFinancialSummary(viewing.renterId, state.workspace.bills, viewing.status) : null;
+const viewingSummary = viewing ? buildRenterFinancialSummary(viewing.renterId, state.workspace.bills, viewing.status, viewing.flatId) : null;
 const viewingEligibility = viewing ? checkRenterReactivationEligibility(viewing, state.workspace.flats) : null;
 const reactivateDraft = state.rhReactivateModal;
 const editing = state.rhEditingDraft;
@@ -12483,22 +13264,79 @@ ${iconHtml("search", "pointer-events-none absolute left-3.5 top-1/2 -translate-y
 ${
 filtered
 .map((prof) => {
-const summary = buildRenterFinancialSummary(prof.renterId, state.workspace.bills, prof.status);
+const summary = buildRenterFinancialSummary(prof.renterId, state.workspace.bills, prof.status, prof.flatId);
 const expanded = state.rhExpandedId === prof.id;
 const isActive = prof.status === "Active";
+const shiftedToLabel = String(prof.shiftedToFlatName || "").trim();
+const shiftedFromLabel = String(prof.shiftedFromFlatName || "").trim();
+const cfAmt = roundMoney(Math.abs(Number(prof.carriedForwardAmount) || 0));
+const isShiftedOut = !isActive && Boolean(shiftedToLabel);
+const badgeClass = isActive
+? "bg-emerald-500/25 text-emerald-200 border border-emerald-400/40"
+: isShiftedOut
+? "kh-rh-shifted-badge bg-gradient-to-r from-rose-500/25 to-orange-500/25 text-orange-200 border border-orange-400/50"
+: "bg-slate-600/40 text-slate-200 border border-white/20";
+const badgeText = isActive
+? "Active Tenant"
+: isShiftedOut
+? `LEFT - Shifted to ${shiftedToLabel}`
+: "Left";
+const stayEndDisplay = isActive
+? "Present"
+: formatDisplayDateDDMMYYYY(prof.endDate || prof.shiftedDate) || "Vacated";
+const balBoxCls = isShiftedOut
+? cfAmt > 0
+? prof.carriedForwardType === "advance"
+? "border-sky-400/35 bg-sky-500/15"
+: "border-orange-400/45 bg-orange-500/15"
+: "border-emerald-400/35 bg-emerald-500/15"
+: summary.balance > 0
+? "border-rose-400/35 bg-rose-500/15"
+: summary.balance < 0
+? "border-sky-400/35 bg-sky-500/15"
+: "border-emerald-400/35 bg-emerald-500/15";
+const balTextCls = isShiftedOut
+? cfAmt > 0
+? prof.carriedForwardType === "advance"
+? "text-sky-200"
+: "text-orange-200"
+: "text-emerald-200"
+: summary.balance > 0
+? "text-rose-200"
+: summary.balance < 0
+? "text-sky-200"
+: "text-emerald-200";
+const balTextLabel = isShiftedOut
+? cfAmt > 0
+? prof.carriedForwardType === "advance"
+? `Advance ₹${formatINR(cfAmt)} Carried Forward to ${shiftedToLabel}`
+: `₹${formatINR(cfAmt)} Carried Forward to ${shiftedToLabel}`
+: "Settled"
+: !isActive
+? "Reset on Leave (₹0)"
+: summary.balance > 0
+? `Due ₹${formatINR(summary.balance)}`
+: summary.balance < 0
+? `Advance ₹${formatINR(Math.abs(summary.balance))}`
+: "Fully Paid (₹0)";
 return `
 <div class="rounded-2xl border border-white/20 bg-slate-950/65 backdrop-blur-xl p-5 space-y-4" data-testid="rh-card-${esc(prof.id)}">
 <div class="flex flex-wrap items-start justify-between gap-3">
 <div class="space-y-1">
 <div class="flex flex-wrap items-center gap-2">
 <h3 class="text-lg font-extrabold text-white">${esc(prof.renterName)}</h3>
-<span class="rounded-lg px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider ${isActive ? "bg-emerald-500/25 text-emerald-200 border border-emerald-400/40" : "bg-slate-600/40 text-slate-200 border border-white/20"}">${isActive ? "Active Tenant" : "Left"}</span>
+<span data-testid="rh-status-badge-${esc(prof.id)}" class="rounded-lg px-2.5 py-0.5 text-[11px] font-bold tracking-wider ${isActive || !isShiftedOut ? "uppercase " : ""}${badgeClass}">${esc(badgeText)}</span>
 <span class="text-xs font-mono text-sky-300">Unique ID: ${esc(prof.uniqueId || prof.renterId)}</span>
 </div>
+${
+shiftedFromLabel
+? `<div data-testid="rh-shifted-from-tag-${esc(prof.id)}" class="kh-shifted-from-tag inline-flex items-center gap-1.5 rounded-lg border border-sky-400/35 bg-sky-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-sky-200">${iconHtml("arrow-right-left", "h-3 w-3 shrink-0")}<span>Shifted from ${esc(shiftedFromLabel)} on ${esc(formatDisplayDateDDMMYYYY(prof.shiftedFromDate || prof.shiftedDate || prof.joinDate))}</span></div>`
+: ""
+}
 <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-300 font-mono">
 <span>Mobile: ${esc(prof.mobileNumber || "—")}</span>
 <span>Aadhaar: ${esc(prof.aadhaarNumber || "—")}</span>
-<span>Stay: ${esc(prof.joinDate || "—")} to ${isActive ? "Present" : esc(prof.endDate || "Vacated")}</span>
+<span data-testid="rh-stay-${esc(prof.id)}">Stay: ${esc(formatDisplayDateDDMMYYYY(prof.joinDate) || "—")} to ${esc(stayEndDisplay)}</span>
 </div>
 </div>
 <div class="flex items-center gap-2">
@@ -12511,7 +13349,7 @@ return `
 <div class="rounded-xl border border-emerald-400/25 bg-emerald-500/10 p-3"><div class="font-sans text-[10px] font-bold uppercase tracking-wider text-emerald-300">TOTAL PAID</div><div class="mt-1 text-base font-bold text-emerald-200">₹${formatINR(summary.totalPaid)}</div></div>
 <div class="rounded-xl border border-white/15 bg-white/5 p-3"><div class="font-sans text-[10px] font-bold uppercase tracking-wider text-slate-400">TOTAL RENT</div><div class="mt-1 text-base font-bold text-white">₹${formatINR(summary.totalRent)}</div></div>
 <div class="rounded-xl border border-white/15 bg-white/5 p-3"><div class="font-sans text-[10px] font-bold uppercase tracking-wider text-slate-400">TOTAL UTILITY</div><div class="mt-1 text-base font-bold text-amber-200">₹${formatINR(summary.totalUtility)}</div></div>
-<div class="rounded-xl border p-3 ${summary.balance > 0 ? "border-rose-400/35 bg-rose-500/15" : summary.balance < 0 ? "border-sky-400/35 bg-sky-500/15" : "border-emerald-400/35 bg-emerald-500/15"}" data-testid="renter-history-balance"><div class="font-sans text-[10px] font-bold uppercase tracking-wider text-slate-200">BALANCE STATUS</div><div class="mt-1 text-sm font-bold ${summary.balance > 0 ? "text-rose-200" : summary.balance < 0 ? "text-sky-200" : "text-emerald-200"}">${!isActive ? "Reset on Leave (₹0)" : summary.balance > 0 ? `Due ₹${formatINR(summary.balance)}` : summary.balance < 0 ? `Advance ₹${formatINR(Math.abs(summary.balance))}` : "Fully Paid (₹0)"}</div></div>
+<div class="rounded-xl border p-3 ${balBoxCls}" data-testid="renter-history-balance"><div class="font-sans text-[10px] font-bold uppercase tracking-wider text-slate-200">BALANCE STATUS</div><div class="mt-1 text-sm font-bold ${balTextCls}">${esc(balTextLabel)}</div></div>
 </div>
 <div class="rounded-xl border border-white/15 bg-slate-900/60 overflow-hidden">
 <button type="button" data-rh-expand="${esc(prof.id)}" class="w-full flex items-center justify-between px-4 py-2.5 text-xs font-bold text-sky-200 hover:bg-white/5 cursor-pointer transition">
@@ -12527,7 +13365,7 @@ summary.bills
 (b) => `
 <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-xs">
 <div class="space-y-0.5">
-<div class="font-bold text-white">${esc(b.billingMonth)}</div>
+<div class="font-bold text-white">${esc(b.billingMonth)}${b.billingDate ? ` <span class="font-mono text-[11px] font-normal text-slate-300">· Issued ${esc(formatDisplayDateDDMMYYYY(b.billingDate))}</span>` : ""}</div>
 <div class="font-mono text-slate-300">Billed ₹${formatINR(b.grandTotalBilled)} · Paid ₹${formatINR(b.totalAmountPaid)}</div>
 </div>
 <div class="flex items-center gap-2">
@@ -12596,8 +13434,10 @@ ${viewing.familyMembers
 <div>Electricity Meter: <span class="font-mono text-white">${esc(viewing.electricityMeterNumber || "—")}</span></div>
 <div>PNG Gas Meter: <span class="font-mono text-white">${esc(viewing.pngMeterNumber || "—")}</span></div>
 <div>Water Meter: <span class="font-mono text-white">${esc(viewing.waterMeterNumber || "—")}</span></div>
-<div>Join Date: <span class="font-mono text-white">${esc(viewing.joinDate || "—")}</span></div>
-<div>End Date: <span class="font-mono text-white">${esc(viewing.endDate || "Active")}</span></div>
+<div>Join Date: <span class="font-mono text-white">${esc(formatDisplayDateDDMMYYYY(viewing.joinDate) || "—")}</span></div>
+<div>End Date: <span class="font-mono text-white">${esc(viewing.status === "Active" ? "Active" : (formatDisplayDateDDMMYYYY(viewing.endDate || viewing.shiftedDate) || "Vacated"))}</span></div>
+${viewing.shiftedFromFlatName ? `<div>Shifted From: <span class="font-mono text-sky-200">${esc(viewing.shiftedFromFlatName)} on ${esc(formatDisplayDateDDMMYYYY(viewing.shiftedFromDate || viewing.shiftedDate || viewing.joinDate))}</span></div>` : ""}
+${viewing.shiftedToFlatName ? `<div>Shifted To: <span class="font-mono text-orange-200">${esc(viewing.shiftedToFlatName)} on ${esc(formatDisplayDateDDMMYYYY(viewing.shiftedDate || viewing.endDate))}</span></div>` : ""}
 </div>
 </div>
 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -12688,10 +13528,12 @@ ${iconHtml("pencil", "h-5 w-5 text-sky-400")}
 <div>
 <label class="block text-[11px] text-slate-300 mb-1">Join Date</label>
 <input type="date" data-rh-edit-field="joinDate" data-testid="rh-edit-joinDate" value="${esc(editing.joinDate)}" class="w-full h-9 rounded-lg border border-white/20 bg-slate-950 px-2.5 font-mono text-white" />
+${editing.joinDate ? `<div class="mt-0.5 text-[10px] font-mono text-slate-400" data-testid="rh-edit-join-date-formatted">${esc(formatDisplayDateDDMMYYYY(editing.joinDate))}</div>` : ""}
 </div>
 <div>
 <label class="block text-[11px] text-slate-300 mb-1">End Date</label>
 <input type="date" data-rh-edit-field="endDate" data-testid="rh-edit-endDate" value="${esc(editing.endDate)}" class="w-full h-9 rounded-lg border border-white/20 bg-slate-950 px-2.5 font-mono text-white" />
+${editing.endDate ? `<div class="mt-0.5 text-[10px] font-mono text-slate-400" data-testid="rh-edit-end-date-formatted">${esc(formatDisplayDateDDMMYYYY(editing.endDate))}</div>` : ""}
 </div>
 </div>
 <div class="grid grid-cols-2 gap-2.5">
@@ -13012,12 +13854,16 @@ renterName: "",
 function renderAdminControlOverlayPanel(properties, flats) {
 const ap = state.adminPanel;
 const activeTab = ap.activeTab || "notifications";
-const activeRentersForBadge = (flats || []).filter((f) => {
-const nm = String(f?.renterName || "").trim();
-const st = String(f?.renterStatus || "Active").trim().toLowerCase();
-return Boolean(nm) && st !== "vacant" && st !== "left";
-});
-const activeMediaCount = activeRentersForBadge.length;
+const mediaMonthKeyForBadge = ap.mediaMonthKey || getISTMonthKey();
+const allMediaCardsForBadge = buildActiveRenterVerificationCards(
+flats,
+properties,
+ap.mediaRenterDocs || [],
+(ap.mediaGlobalByMonth || {})[mediaMonthKeyForBadge] || null,
+mediaMonthKeyForBadge,
+""
+);
+const activeMediaCount = allMediaCardsForBadge.length;
 const historyMediaCount = (ap.mediaHistoryPhotos || []).length;
 const pendingUtrCount = countPendingUtrs(ap.utrPayments);
 const openTicketsCount = (ap.tickets || []).filter((t) => String(t.status || "").toLowerCase() !== "resolved").length;
@@ -13165,7 +14011,7 @@ ap.notifications.length
 <span class="text-[11px] font-semibold text-slate-500">· ${esc(n.targetLabel || "All Tenants")}</span>
 </div>
 <p class="text-xs text-slate-700 leading-relaxed">${esc(n.message)}</p>
-<div class="text-[10px] font-mono text-slate-500">${esc(n.scheduleDate || (n.updatedAt ? n.updatedAt.slice(0, 10) : getISTDateString()))}${n.monthKey ? ` · Month ${esc(n.monthKey)}` : ""} · By ${esc(n.createdBy || "Admin")}</div>
+<div class="text-[10px] font-mono text-slate-500">${esc(formatDisplayDateDDMMYYYY(n.scheduleDate || (n.updatedAt ? n.updatedAt.slice(0, 10) : getISTDateString())))}${n.monthKey ? ` · Month ${esc(n.monthKey)}` : ""} · By ${esc(n.createdBy || "Admin")}</div>
 </div>
 <button type="button" data-ap-delete-notif="${esc(n.id)}" title="Delete notification" aria-label="Delete notification" class="shrink-0 h-8 w-8 rounded-lg bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white border border-rose-200 flex items-center justify-center transition cursor-pointer">
 ${iconHtml("trash-2", "h-3.5 w-3.5")}
@@ -13196,10 +14042,22 @@ globalMonthDoc,
 monthKey,
 ap.mediaSearch || ""
 );
+const allStatusCards = buildActiveRenterVerificationCards(
+flats,
+properties,
+ap.mediaRenterDocs || [],
+globalMonthDoc,
+monthKey,
+""
+);
+const statusLookupByUid = new Map(
+allStatusCards.map((c) => [c.renter.uniqueId, { badges: c.renter.accountBadges || [] }])
+);
 const historyGroups = groupHistoryByRenterAndMonth(
 ap.mediaHistoryPhotos || [],
 ap.mediaHistorySearch || "",
-ap.mediaHistoryCategory || "all"
+ap.mediaHistoryCategory || "all",
+statusLookupByUid
 );
 tabContent = `
 <div class="space-y-4" data-testid="ap-panel-media">
@@ -13243,7 +14101,7 @@ ${iconHtml("x-circle", "h-3.5 w-3.5")}
 </button>
 <div class="relative flex-1 min-w-[200px]">
 ${iconHtml("search", "pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400")}
-<input id="kh-ap-media-search" type="text" value="${esc(ap.mediaSearch || "")}" placeholder="Search Active Renter / Unique ID" data-testid="mv-search-input" class="w-full h-10 rounded-xl pl-9 pr-3 text-xs outline-none" />
+<input id="kh-ap-media-search" type="text" value="${esc(ap.mediaSearch || "")}" placeholder="Search All Renters (Active, Left, Blocked, No ID) / Unique ID" data-testid="mv-search-input" class="w-full h-10 rounded-xl pl-9 pr-3 text-xs outline-none" />
 </div>
 <button type="button" data-mv-action="refresh-media" title="Refresh live verification status" aria-label="Refresh" data-testid="mv-refresh-btn" class="h-10 px-3.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-xs font-bold text-slate-700 inline-flex items-center gap-1.5 transition cursor-pointer">
 ${iconHtml("refresh-cw", "h-3.5 w-3.5")}
@@ -13259,8 +14117,8 @@ ${iconHtml(isGlobalActive ? "check-circle-2" : "alert-triangle", "h-4 w-4")}
 <p class="mt-0.5 font-medium ${isGlobalActive ? "text-emerald-800" : "text-amber-800"}">
 ${
 isGlobalActive
-? `Photo request is ACTIVE for ${esc(monthLabel)} across all active renters. Renters can capture &amp; upload using their Live Camera.`
-: `No active request for ${esc(monthLabel)}. Select the month and click Send Request so active renters can capture &amp; upload photos via Live Camera.`
+? `Photo request is ACTIVE for ${esc(monthLabel)}. All renters (Active, Left, Blocked &amp; No ID) and their Electricity, Water &amp; PNG Gas meter records remain visible to Admin.`
+: `No active request for ${esc(monthLabel)}. Select the month and click Send Request to unlock Live Camera. All renters &amp; meter history remain visible below.`
 }
 </p>
 </div>
@@ -13287,6 +14145,7 @@ return `
 <div class="space-y-1.5 min-w-0">
 <div class="flex flex-wrap items-center gap-2">
 <h4 class="text-sm sm:text-base font-extrabold text-slate-900">${esc(renter.renterName)}</h4>
+${renderRenterStatusBadgesHtml(renter.accountBadges, `mv-acct-${renter.uniqueId}`)}
 <span class="rounded-lg bg-blue-50 border border-blue-200 px-2.5 py-0.5 text-[11px] font-bold text-blue-800">${esc([renter.propertyName, renter.flatName].filter(Boolean).join(" · ") || "Flat")}</span>
 <span class="rounded-lg bg-slate-100 border border-slate-300 px-2 py-0.5 text-[11px] font-mono font-bold text-slate-700">ID: ${esc(renter.uniqueId)}</span>
 <span data-testid="mv-renter-status-${esc(renter.uniqueId)}" class="rounded-full border px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide ${statusPillCls}">${statusPillText}</span>
@@ -13339,7 +14198,7 @@ ${iconHtml("zoom-in", "h-6 w-6 text-white")}
 </button>
 </div>
 <div class="text-[10px] font-mono text-slate-500 flex items-center justify-between gap-1">
-<span class="truncate">${slot.uploadedAt ? `Uploaded ${esc(slot.uploadedAt.slice(0, 16).replace("T", " "))}` : "Synced via Firebase"}</span>
+<span class="truncate">${slot.uploadedAt ? `Uploaded ${esc(formatDisplayDateDDMMYYYY(slot.uploadedAt.slice(0, 10)))} ${esc(slot.uploadedAt.slice(11, 16))}` : "Synced via Firebase"}</span>
 ${slot.fileId ? `<span class="text-emerald-700 font-bold shrink-0">Drive Linked</span>` : ""}
 </div>
 <div class="grid grid-cols-3 gap-1.5 pt-0.5">
@@ -13378,8 +14237,8 @@ ${iconHtml("trash-2", "h-3 w-3")}
 .join("")
 : `<div class="kh-ap-card rounded-2xl py-12 px-6 text-center space-y-2" data-testid="mv-empty-renters">
 <div class="mx-auto h-12 w-12 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center">${iconHtml("users", "h-6 w-6")}</div>
-<div class="text-sm font-extrabold text-slate-900">${ap.mediaSearch ? "No Matching Active Renters" : "No Active Renters Found"}</div>
-<p class="text-xs text-slate-500 max-w-md mx-auto">${ap.mediaSearch ? `No active renter matches "${esc(ap.mediaSearch)}".` : "Assign active renters to flats to manage monthly meter photo verification."}</p>
+<div class="text-sm font-extrabold text-slate-900">${ap.mediaSearch ? "No Matching Renters" : "No Renters Found"}</div>
+<p class="text-xs text-slate-500 max-w-md mx-auto">${ap.mediaSearch ? `No renter matches "${esc(ap.mediaSearch)}".` : "Add renters to flats to manage monthly meter photo verification."}</p>
 </div>`
 }
 </div>`
@@ -13388,7 +14247,7 @@ ${iconHtml("trash-2", "h-3 w-3")}
 <div class="kh-ap-card rounded-2xl p-3.5 flex flex-wrap items-center gap-2.5">
 <div class="relative flex-1 min-w-[200px]">
 ${iconHtml("search", "pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400")}
-<input id="kh-mv-history-search" type="text" value="${esc(ap.mediaHistorySearch || "")}" placeholder="Search Renter Name, Unique ID, or Month..." data-testid="mv-history-search" class="w-full h-10 rounded-xl pl-9 pr-3 text-xs outline-none" />
+<input id="kh-mv-history-search" type="text" value="${esc(ap.mediaHistorySearch || "")}" placeholder="Search Renter Name, Status, Unique ID, or Month..." data-testid="mv-history-search" class="w-full h-10 rounded-xl pl-9 pr-3 text-xs outline-none" />
 </div>
 <select id="kh-mv-history-cat" aria-label="Filter by meter category" data-testid="mv-history-cat" class="h-10 rounded-xl px-3 text-xs font-bold outline-none">
 <option value="all" ${(ap.mediaHistoryCategory || "all") === "all" ? "selected" : ""}>All Categories</option>
@@ -13413,6 +14272,7 @@ historyGroups.length
 <div class="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-200/80 pb-3">
 <div class="flex flex-wrap items-center gap-2">
 <h4 class="text-sm sm:text-base font-extrabold text-slate-900">${esc(grp.renterName)}</h4>
+${renderRenterStatusBadgesHtml(grp.accountBadges, `mv-hist-acct-${grp.uniqueId}`)}
 <span class="rounded-lg bg-slate-100 border border-slate-300 px-2 py-0.5 text-[11px] font-mono font-bold text-slate-700">ID: ${esc(grp.uniqueId)}</span>
 ${grp.flatName ? `<span class="rounded-lg bg-blue-50 border border-blue-200 px-2.5 py-0.5 text-[11px] font-bold text-blue-800">${esc([grp.propertyName, grp.flatName].filter(Boolean).join(" · "))}</span>` : ""}
 </div>
@@ -13658,7 +14518,7 @@ return `
 <span class="rounded-md border px-2 py-0.5 text-[10px] font-bold ${prioCls}">${esc(t.priority || "Normal")}</span>
 <span class="rounded-md bg-white border border-slate-200 px-2 py-0.5 text-[10px] font-semibold text-slate-600">${esc(t.category || "General")}</span>
 </div>
-<div class="text-xs font-medium text-slate-600">${esc(t.renterName || "Tenant")} · ${esc([t.propertyName, t.flatName].filter(Boolean).join(" · ") || "Unit")} · <span class="font-mono">${esc(t.createdDate || "")}</span></div>
+<div class="text-xs font-medium text-slate-600">${esc(t.renterName || "Tenant")} · ${esc([t.propertyName, t.flatName].filter(Boolean).join(" · ") || "Unit")} · <span class="font-mono">${esc(formatDisplayDateDDMMYYYY(t.createdDate || ""))}</span></div>
 ${t.description ? `<p class="text-xs text-slate-700">${esc(t.description)}</p>` : ""}
 </div>
 <div class="flex items-center gap-2 shrink-0">
@@ -13901,9 +14761,10 @@ ${esc(c.initials)}
 </div>
 <div class="min-w-0 flex-1">
 <div class="flex items-center justify-between gap-2">
-<div class="flex items-center gap-1.5 min-w-0">
+<div class="flex flex-wrap items-center gap-1.5 min-w-0">
 <span class="text-sm font-bold text-slate-900 truncate">${esc(c.name)}</span>
 <span class="inline-flex items-center rounded-md px-1.5 py-0.5 text-[10px] font-bold leading-none shrink-0 ${badgeCls}">${esc(c.roleLabel)}</span>
+${isRenter ? renderRenterStatusBadgesHtml(c.statusBadges, `chat-status-${c.id}`) : ""}
 </div>
 <div class="flex items-center gap-1.5 shrink-0">
 ${timeLabel ? `<span class="text-[10px] font-medium text-slate-400">${esc(timeLabel)}</span>` : ""}
@@ -14023,9 +14884,10 @@ screenBodyHtml = `
 <span>← Users</span>
 </button>
 <div class="min-w-0 flex-1 text-center px-1">
-<div class="flex items-center justify-center gap-1 min-w-0">
+<div class="flex flex-wrap items-center justify-center gap-1 min-w-0">
 <span class="text-xs sm:text-[13px] font-extrabold text-slate-900 truncate">${esc(activeContact.name)}</span>
 <span class="text-[11px] font-bold shrink-0 ${isRenterChat ? "text-teal-700" : "text-blue-700"}">• ${esc(activeContact.roleLabel)}</span>
+${isRenterChat ? renderRenterStatusBadgesHtml(activeContact.statusBadges, "chat-header-status") : ""}
 </div>
 <div class="text-[11px] font-medium text-slate-500 truncate">${esc(activeContact.locationLine)}</div>
 </div>
@@ -14263,7 +15125,7 @@ return `
 </div>
 <div class="text-xs text-slate-600 mt-1">
 ${partner?.mobileNumber ? `Mobile: <span class="font-mono font-semibold">${esc(partner.mobileNumber)}</span> · ` : ""}
-Date: <span class="font-mono">${esc(a.allotmentDate || "-")}</span> · Plots: <span class="font-semibold text-slate-800">${esc(a.allottedPlotSummary || `${(a.allottedPlotIds || []).length} Plot(s)`)}</span>
+Date: <span class="font-mono">${esc(formatDisplayDateDDMMYYYY(a.allotmentDate) || "-")}</span> · Plots: <span class="font-semibold text-slate-800">${esc(a.allottedPlotSummary || `${(a.allottedPlotIds || []).length} Plot(s)`)}</span>
 </div>
 </div>
 <div class="flex items-center gap-1.5 shrink-0">
@@ -14430,7 +15292,7 @@ a.settlementStatus === "Paid"
 : "bg-rose-100 text-rose-800";
 return `
 <tr class="hover:bg-slate-50">
-<td class="px-4 py-3 font-bold text-slate-900">${esc(a.partnerName)}<div class="text-[10px] font-mono text-slate-500">${esc(a.allotmentDate || "-")}</div></td>
+<td class="px-4 py-3 font-bold text-slate-900">${esc(a.partnerName)}<div class="text-[10px] font-mono text-slate-500">${esc(formatDisplayDateDDMMYYYY(a.allotmentDate) || "-")}</div></td>
 <td class="px-4 py-3 text-slate-700 max-w-xs truncate" title="${esc(a.allottedPlotSummary)}">${esc(a.allottedPlotSummary || "-")} <span class="font-mono font-bold text-slate-900">(${roundMoney2(a.totalKatha)}K)</span></td>
 <td class="px-4 py-3 text-right font-mono font-bold text-slate-900">₹${formatINR(a.totalLandValue)}</td>
 <td class="px-4 py-3 text-right font-mono text-emerald-700">₹${formatINR(a.totalPaid)}</td>
@@ -14900,7 +15762,7 @@ return `
 <span class="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-700">${esc(e.sourcePlace || "General")}</span>
 </div>
 <div class="text-xs text-slate-600 font-mono">
-Start: ${esc(e.startDate || "-")} ${isFd ? `· Rate: ${Number(e.interestRate) || 0}% p.a. · Tenure: ${Number(e.tenureYears) || 0} yrs` : ""}
+Start: ${esc(formatDisplayDateDDMMYYYY(e.startDate) || "-")} ${isFd ? `· Rate: ${Number(e.interestRate) || 0}% p.a. · Tenure: ${Number(e.tenureYears) || 0} yrs` : ""}
 </div>
 ${e.notes ? `<div class="text-[11px] text-slate-500">${esc(e.notes)}</div>` : ""}
 </div>
@@ -15377,8 +16239,6 @@ const tabs = [
 ["createUser", "Create User ID", "user-plus"],
 ["registerUser", "Register User", "users"],
 ["backgroundPhoto", "Background Photo", "image"],
-["lastLogin", "Last Login", "clock"],
-["driveMonitor", "Drive Auto-Sync", "folder-sync"],
 ["deleteCenter", "Delete Center", "trash-2"],
 ];
 const tab = tabs.some(([k]) => k === state.settingsTab) ? state.settingsTab : "createUser";
@@ -15389,20 +16249,26 @@ let content = "";
 if (tab === "createUser") {
 const cuRole = state.createUserRole || "renter";
 const showCuRenterFields = isRenterCreateUserRole(cuRole);
+const isRolePermRole = cuRole === "viewer" || cuRole === "manager";
 const suggestedId = generateNextUserId(users, cuRole);
 content = `
 <form id="kh-create-user-form" class="space-y-4 max-w-2xl mx-auto" novalidate>
 <div class="flex items-center justify-between"><h3 class="text-base font-bold text-white">Create User ID (Firebase Firestore)</h3><span class="rounded-lg border border-amber-400/35 bg-amber-500/15 px-2.5 py-1 text-[11px] font-bold text-amber-200">Firebase Module</span></div>
 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-sm">
 <div class="sm:col-span-2">
+<label for="kh-cu-userid" class="block text-xs text-slate-300 mb-1">Auto-Generated User ID * <span id="kh-cu-prefix-hint" class="font-mono text-sky-300">(${esc(ROLE_PREFIX_MAP[cuRole] || "RNT")}-####)</span></label>
 <div class="flex items-center gap-2">
-<input id="kh-cu-userid" data-testid="create-user-id-input" type="text" required value="${esc(suggestedId)}" placeholder="e.g. RNT-105 or USR-010" class="flex-1 h-10 rounded-xl border border-white/20 bg-slate-950 px-3 font-mono text-white outline-none focus:border-[#007BFF]" />
+<input id="kh-cu-userid" data-testid="create-user-id-input" type="text" required value="${esc(suggestedId)}" placeholder="e.g. RNT-1001, ADM-1001, MGR-1001, VWR-1001" class="flex-1 h-10 rounded-xl border border-white/20 bg-slate-950 px-3 font-mono text-white outline-none focus:border-[#007BFF]" />
 </div>
 </div>
 <div><label class="block text-xs text-slate-300 mb-1">Full Name *</label><input id="kh-cu-name" type="text" required placeholder="e.g. Amit Verma" class="w-full h-10 rounded-xl border border-white/20 bg-slate-950 px-3 text-white outline-none focus:border-[#007BFF]" /></div>
 <div><label class="block text-xs text-slate-300 mb-1">Username *</label><input id="kh-cu-user" type="text" required placeholder="e.g. amit.301" class="w-full h-10 rounded-xl border border-white/20 bg-slate-950 px-3 font-mono text-white outline-none focus:border-[#007BFF]" /></div>
 <div><label class="block text-xs text-slate-300 mb-1">Set Password *</label><input id="kh-cu-pass" type="text" required placeholder="Plain-text password (min 6 chars)" class="w-full h-10 rounded-xl border border-white/20 bg-slate-950 px-3 font-mono text-white outline-none focus:border-[#007BFF]" /></div>
-<div><label class="block text-xs text-slate-300 mb-1">Assign Role *</label><select id="kh-cu-role" class="w-full h-10 rounded-xl border border-white/20 bg-slate-950 px-3 text-white outline-none focus:border-[#007BFF]"><option value="admin"${cuRole === "admin" ? " selected" : ""}>Admin</option><option value="renter"${cuRole === "renter" ? " selected" : ""}>Renter</option><option value="viewer"${cuRole === "viewer" ? " selected" : ""}>Viewer</option><option value="manager"${cuRole === "manager" ? " selected" : ""}>Manager</option></select></div>
+<div><label class="block text-xs text-slate-300 mb-1">Assign Role *</label><select id="kh-cu-role" data-testid="create-user-role-select" class="w-full h-10 rounded-xl border border-white/20 bg-slate-950 px-3 text-white outline-none focus:border-[#007BFF]"><option value="admin"${cuRole === "admin" ? " selected" : ""}>Admin</option><option value="renter"${cuRole === "renter" ? " selected" : ""}>Renter</option><option value="viewer"${cuRole === "viewer" ? " selected" : ""}>Viewer</option><option value="manager"${cuRole === "manager" ? " selected" : ""}>Manager</option></select></div>
+<div id="kh-cu-perm-hint" data-testid="create-user-perm-hint" class="sm:col-span-2 rounded-xl border border-sky-400/35 bg-sky-500/10 px-3.5 py-2.5 text-xs text-sky-200 flex items-center gap-2 ${isRolePermRole ? "" : "hidden"}">
+${iconHtml("shield-check", "h-4 w-4 shrink-0 text-sky-300")}
+<span>Clicking <strong>Create User ID in Firebase</strong> will open the <strong>Select Access Permissions</strong> popup so you can choose exact modules for this ${cuRole === "manager" ? "Manager" : "Viewer"} (Site 4).</span>
+</div>
 <div id="kh-cu-uniqueid-field" class="${showCuRenterFields ? "" : "hidden"}"><label for="kh-cu-uniqueid" class="block text-xs text-slate-300 mb-1">Unique ID *</label><input id="kh-cu-uniqueid" data-testid="create-user-uniqueid-input" type="text" autocomplete="off" placeholder="Enter Unique ID (e.g. KH-101)" class="w-full h-10 rounded-xl border border-white/20 bg-slate-950 px-3 font-mono text-white outline-none focus:border-[#007BFF]" /><div id="kh-cu-uniqueid-status" data-testid="create-user-uniqueid-status" class="mt-1 text-[11px] leading-snug"></div></div>
 <div id="kh-cu-scope-fields" class="grid grid-cols-2 gap-2${showCuRenterFields ? "" : " hidden"}">
 <div><label class="block text-xs text-slate-300 mb-1">Property Scope</label><input id="kh-cu-prop" type="text" placeholder="Building" class="w-full h-10 rounded-xl border border-white/20 bg-slate-950 px-2.5 text-xs text-white" /></div>
@@ -15429,7 +16295,7 @@ ${iconHtml("search", "pointer-events-none absolute left-3.5 top-1/2 -translate-y
 <div class="flex flex-wrap items-center gap-2">
 ${[["admin","Admin"],["renter","Renter"],["viewer","Viewer"],["manager","Manager"],["blocked","Blocked"]].map(([k, lbl]) => {
 const cnt = k === "blocked" ? users.filter((u) => u.isBlocked).length : users.filter((u) => !u.isBlocked && u.role === k).length;
-return `<button type="button" data-reg-role="${k}" class="rounded-xl border px-3.5 py-1.5 text-xs font-bold transition cursor-pointer ${rf === k ? "border-[#007BFF] bg-[#007BFF] text-white" : "border-white/15 bg-white/5 text-slate-300 hover:bg-white/15"}">${lbl} (${cnt})</button>`;
+return `<button type="button" data-reg-role="${k}" data-testid="reg-role-tab-${k}" class="rounded-xl border px-3.5 py-1.5 text-xs font-bold transition cursor-pointer ${rf === k ? "border-[#007BFF] bg-[#007BFF] text-white" : "border-white/15 bg-white/5 text-slate-300 hover:bg-white/15"}">${lbl} (${cnt})</button>`;
 }).join("")}
 </div>
 <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
@@ -15439,15 +16305,21 @@ filtered
 const isSelfAccount = isSameUserAccount(state.session, u);
 const badge = u.isBlocked ? "BLOCKED" : u.role === "renter" ? "RENTER (UNIQUE ID)" : u.role.toUpperCase();
 const bCls = u.isBlocked ? "bg-rose-500/25 text-rose-200 border border-rose-400/40" : u.role === "admin" ? "bg-blue-500/25 text-blue-200 border border-blue-400/40" : "bg-amber-500/25 text-amber-200 border border-amber-400/40";
+const permCount = (u.role === "viewer" || u.role === "manager")
+? (Array.isArray(u.allowedModules) ? u.allowedModules.length : Object.values(normalizeRolePermissions(u.role, u.permissions, u.allowedModules) || {}).filter(Boolean).length)
+: null;
 return `
 <div class="rounded-2xl border border-white/15 bg-slate-950/75 p-4 space-y-3" data-testid="user-card-${esc(u.id)}">
 <div class="flex items-start justify-between gap-2">
 <div><div class="text-sm font-extrabold text-white">${esc(u.name)} ${isSelfAccount ? `<span class="ml-1.5 rounded-md bg-emerald-500/20 border border-emerald-400/40 px-1.5 py-0.5 text-[10px] font-bold text-emerald-200">YOU</span>` : ""}</div><div class="text-xs font-mono text-sky-300">@${esc(u.username)} ${u.email ? `· ${esc(u.email)}` : ""}</div></div>
 <span class="rounded-lg px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${bCls}">${badge}</span>
 </div>
-<div class="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-[11px] text-slate-300"><span class="font-bold text-slate-200">Assigned Scope:</span> ${esc([u.assignedProperty || "General", u.assignedFlat || "Unit", `Unique ID: ${u.uniqueId || u.renterId || u.userId}`].join(" - "))}</div>
+<div class="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-[11px] text-slate-300 flex flex-wrap items-center justify-between gap-1.5">
+<span><span class="font-bold text-slate-200">Assigned Scope:</span> ${esc([u.assignedProperty || "General", u.assignedFlat || "Unit", `ID: ${u.uniqueId || u.renterId || u.userId}`].join(" - "))}</span>
+${permCount !== null ? `<span class="rounded-md bg-sky-500/20 border border-sky-400/35 px-2 py-0.5 text-[10px] font-bold text-sky-200" data-testid="user-perm-count-${esc(u.id)}">${permCount}/${SITE4_PERMISSION_MODULES.length} Modules</span>` : ""}
+</div>
 <div class="flex flex-wrap items-center gap-2 pt-1">
-<button type="button" data-edit-user="${esc(u.id)}" class="inline-flex items-center gap-1 rounded-lg border border-white/20 bg-white/10 hover:bg-white/20 px-3 py-1.5 text-xs font-semibold text-white cursor-pointer">${iconHtml("pencil", "h-3.5 w-3.5")}<span>Edit ID</span></button>
+<button type="button" data-edit-user="${esc(u.id)}" data-testid="edit-user-btn-${esc(u.id)}" class="inline-flex items-center gap-1 rounded-lg border border-white/20 bg-white/10 hover:bg-white/20 px-3 py-1.5 text-xs font-semibold text-white cursor-pointer">${iconHtml("pencil", "h-3.5 w-3.5")}<span>Edit ID</span></button>
 ${isSelfAccount ? "" : `<button type="button" data-toggle-block="${esc(u.id)}" data-testid="toggle-block-btn-${esc(u.id)}" class="inline-flex items-center gap-1 rounded-lg border px-3 py-1.5 text-xs font-semibold cursor-pointer ${u.isBlocked ? "border-emerald-400/40 bg-emerald-500/20 text-emerald-200 hover:bg-emerald-500/30" : "border-amber-400/40 bg-amber-500/20 text-amber-200 hover:bg-amber-500/30"}">${iconHtml("ban", "h-3.5 w-3.5")}<span>${u.isBlocked ? "Unblock" : "Block"}</span></button>`}
 ${isSelfAccount ? "" : `<button type="button" data-delete-user="${esc(u.id)}" data-testid="delete-user-btn-${esc(u.id)}" class="inline-flex items-center gap-1 rounded-lg border border-rose-400/40 bg-rose-500/20 hover:bg-rose-500/30 px-3 py-1.5 text-xs font-semibold text-rose-200 cursor-pointer">${iconHtml("trash-2", "h-3.5 w-3.5")}<span>Delete</span></button>`}
 </div>
@@ -15456,19 +16328,6 @@ ${isSelfAccount ? "" : `<button type="button" data-delete-user="${esc(u.id)}" da
 .join("") || `<p class="col-span-full text-center text-sm text-slate-400 py-8">No registered users found in this filter.</p>`
 }
 </div>
-${
-state.editingUser
-? `<div class="rounded-2xl border border-sky-400/40 bg-slate-950 p-4 space-y-3">
-<div class="flex items-center justify-between"><h4 class="text-sm font-bold text-sky-300">Edit User ID: ${esc(state.editingUser.name)} (@${esc(state.editingUser.username)})</h4><button type="button" data-action="close-edit-user" class="text-xs text-slate-300 hover:text-white cursor-pointer">Close</button></div>
-<div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
-<input id="kh-eu-name" type="text" value="${esc(state.editingUser.name)}" placeholder="Name" class="h-9 rounded-lg border border-white/20 bg-slate-900 px-3 text-white" />
-<input id="kh-eu-pass" type="text" value="${esc(state.editingUser.password)}" placeholder="Password" class="h-9 rounded-lg border border-white/20 bg-slate-900 px-3 font-mono text-white" />
-<select id="kh-eu-role" class="h-9 rounded-lg border border-white/20 bg-slate-900 px-3 text-white">${["admin","renter","viewer","manager"].map((r) => `<option value="${r}" ${state.editingUser.role === r ? "selected" : ""}>${r[0].toUpperCase() + r.slice(1)}</option>`).join("")}</select>
-</div>
-<button type="button" data-action="save-edit-user" class="rounded-xl bg-[#007BFF] hover:bg-blue-500 px-4 py-2 text-xs font-bold text-white cursor-pointer">Save Changes to Firebase</button>
-</div>`
-: ""
-}
 </div>`;
 } else if (tab === "backgroundPhoto") {
 const rawUrl = state.draftBgUrl || state.backgroundConfig.imageUrl || DEFAULT_LUXURY_BG_URL;
@@ -15482,67 +16341,6 @@ content = `
 <label class="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 hover:bg-white/20 px-4 py-2.5 text-xs font-bold text-white cursor-pointer transition">${iconHtml("upload", "h-4 w-4")}<span>Upload Full HD Image</span><input id="kh-bg-upload" type="file" accept="image/*" class="hidden" /></label>
 <button type="button" data-action="reset-bg" class="inline-flex items-center gap-1.5 rounded-xl border border-rose-400/40 bg-rose-500/20 hover:bg-rose-500/30 px-4 py-2.5 text-xs font-bold text-rose-200 cursor-pointer">${iconHtml("trash-2", "h-4 w-4")}<span>Delete</span></button>
 <button type="button" data-action="save-bg" class="ml-auto inline-flex items-center gap-1.5 rounded-xl bg-[#007BFF] hover:bg-blue-500 px-4 py-2.5 text-xs font-bold text-white cursor-pointer">${iconHtml("check-circle-2", "h-4 w-4")}<span>Save &amp; Apply HD Home Background</span></button>
-</div>
-</div>`;
-} else if (tab === "lastLogin") {
-content = `
-<div class="space-y-3">
-<div class="flex items-center justify-between"><h3 class="text-base font-bold text-white flex items-center gap-2">${iconHtml("shield-check", "h-4.5 w-4.5 text-emerald-400")}<span>Firebase Admin Login History Logs</span></h3><span class="text-xs font-mono text-slate-300" data-testid="login-logs-count">${state.loginLogs.length} / ${MAX_LOGIN_LOG_RECORDS} entries</span></div>
-<div class="divide-y divide-white/10 rounded-2xl border border-white/15 bg-slate-950/75 overflow-hidden">
-${
-state.loginLogs
-.map(
-(l) => `
-<div class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs">
-<div><div class="font-bold text-white">${esc(l.name)} <span class="font-mono text-sky-300">@${esc(l.username)}</span> <span class="text-slate-400">(${esc(String(l.role).toUpperCase())})</span></div><div class="text-slate-400 mt-0.5">${esc(l.deviceInfo)}</div></div>
-<div class="text-right font-mono"><span class="inline-block rounded-md px-2 py-0.5 text-[10px] font-bold uppercase ${l.status === "blocked" ? "bg-rose-500/25 text-rose-200" : "bg-emerald-500/25 text-emerald-200"}">${l.status === "blocked" ? "Blocked Gate" : "Verified"}</span><div class="text-slate-300 mt-1">${formatISTDateTime(l.timestampMs)}</div></div>
-</div>`
-)
-.join("") || `<p class="p-6 text-center text-xs text-slate-400">No login logs recorded yet.</p>`
-}
-</div>
-</div>`;
-} else if (tab === "driveMonitor") {
-content = `
-<div class="space-y-5 max-w-3xl mx-auto" data-testid="drive-monitor-panel">
-<div class="flex flex-wrap sm:flex-nowrap items-start justify-between gap-3">
-<div class="flex-1 min-w-0">
-<h3 class="text-base font-bold text-white flex items-center gap-2">${iconHtml("folder-sync", "h-5 w-5 text-sky-400 shrink-0")}<span>Real-Time Google Drive Document Monitor</span></h3>
-<p class="text-xs text-slate-300 mt-0.5">Periodically scans your linked Google Drive folder for new renter KYC uploads and automatically updates each renter's document URLs in Firebase Firestore.</p>
-</div>
-<a href="${esc(GOOGLE_DRIVE_FOLDER_URL)}" target="_blank" rel="noopener noreferrer" class="shrink-0 inline-flex items-center gap-1.5 rounded-xl border border-sky-400/35 bg-sky-500/15 hover:bg-sky-500/25 px-3 py-2 text-xs font-bold text-sky-200 transition">${iconHtml("external-link", "h-3.5 w-3.5")}<span>Open Drive Folder</span></a>
-</div>
-<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-<div class="rounded-2xl border border-white/15 bg-white/5 p-4 space-y-3">
-<div class="flex items-center justify-between">
-<div><div class="text-sm font-bold text-white">Automatic Polling</div><p class="text-[11px] text-slate-400">${state.driveMonitorEnabled ? `Checking Drive every ${state.driveMonitorIntervalSec} seconds` : "Paused — use manual scan when ready"}</p></div>
-<button type="button" role="switch" aria-checked="${state.driveMonitorEnabled}" data-action="toggle-drive-monitor" data-testid="drive-monitor-toggle" class="h-8 rounded-xl px-3.5 text-xs font-extrabold transition cursor-pointer ${state.driveMonitorEnabled ? "bg-emerald-600 hover:bg-emerald-500 text-white" : "bg-white/10 hover:bg-white/20 text-slate-300"}">${state.driveMonitorEnabled ? "Active" : "Paused"}</button>
-</div>
-<div>
-<label class="block text-[11px] text-slate-300 mb-1.5">Check Interval</label>
-<div class="grid grid-cols-3 gap-2">
-${[15, 30, 60].map((s) => `<button type="button" data-drive-interval="${s}" data-testid="drive-interval-${s}" class="h-9 rounded-xl border text-xs font-bold transition cursor-pointer ${state.driveMonitorIntervalSec === s ? "border-[#007BFF] bg-[#007BFF] text-white" : "border-white/15 bg-slate-950/70 text-slate-300 hover:bg-white/10"}">Every ${s}s</button>`).join("")}
-</div>
-</div>
-</div>
-<div class="rounded-2xl border border-white/15 bg-white/5 p-4 flex flex-col justify-between space-y-3">
-<div class="space-y-1.5 text-xs">
-<div class="flex items-center justify-between"><span class="text-slate-400">Linked Drive Folder ID</span><span class="font-mono text-[11px] text-sky-300 truncate max-w-[190px]">${esc(GOOGLE_DRIVE_FOLDER_ID)}</span></div>
-<div class="flex items-center justify-between"><span class="text-slate-400">Last Scan</span><span class="font-mono text-white" data-testid="drive-last-scan-label">${state.driveMonitorLastScanMs ? formatISTTime(state.driveMonitorLastScanMs, true) : "Pending"}</span></div>
-<div class="flex items-center justify-between"><span class="text-slate-400">Documents Synced</span><span class="font-mono font-bold text-emerald-300" data-testid="drive-synced-count">${state.driveMonitorSyncedCount}</span></div>
-</div>
-<button type="button" ${state.driveMonitorScanning ? "disabled" : ""} data-action="sync-drive-now" data-testid="settings-scan-drive-btn" class="w-full h-10 rounded-xl bg-[#007BFF] hover:bg-blue-500 disabled:opacity-50 text-xs font-bold text-white flex items-center justify-center gap-2 transition cursor-pointer">${iconHtml("refresh-cw", `h-4 w-4 ${state.driveMonitorScanning ? "animate-spin" : ""}`)}<span>${state.driveMonitorScanning ? "Scanning Drive Folder..." : "Scan Drive Folder Now"}</span></button>
-</div>
-</div>
-${state.driveMonitorError ? `<div class="rounded-xl border border-amber-400/40 bg-amber-500/15 px-4 py-3 text-xs text-amber-200">${esc(state.driveMonitorError)}</div>` : ""}
-<div class="rounded-2xl border border-white/15 bg-slate-950/60 p-4 space-y-2.5 text-xs">
-<div class="font-bold text-white">How Uploaded Files Automatically Match Renters</div>
-<p class="text-slate-300 leading-relaxed">Drop photos directly into your linked Google Drive folder (or a subfolder named with the renter's Unique ID or Flat). The monitor matches each file by <span class="text-sky-300 font-semibold">Unique ID</span>, <span class="text-sky-300 font-semibold">Flat Name</span>, <span class="text-sky-300 font-semibold">Aadhaar Number</span>, or <span class="text-sky-300 font-semibold">Renter Name</span> and updates <span class="font-mono text-emerald-300">renter_documents</span> &amp; renter profiles in Firestore.</p>
-<div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1 font-mono text-[11px]">
-<div class="rounded-xl border border-white/10 bg-white/5 px-3 py-2"><div class="text-slate-400 text-[10px] font-sans mb-0.5">Renter Photo</div><div class="text-sky-200">1042_renter_photo.jpg</div></div>
-<div class="rounded-xl border border-white/10 bg-white/5 px-3 py-2"><div class="text-slate-400 text-[10px] font-sans mb-0.5">Aadhaar Front</div><div class="text-sky-200">Flat_101_aadhaar_front.png</div></div>
-<div class="rounded-xl border border-white/10 bg-white/5 px-3 py-2"><div class="text-slate-400 text-[10px] font-sans mb-0.5">Aadhaar Back</div><div class="text-sky-200">1042_aadhaar_back.jpg</div></div>
-</div>
 </div>
 </div>`;
 } else if (tab === "deleteCenter") {
@@ -15582,6 +16380,142 @@ ${tabs.map(([k, lbl, ic]) => `<button type="button" data-settings-tab="${k}" dat
 </div>
 </div>`;
 }
+function renderEditUserModal() {
+const eu = state.editingUser;
+if (!eu) return "";
+const isLight = getResolvedTheme() === "light";
+const roleLower = String(eu.role || "renter").trim().toLowerCase();
+const showPerms = roleLower === "viewer" || roleLower === "manager";
+const permsMap = showPerms ? (normalizeRolePermissions(roleLower, eu.permissions, eu.allowedModules) || buildDefaultRolePermissions(roleLower)) : {};
+const selectedCount = showPerms ? SITE4_PERMISSION_MODULES.filter((m) => Boolean(permsMap[m.key])).length : 0;
+return `
+<div role="dialog" aria-modal="true" aria-label="Edit User ID" data-testid="edit-user-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 backdrop-blur-sm p-4">
+<div class="w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-2xl border shadow-2xl ${isLight ? "bg-white border-slate-200 text-slate-900" : "bg-slate-900 border-white/15 text-white"}">
+<div class="flex items-center justify-between gap-3 border-b px-5 py-4 ${isLight ? "border-slate-200 bg-slate-50" : "border-white/15 bg-slate-950/80"}">
+<div class="min-w-0">
+<h3 class="text-base font-extrabold tracking-tight ${isLight ? "text-slate-900" : "text-white"}">Edit User ID</h3>
+<p class="text-xs truncate ${isLight ? "text-slate-500" : "text-slate-400"}">${esc(eu.userId || eu.id)} · @${esc(eu.username || "")}</p>
+</div>
+<button type="button" data-action="close-edit-user" aria-label="Close edit user popup" class="h-8 w-8 rounded-xl inline-flex items-center justify-center cursor-pointer transition ${isLight ? "bg-slate-200/80 hover:bg-slate-300 text-slate-700" : "bg-white/10 hover:bg-white/20 text-slate-200"}">${iconHtml("x", "h-4 w-4")}</button>
+</div>
+<div class="p-5 space-y-4">
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-sm">
+<div>
+<label for="kh-eu-userid" class="block text-xs font-bold mb-1 ${isLight ? "text-slate-700" : "text-slate-300"}">User ID</label>
+<input id="kh-eu-userid" data-testid="edit-user-userid" type="text" value="${esc(eu.userId || "")}" class="w-full h-10 rounded-xl border px-3 font-mono text-sm outline-none focus:border-[#007BFF] ${isLight ? "border-slate-300 bg-slate-50 text-slate-900" : "border-white/20 bg-slate-950 text-white"}" />
+</div>
+<div>
+<label for="kh-eu-role" class="block text-xs font-bold mb-1 ${isLight ? "text-slate-700" : "text-slate-300"}">Role</label>
+<select id="kh-eu-role" data-testid="edit-user-role" class="w-full h-10 rounded-xl border px-3 text-sm font-semibold outline-none focus:border-[#007BFF] ${isLight ? "border-slate-300 bg-white text-slate-900" : "border-white/20 bg-slate-950 text-white"}">
+${["admin", "renter", "manager", "viewer"].map((r) => `<option value="${r}" ${roleLower === r ? "selected" : ""}>${r[0].toUpperCase() + r.slice(1)}</option>`).join("")}
+</select>
+</div>
+<div>
+<label for="kh-eu-name" class="block text-xs font-bold mb-1 ${isLight ? "text-slate-700" : "text-slate-300"}">Full Name</label>
+<input id="kh-eu-name" data-testid="edit-user-name" type="text" value="${esc(eu.name || "")}" placeholder="Full Name" class="w-full h-10 rounded-xl border px-3 text-sm outline-none focus:border-[#007BFF] ${isLight ? "border-slate-300 bg-white text-slate-900" : "border-white/20 bg-slate-950 text-white"}" />
+</div>
+<div>
+<label for="kh-eu-username" class="block text-xs font-bold mb-1 ${isLight ? "text-slate-700" : "text-slate-300"}">Username</label>
+<input id="kh-eu-username" data-testid="edit-user-username" type="text" value="${esc(eu.username || "")}" placeholder="Username" class="w-full h-10 rounded-xl border px-3 font-mono text-sm outline-none focus:border-[#007BFF] ${isLight ? "border-slate-300 bg-white text-slate-900" : "border-white/20 bg-slate-950 text-white"}" />
+</div>
+<div>
+<label for="kh-eu-email" class="block text-xs font-bold mb-1 ${isLight ? "text-slate-700" : "text-slate-300"}">Email</label>
+<input id="kh-eu-email" data-testid="edit-user-email" type="email" value="${esc(eu.email || "")}" placeholder="user@example.com" class="w-full h-10 rounded-xl border px-3 text-sm outline-none focus:border-[#007BFF] ${isLight ? "border-slate-300 bg-white text-slate-900" : "border-white/20 bg-slate-950 text-white"}" />
+</div>
+<div>
+<label for="kh-eu-pass" class="block text-xs font-bold mb-1 ${isLight ? "text-slate-700" : "text-slate-300"}">Password</label>
+<input id="kh-eu-pass" data-testid="edit-user-password" type="text" value="${esc(eu.password || "")}" placeholder="Password" class="w-full h-10 rounded-xl border px-3 font-mono text-sm outline-none focus:border-[#007BFF] ${isLight ? "border-slate-300 bg-white text-slate-900" : "border-white/20 bg-slate-950 text-white"}" />
+</div>
+</div>
+${
+showPerms
+? `<div class="rounded-xl border p-3.5 space-y-2.5 ${isLight ? "border-slate-200 bg-slate-50" : "border-white/15 bg-slate-950/70"}">
+<div class="flex items-center justify-between gap-2">
+<div>
+<div class="text-xs font-extrabold ${isLight ? "text-slate-900" : "text-white"}">Site 4 Access Permissions (${roleLower === "manager" ? "Manager" : "Viewer"})</div>
+<div class="text-[11px] ${isLight ? "text-slate-500" : "text-slate-400"}"><span id="kh-eu-perm-count">${selectedCount}</span>/${SITE4_PERMISSION_MODULES.length} modules enabled</div>
+</div>
+<div class="flex items-center gap-1.5">
+<button type="button" data-action="edit-perm-select-all" class="rounded-lg border px-2 py-1 text-[11px] font-bold cursor-pointer ${isLight ? "border-slate-300 bg-white hover:bg-slate-100 text-slate-700" : "border-white/15 bg-white/10 hover:bg-white/20 text-slate-200"}">All</button>
+<button type="button" data-action="edit-perm-clear-all" class="rounded-lg border px-2 py-1 text-[11px] font-bold cursor-pointer ${isLight ? "border-slate-300 bg-white hover:bg-slate-100 text-slate-700" : "border-white/15 bg-white/10 hover:bg-white/20 text-slate-200"}">Clear</button>
+</div>
+</div>
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto pr-1">
+${SITE4_PERMISSION_MODULES.map((mod) => {
+const checked = Boolean(permsMap[mod.key]);
+return `<label class="flex items-start gap-2 rounded-lg border p-2 text-xs cursor-pointer transition ${checked ? (isLight ? "border-blue-300 bg-blue-50/70" : "border-sky-400/40 bg-sky-500/15") : (isLight ? "border-slate-200 bg-white" : "border-white/10 bg-slate-900/70")}">
+<input type="checkbox" data-edit-perm-module="${esc(mod.key)}" ${checked ? "checked" : ""} class="mt-0.5 h-3.5 w-3.5 rounded accent-[#007BFF]" />
+<span class="font-semibold leading-tight ${isLight ? "text-slate-800" : "text-slate-200"}">${esc(mod.label)}</span>
+</label>`;
+}).join("")}
+</div>
+</div>`
+: ""
+}
+</div>
+<div class="flex items-center justify-end gap-2.5 border-t px-5 py-3.5 ${isLight ? "border-slate-200 bg-slate-50" : "border-white/15 bg-slate-950/60"}">
+<button type="button" data-action="close-edit-user" data-testid="edit-user-cancel-btn" class="h-10 px-4 rounded-xl border text-xs font-bold cursor-pointer transition ${isLight ? "border-slate-300 bg-white hover:bg-slate-100 text-slate-700" : "border-white/20 bg-white/5 hover:bg-white/15 text-slate-200"}">Cancel</button>
+<button type="button" data-action="save-edit-user" data-testid="edit-user-save-btn" class="h-10 px-5 rounded-xl bg-[#007BFF] hover:bg-blue-600 text-xs font-extrabold text-white shadow-md shadow-blue-600/25 cursor-pointer transition">Save Changes</button>
+</div>
+</div>
+</div>`;
+}
+function renderRolePermissionsModal() {
+const pm = state.pendingRolePermissionsModal;
+if (!pm || !pm.draft) return "";
+const isLight = getResolvedTheme() === "light";
+const roleLower = String(pm.draft.role || "viewer").trim().toLowerCase();
+const isManager = roleLower === "manager";
+const perms = pm.permissions || buildDefaultRolePermissions(roleLower);
+const selectedCount = SITE4_PERMISSION_MODULES.filter((m) => Boolean(perms[m.key])).length;
+return `
+<div role="dialog" aria-modal="true" aria-label="Select Access Permissions" data-testid="role-permissions-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+<div class="w-full max-w-2xl max-h-[90vh] flex flex-col rounded-2xl border shadow-2xl overflow-hidden ${isLight ? "bg-white border-slate-200 text-slate-900" : "bg-slate-900 border-white/15 text-white"}">
+<div class="flex items-start justify-between gap-3 border-b px-5 py-4 shrink-0 ${isLight ? "border-slate-200 bg-slate-50" : "border-white/15 bg-slate-950/85"}">
+<div class="min-w-0 space-y-1">
+<div class="flex flex-wrap items-center gap-2">
+<h3 class="text-base font-extrabold tracking-tight ${isLight ? "text-slate-900" : "text-white"}">Select Access Permissions</h3>
+<span class="rounded-lg px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider ${isManager ? (isLight ? "bg-indigo-50 text-indigo-700 border border-indigo-300" : "bg-indigo-500/20 text-indigo-200 border border-indigo-400/40") : (isLight ? "bg-sky-50 text-sky-700 border border-sky-300" : "bg-sky-500/20 text-sky-200 border border-sky-400/40")}">${isManager ? "Manager · View &amp; Manage" : "Viewer · Read-Only"}</span>
+</div>
+<p class="text-xs ${isLight ? "text-slate-600" : "text-slate-300"}">
+Creating <span class="font-bold">${esc(pm.draft.name)}</span> (<span class="font-mono">${esc(pm.draft.userId)}</span> · @${esc(pm.draft.username)}) for Site 4 — choose exact modules this account can access.
+</p>
+</div>
+<button type="button" data-action="close-role-permissions-modal" aria-label="Close permissions popup" class="h-8 w-8 rounded-xl inline-flex items-center justify-center cursor-pointer transition shrink-0 ${isLight ? "bg-slate-200/80 hover:bg-slate-300 text-slate-700" : "bg-white/10 hover:bg-white/20 text-slate-200"}">${iconHtml("x", "h-4 w-4")}</button>
+</div>
+<div class="flex flex-wrap items-center justify-between gap-2 px-5 py-3 border-b shrink-0 ${isLight ? "border-slate-200 bg-white" : "border-white/10 bg-slate-900"}">
+<div class="text-xs font-bold ${isLight ? "text-slate-700" : "text-slate-300"}">
+<span id="kh-perm-modal-count" data-testid="role-perm-selected-count" class="text-[#007BFF] font-extrabold">${selectedCount}</span> of ${SITE4_PERMISSION_MODULES.length} modules selected
+</div>
+<div class="flex items-center gap-2">
+<button type="button" data-action="perm-modal-select-all" data-testid="role-perm-select-all" class="h-8 px-3 rounded-lg border text-xs font-bold cursor-pointer transition ${isLight ? "border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-700" : "border-white/20 bg-white/5 hover:bg-white/15 text-slate-200"}">Select All</button>
+<button type="button" data-action="perm-modal-clear-all" data-testid="role-perm-clear-all" class="h-8 px-3 rounded-lg border text-xs font-bold cursor-pointer transition ${isLight ? "border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-700" : "border-white/20 bg-white/5 hover:bg-white/15 text-slate-200"}">Clear All</button>
+</div>
+</div>
+<div class="flex-1 overflow-y-auto p-5 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+${SITE4_PERMISSION_MODULES.map((mod) => {
+const checked = Boolean(perms[mod.key]);
+const desc = isManager ? mod.managerDesc : mod.viewerDesc;
+return `
+<label data-testid="role-perm-card-${esc(mod.key)}" class="flex items-start gap-3 rounded-xl border p-3 cursor-pointer transition ${checked ? (isLight ? "border-blue-400 bg-blue-50/75" : "border-sky-400/50 bg-sky-500/15") : (isLight ? "border-slate-200 bg-white hover:bg-slate-50" : "border-white/15 bg-slate-950/60 hover:bg-slate-950")}">
+<input type="checkbox" data-perm-module="${esc(mod.key)}" data-testid="role-perm-checkbox-${esc(mod.key)}" ${checked ? "checked" : ""} class="mt-0.5 h-4 w-4 rounded accent-[#007BFF] shrink-0" />
+<div class="min-w-0">
+<div class="text-xs font-extrabold leading-snug ${isLight ? "text-slate-900" : "text-white"}">${esc(mod.label)}</div>
+<div class="text-[11px] leading-snug mt-0.5 ${isLight ? "text-slate-600" : "text-slate-400"}">${esc(desc)}</div>
+</div>
+</label>`;
+}).join("")}
+</div>
+<div class="flex flex-wrap items-center justify-between gap-2.5 border-t px-5 py-3.5 shrink-0 ${isLight ? "border-slate-200 bg-slate-50" : "border-white/15 bg-slate-950/80"}">
+<span class="text-[11px] font-medium ${isLight ? "text-slate-500" : "text-slate-400"}">Saved to Firebase Firestore for Site 4 access control.</span>
+<div class="flex items-center gap-2 ml-auto">
+<button type="button" data-action="close-role-permissions-modal" data-testid="role-perm-cancel-btn" class="h-10 px-4 rounded-xl border text-xs font-bold cursor-pointer transition ${isLight ? "border-slate-300 bg-white hover:bg-slate-100 text-slate-700" : "border-white/20 bg-white/5 hover:bg-white/15 text-slate-200"}">Cancel</button>
+<button type="button" data-action="confirm-role-permissions-create" data-testid="confirm-role-permissions-btn" class="h-10 px-5 rounded-xl bg-[#007BFF] hover:bg-blue-600 text-xs font-extrabold text-white shadow-md shadow-blue-600/25 cursor-pointer transition">Create ${isManager ? "Manager" : "Viewer"} in Firebase</button>
+</div>
+</div>
+</div>
+</div>`;
+}
 function buildReceiptWhatsAppItems(b) {
 const statusText =
 b.closingBalance > 0
@@ -15599,8 +16533,8 @@ line: `*Rent Receipt — ${b.billingMonth}*`,
 {
 key: "billingDate",
 label: "Billing Date",
-preview: b.billingDate || "—",
-line: `Issued Date: ${b.billingDate || "—"}`,
+preview: formatDisplayDateDDMMYYYY(b.billingDate) || "—",
+line: `Issued Date: ${formatDisplayDateDDMMYYYY(b.billingDate) || "—"}`,
 },
 {
 key: "propertyFlat",
@@ -15853,11 +16787,11 @@ ctx.textAlign = hasHeader ? "right" : "left";
 const dx = hasHeader ? W - PAD : PAD;
 ctx.font = "700 15px system-ui, -apple-system, sans-serif";
 ctx.fillStyle = "#ffffff";
-ctx.fillText(hasHeader ? "Billing Date" : `Issued ${b.billingDate || "—"}`, dx, 42);
+ctx.fillText(hasHeader ? "Billing Date" : `Issued ${formatDisplayDateDDMMYYYY(b.billingDate) || "—"}`, dx, 42);
 if (hasHeader) {
 ctx.font = "500 13px ui-monospace, SFMono-Regular, monospace";
 ctx.fillStyle = "#cbd5e1";
-ctx.fillText(b.billingDate || "—", dx, 66);
+ctx.fillText(formatDisplayDateDDMMYYYY(b.billingDate) || "—", dx, 66);
 }
 ctx.textAlign = "left";
 }
@@ -16739,6 +17673,7 @@ return `
 <div class="flex flex-wrap items-center gap-2">
 <span class="text-sm font-extrabold text-slate-900">${esc(b.billingMonth || b.billingMonthKey || "Monthly Bill")}</span>
 <span class="inline-flex items-center rounded-md px-2 py-0.5 text-[10px] font-extrabold uppercase ${statusBadge}">${esc(statusText)}</span>
+${b.billingDate ? `<span class="text-[11px] font-mono font-semibold text-slate-500">Issued ${esc(formatDisplayDateDDMMYYYY(b.billingDate))}</span>` : ""}
 </div>
 <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-mono text-slate-700">
 <span>Rent: <strong>₹${formatINR(b.baseRent || 0)}</strong></span>
@@ -17241,6 +18176,8 @@ ${isFlatFullScreen ? "" : renderAdminProfilePopover()}
 <main id="kh-main-content" ${inlineViewMode ? `data-inline-view-mode="${inlineViewMode}"` : ""} class="${isFlatFullScreen ? `w-full max-w-none min-h-screen p-0 m-0 ${resolvedTheme === "light" ? "bg-white text-slate-900" : "bg-slate-950 text-white"}` : inlineViewMode ? "kh-dashboard-main-pad kh-inline-bounded-main w-full max-w-none" : "kh-dashboard-main-pad mx-auto max-w-[1440px] px-4 sm:px-6 pt-5 pb-28"} ${state.accountBlockedModal ? "pointer-events-none select-none" : ""}">${mainHtml}</main>
 ${isFlatFullScreen ? "" : renderMobileBottomNav()}
 ${renderHeaderModals()}
+${renderEditUserModal()}
+${renderRolePermissionsModal()}
 ${renderGlobalSearchProfileModal()}
 ${renderReceiptModal()}
 ${renderPhotoZoomModal()}
@@ -17259,7 +18196,11 @@ if (el && "value" in el) el.value = val;
 }
 }
 if (cuSnap && document.getElementById("kh-create-user-form") && !state.resetCuFormOnRender) {
+const expectedPrefix = `${ROLE_PREFIX_MAP[state.createUserRole || "renter"] || "RNT"}-`;
 for (const [id, val] of Object.entries(cuSnap)) {
+if (id === "kh-cu-userid" && !String(val || "").toUpperCase().startsWith(expectedPrefix)) {
+continue;
+}
 const el = document.getElementById(id);
 if (el && "value" in el) el.value = val;
 }
@@ -17518,6 +18459,7 @@ const KH_ASYNC_CLICK_ACTIONS = new Set([
 "save-rh-edit-profile",
 "sync-drive-now",
 "save-edit-user",
+"confirm-role-permissions-create",
 "save-bg",
 "confirm-del-prop",
 "confirm-del-flat",
@@ -17551,14 +18493,15 @@ return null;
 }
 
 document.addEventListener("click", async (e) => {
-const target = e.target;
-if (!(target instanceof Element)) return;
-if (target.closest('[data-kh-loading="true"]')) {
+const rawTarget = e.target;
+if (!(rawTarget instanceof Element)) return;
+if (rawTarget.closest('[data-kh-loading="true"]')) {
 e.preventDefault();
 e.stopPropagation();
 return;
 }
-const asyncClickBtn = resolveAsyncClickActionButton(target);
+const asyncClickBtn = resolveAsyncClickActionButton(rawTarget);
+const target = asyncClickBtn || rawTarget;
 const stopClickLoading = asyncClickBtn ? startButtonLoading(asyncClickBtn) : () => {};
 try {
 if (state.accountBlockedModal) {
@@ -18076,7 +19019,11 @@ const apTabBtn = target.closest("[data-ap-tab]");
 if (apTabBtn) {
 const nextTab = apTabBtn.getAttribute("data-ap-tab") || "notifications";
 state.adminPanel.activeTab = nextTab;
-if ((nextTab === "utr" || nextTab === "tickets" || nextTab === "contact") && !state.adminPanel.sheetLoadedOnce) {
+if (nextTab === "contact") {
+syncContactDraftForScope(state.adminPanel.contactScopeKey);
+renderApp();
+loadAdminPanelSheetData("contact", (state.adminPanel.contactSettings || []).length > 0).catch(() => {});
+} else if ((nextTab === "utr" || nextTab === "tickets") && !state.adminPanel.sheetLoadedOnce) {
 loadAdminPanelSheetData("all", false).catch(() => {});
 } else {
 renderApp();
@@ -18684,7 +19631,7 @@ installmentId: id,
 summaryRows: inst
 ? [
 { label: "Amount", value: `₹${formatINR(inst.amount)}`, highlight: true },
-{ label: "Mode / Date", value: `${inst.mode || "UPI"} · ${inst.date || ""}` },
+{ label: "Mode / Date", value: `${inst.mode || "UPI"} · ${formatDisplayDateDDMMYYYY(inst.date) || inst.date || ""}` },
 ]
 : [],
 });
@@ -18815,6 +19762,16 @@ aadhaarNumber: flat.aadhaarNumber || "",
 address: flat.address || "",
 joinDate: flat.joinDate || "",
 endDate: flat.endDate || "",
+shiftedFromFlatId: flat.shiftedFromFlatId || "",
+shiftedFromFlatName: flat.shiftedFromFlatName || "",
+shiftedFromPropertyName: flat.shiftedFromPropertyName || "",
+shiftedDate: flat.shiftedDate || "",
+shiftedFromDate: flat.shiftedFromDate || flat.shiftedDate || "",
+shiftedToFlatId: flat.shiftedToFlatId || "",
+shiftedToFlatName: flat.shiftedToFlatName || "",
+shiftedToPropertyName: flat.shiftedToPropertyName || "",
+carriedForwardAmount: Number(flat.carriedForwardAmount) || 0,
+carriedForwardType: flat.carriedForwardType || "",
 rentPaymentMode: flat.rentPaymentMode || "Advance",
 totalFamilyMembers: flat.totalFamilyMembers || 1,
 familyMembers: Array.isArray(flat.familyMembers) ? [...flat.familyMembers] : [],
@@ -18912,13 +19869,6 @@ state.settingsTab = stBtn.getAttribute("data-settings-tab");
 if (state.settingsTab === "backgroundPhoto") {
 state.draftBgUrl = state.backgroundConfig.imageUrl;
 state.draftBgName = state.backgroundConfig.fileName;
-} else if (state.settingsTab === "lastLogin") {
-fetchFirebaseLoginLogs(state.loginLogs).then((logs) => {
-state.loginLogs = logs;
-if (state.settingsOpen && state.settingsTab === "lastLogin") {
-renderApp();
-}
-});
 }
 renderApp();
 return;
@@ -18933,7 +19883,15 @@ const euBtn = target.closest("[data-edit-user]");
 if (euBtn) {
 const uid = euBtn.getAttribute("data-edit-user");
 const u = state.users.find((x) => x.id === uid);
-state.editingUser = u ? { ...u } : null;
+state.editingUser = u
+? {
+...u,
+permissions:
+u.role === "viewer" || u.role === "manager"
+? normalizeRolePermissions(u.role, u.permissions, u.allowedModules)
+: undefined,
+}
+: null;
 renderApp();
 return;
 }
@@ -19401,13 +20359,14 @@ sourceProperty: srcProp,
 targetFlat: dst,
 targetProperty: dstProp,
 existingHistory: state.workspace.renterHistory,
+bills: state.workspace.bills,
 nowMs: nowShiftMs,
 });
 if (!shiftResult.ok || !shiftResult.shiftedTargetFlat || !shiftResult.vacatedSourceFlat) {
 showToast(shiftResult.error || "Unable to shift renter to the selected flat.");
 return;
 }
-const { shiftedTargetFlat, vacatedSourceFlat, nextHistory } = shiftResult;
+const { shiftedTargetFlat, vacatedSourceFlat, archivedShiftedRecord, activeTargetHistoryRecord, nextHistory } = shiftResult;
 state.profileShiftSubmitting = true;
 renderApp();
 try {
@@ -19423,14 +20382,33 @@ buildRenterFormData({
 flat: shiftedTargetFlat,
 prop: dstProp,
 isNewAssignment: false,
+recordId: activeTargetHistoryRecord?.id || "",
 })
 ).catch(() => {});
 
-// 2. Auto-clear the old flat in Google Sheets after new flat is saved
+// 2. Archive old flat's shifted record in Renter History and auto-clear the old flat in Google Sheets
+if (archivedShiftedRecord) {
+await submitFormDataToAppsScript(
+buildRenterFormData({
+flat: {
+...src,
+...archivedShiftedRecord,
+id: src.id,
+renterStatus: "Left",
+},
+prop: srcProp,
+isNewAssignment: false,
+historyOnly: true,
+recordId: archivedShiftedRecord.id,
+})
+).catch(() => {});
+}
 await submitFormDataToAppsScript(buildFlatFormData(vacatedSourceFlat)).catch(() => {});
 callAppsScript("shift_flat", {
 sourceFlat: vacatedSourceFlat,
 targetFlat: shiftedTargetFlat,
+archivedRecord: archivedShiftedRecord || null,
+activeTargetHistoryRecord: activeTargetHistoryRecord || null,
 }).catch(() => {});
 
 // 3. Persist local utility rates & rent schedules for target flat and reset for old flat
@@ -19770,6 +20748,13 @@ aadhaarNumber: updatedFlat.aadhaarNumber || "",
 address: updatedFlat.address || "",
 joinDate: updatedFlat.joinDate || "",
 endDate: updatedFlat.endDate || "",
+shiftedFromFlatId: updatedFlat.shiftedFromFlatId || "",
+shiftedFromFlatName: updatedFlat.shiftedFromFlatName || "",
+shiftedFromPropertyName: updatedFlat.shiftedFromPropertyName || "",
+shiftedDate: updatedFlat.shiftedDate || "",
+shiftedFromDate: updatedFlat.shiftedFromDate || updatedFlat.shiftedDate || "",
+carriedForwardAmount: Number(updatedFlat.carriedForwardAmount) || 0,
+carriedForwardType: updatedFlat.carriedForwardType || "",
 rentPaymentMode: updatedFlat.rentPaymentMode || "Advance",
 totalFamilyMembers: updatedFlat.totalFamilyMembers || 1,
 rentAmount: updatedFlat.rentAmount || 0,
@@ -20814,16 +21799,98 @@ commitWorkspace((prev) => ({ ...prev, notifications: prev.notifications.map((n) 
 } else if (action === "close-edit-user") {
 state.editingUser = null;
 renderApp();
+} else if (action === "edit-perm-select-all" && state.editingUser) {
+const allOn = {};
+for (const m of SITE4_PERMISSION_MODULES) allOn[m.key] = true;
+state.editingUser = {
+...state.editingUser,
+userId: document.getElementById("kh-eu-userid")?.value || state.editingUser.userId,
+name: document.getElementById("kh-eu-name")?.value || state.editingUser.name,
+username: document.getElementById("kh-eu-username")?.value || state.editingUser.username,
+email: document.getElementById("kh-eu-email")?.value ?? state.editingUser.email,
+password: document.getElementById("kh-eu-pass")?.value || state.editingUser.password,
+role: document.getElementById("kh-eu-role")?.value || state.editingUser.role,
+permissions: allOn,
+};
+renderApp();
+} else if (action === "edit-perm-clear-all" && state.editingUser) {
+const allOff = {};
+for (const m of SITE4_PERMISSION_MODULES) allOff[m.key] = false;
+state.editingUser = {
+...state.editingUser,
+userId: document.getElementById("kh-eu-userid")?.value || state.editingUser.userId,
+name: document.getElementById("kh-eu-name")?.value || state.editingUser.name,
+username: document.getElementById("kh-eu-username")?.value || state.editingUser.username,
+email: document.getElementById("kh-eu-email")?.value ?? state.editingUser.email,
+password: document.getElementById("kh-eu-pass")?.value || state.editingUser.password,
+role: document.getElementById("kh-eu-role")?.value || state.editingUser.role,
+permissions: allOff,
+};
+renderApp();
 } else if (action === "save-edit-user" && state.editingUser) {
-const name = document.getElementById("kh-eu-name")?.value || state.editingUser.name;
-const password = document.getElementById("kh-eu-pass")?.value || state.editingUser.password;
-const role = document.getElementById("kh-eu-role")?.value || state.editingUser.role;
+const userId = String(document.getElementById("kh-eu-userid")?.value || state.editingUser.userId || "").trim();
+const name = String(document.getElementById("kh-eu-name")?.value || state.editingUser.name || "").trim();
+const username = String(document.getElementById("kh-eu-username")?.value || state.editingUser.username || "").trim().toLowerCase();
+const email = String(document.getElementById("kh-eu-email")?.value ?? state.editingUser.email ?? "").trim();
+const password = String(document.getElementById("kh-eu-pass")?.value || state.editingUser.password || "").trim();
+const role = String(document.getElementById("kh-eu-role")?.value || state.editingUser.role || "renter").trim().toLowerCase();
+if (!name || !username) {
+showToast("Name and Username are required.");
+return;
+}
 const id = state.editingUser.id;
-state.users = state.users.map((u) => (u.id === id ? { ...u, name, password, role } : u));
+const updates = { userId, name, username, email, password, role };
+if (role === "viewer" || role === "manager") {
+const permMap = {};
+document.querySelectorAll("[data-edit-perm-module]").forEach((cb) => {
+const key = cb.getAttribute("data-edit-perm-module");
+if (key) permMap[key] = Boolean(cb.checked);
+});
+const finalPerms = Object.keys(permMap).length > 0 ? permMap : (state.editingUser.permissions || buildDefaultRolePermissions(role));
+Object.assign(updates, buildRolePermissionsPayload(role, finalPerms));
+}
+state.users = state.users.map((u) => (u.id === id ? { ...u, ...updates } : u));
 saveLocalFallback(STORAGE_KEYS.LOCAL_USERS, state.users);
-await updateFirebaseUser(id, { name, password, role });
+await updateFirebaseUser(id, updates);
 state.editingUser = null;
 showToast("User record updated in Firebase.");
+renderApp();
+} else if (action === "close-role-permissions-modal") {
+state.pendingRolePermissionsModal = null;
+renderApp();
+} else if (action === "perm-modal-select-all" && state.pendingRolePermissionsModal) {
+const allOn = {};
+for (const m of SITE4_PERMISSION_MODULES) allOn[m.key] = true;
+state.pendingRolePermissionsModal.permissions = allOn;
+renderApp();
+} else if (action === "perm-modal-clear-all" && state.pendingRolePermissionsModal) {
+const allOff = {};
+for (const m of SITE4_PERMISSION_MODULES) allOff[m.key] = false;
+state.pendingRolePermissionsModal.permissions = allOff;
+renderApp();
+} else if (action === "confirm-role-permissions-create" && state.pendingRolePermissionsModal) {
+const pm = state.pendingRolePermissionsModal;
+const draft = pm.draft;
+const permMap = { ...(pm.permissions || {}) };
+document.querySelectorAll("[data-perm-module]").forEach((cb) => {
+const key = cb.getAttribute("data-perm-module");
+if (key) permMap[key] = Boolean(cb.checked);
+});
+const permPayload = buildRolePermissionsPayload(draft.role, permMap);
+if (permPayload.allowedModules.length === 0) {
+showToast("Please select at least one access permission module.");
+return;
+}
+const created = await createFirebaseUser({
+...draft,
+...permPayload,
+});
+state.users = [created, ...state.users.filter((u) => u && u.id !== created.id)];
+saveLocalFallback(STORAGE_KEYS.LOCAL_USERS, state.users);
+state.pendingRolePermissionsModal = null;
+state.createUserMatchedRecord = null;
+state.resetCuFormOnRender = true;
+showToast(`${draft.role === "manager" ? "Manager" : "Viewer"} ID ${draft.userId} created with ${permPayload.allowedModules.length} module permissions in Firebase.`);
 renderApp();
 } else if (action === "reset-bg") {
 const currentBgName = state.draftBgName || state.backgroundConfig?.fileName || "Custom Background";
@@ -21052,7 +22119,7 @@ const receiptRef = String(b.id || "REC").replace(/[^a-zA-Z0-9]/g, "").slice(-8).
 const statusText = b.closingBalance > 0 ? `Pending Due · ₹${formatINR(b.closingBalance)}` : b.closingBalance < 0 ? `Advance Credit · ₹${formatINR(Math.abs(b.closingBalance))}` : "Paid in Full (₹0 Due)";
 const statusColor = b.closingBalance > 0 ? "#b91c1c" : b.closingBalance < 0 ? "#0369a1" : "#15803d";
 const statusBg = b.closingBalance > 0 ? "#fef2f2" : b.closingBalance < 0 ? "#f0f9ff" : "#f0fdf4";
-const html = `<!doctype html><html><head><meta charset="utf-8"><title>Rent Receipt - ${esc(b.flatName)} ${esc(b.billingMonth)}</title><style>*{box-sizing:border-box}body{font-family:"DM Sans",system-ui,-apple-system,sans-serif;background:#f1f5f9;padding:28px;color:#0f172a;margin:0}.sheet{max-width:740px;margin:auto;background:#fff;border:1px solid #cbd5e1;border-radius:16px;overflow:hidden}.head{background:#0f172a;color:#fff;padding:20px 24px;display:flex;justify-content:space-between;align-items:flex-start}.brand{font-size:20px;font-weight:800}.sub{color:#cbd5e1;font-size:12px;margin-top:4px}.strip{background:#f8fafc;border-bottom:1px solid #e2e8f0;padding:14px 24px;display:grid;grid-template-columns:repeat(4,1fr);gap:12px;font-size:12px}.lbl{color:#64748b;font-size:11px}.val{font-weight:700;margin-top:2px;font-size:13px}.grid{display:grid;grid-template-columns:7fr 5fr}.left{padding:24px}.right{padding:24px;border-left:1px solid #e2e8f0;background:#fafbfc;text-align:center}table{width:100%;border-collapse:collapse;font-size:13px}th{text-align:left;color:#64748b;font-size:11px;padding-bottom:8px;border-bottom:1px solid #cbd5e1}td{padding:9px 0;border-bottom:1px solid #f1f5f9}.r{text-align:right;font-family:ui-monospace,monospace;font-weight:600}.muted{font-size:11px;color:#64748b;font-family:ui-monospace,monospace}.tot{margin-top:16px;padding-top:12px;border-top:2px solid #0f172a;display:flex;flex-direction:column;gap:8px}.row{display:flex;justify-content:space-between;font-size:13px}.grand{font-size:16px;font-weight:800}.status{margin-top:6px;padding:10px 12px;border-radius:10px;background:${statusBg};color:${statusColor};font-weight:700;display:flex;justify-content:space-between;font-size:13px}.qr{display:inline-block;padding:10px;background:#fff;border:1px solid #cbd5e1;border-radius:12px;margin:14px 0}.pay{font-size:22px;font-weight:800;font-family:ui-monospace,monospace;margin:4px 0 14px}.meta{border-top:1px solid #e2e8f0;padding-top:12px;text-align:left;font-size:12px;display:flex;flex-direction:column;gap:6px}.disc{border-top:1px solid #e2e8f0;padding:12px 24px;text-align:center;font-size:11px;color:#64748b}@media print{body{background:#fff;padding:0}.sheet{border:none;border-radius:0}}</style></head><body><div class="sheet"><div class="head"><div><div class="brand">Monthly Rent Statement</div><div class="sub">Receipt #${esc(receiptRef)}</div></div><div style="text-align:right"><div style="font-weight:700;font-size:15px">${esc(b.billingMonth)}</div><div class="sub">Issued ${esc(b.billingDate)}</div></div></div><div class="strip"><div><div class="lbl">Tenant</div><div class="val">${esc(b.renterName)}</div></div><div><div class="lbl">Property &amp; Unit</div><div class="val">${esc(b.propertyName)} · ${esc(b.flatName)}</div></div><div><div class="lbl">Payment Mode</div><div class="val">${esc(b.paymentMode || "UPI")}</div></div><div style="text-align:right"><div class="lbl">Status</div><div class="val" style="color:${statusColor}">${b.closingBalance > 0 ? "Balance Due" : b.closingBalance < 0 ? "Advance Paid" : "Paid in Full"}</div></div></div><div class="grid"><div class="left"><table><tr><th>Description</th><th class="r">Amount (₹)</th></tr><tr><td><strong>Base Monthly Rent</strong></td><td class="r">₹${formatINR(b.baseRent)}</td></tr><tr><td><strong>Electricity</strong><div class="muted">${b.electricity?.prevReading || 0} → ${b.electricity?.currentReading || 0} · ${b.electricity?.units || 0} u × ₹${formatINR(b.electricity?.ratePerUnit || 0)}</div></td><td class="r">₹${formatINR(b.electricity?.charge)}</td></tr><tr><td><strong>PNG Gas</strong><div class="muted">${b.pngGas?.prevReading || 0} → ${b.pngGas?.currentReading || 0} · ${b.pngGas?.units || 0} u × ₹${formatINR(b.pngGas?.ratePerUnit || 0)}</div></td><td class="r">₹${formatINR(b.pngGas?.charge)}</td></tr><tr><td><strong>Water</strong><div class="muted">${b.water?.prevReading || 0} → ${b.water?.currentReading || 0} · ${b.water?.units || 0} u × ₹${formatINR(b.water?.ratePerUnit || 0)}</div></td><td class="r">₹${formatINR(b.water?.charge)}</td></tr>${b.netAdditional ? `<tr><td><strong>${esc(b.customChargeName || "Additional / Late Fee")}</strong></td><td class="r">${b.netAdditional >= 0 ? "" : "-"}₹${formatINR(Math.abs(b.netAdditional))}</td></tr>` : ""}${b.carryForwardAmount ? `<tr><td><strong>Previous ${b.carryForwardType === "advance" ? "Advance" : "Pending Due"}</strong></td><td class="r">${b.carryForwardType === "advance" ? "-" : "+"}₹${formatINR(b.carryForwardAmount)}</td></tr>` : ""}</table><div class="tot"><div class="row grand"><span>Grand Total Billed</span><span class="r">₹${formatINR(b.grandTotalBilled)}</span></div><div class="row"><span>Amount Paid (${esc(b.paymentMode || "UPI")})</span><span class="r" style="color:#15803d">₹${formatINR(b.totalAmountPaid)}</span></div><div class="status"><span>Closing Balance</span><span style="font-family:ui-monospace,monospace">${esc(statusText)}</span></div></div></div><div class="right"><div style="font-size:12px;font-weight:700;color:#475569">Scan to Pay via UPI</div>${state.receiptQrUrl ? `<div class="qr"><img src="${state.receiptQrUrl}" width="176" height="176"/></div>` : ""}<div class="lbl">${b.closingBalance > 0 ? "Amount Payable Now" : "Billed Statement Total"}</div><div class="pay">₹${formatINR(payable)}</div><div class="meta"><div class="row"><span class="lbl">UPI ID</span><span style="font-family:ui-monospace,monospace;font-weight:600;color:#0369a1">${esc(b.upiId || "—")}</span></div><div class="row"><span class="lbl">Payee Name</span><strong>${esc(b.upiDisplayName || b.propertyName)}</strong></div><div class="row"><span class="lbl">Contact</span><span style="font-family:ui-monospace,monospace">${esc(b.ownerPhone || "—")}</span></div></div></div></div><div class="disc">This receipt is for personal use only and is not valid for government or official purposes.</div></div></body></html>`;
+const html = `<!doctype html><html><head><meta charset="utf-8"><title>Rent Receipt - ${esc(b.flatName)} ${esc(b.billingMonth)}</title><style>*{box-sizing:border-box}body{font-family:"DM Sans",system-ui,-apple-system,sans-serif;background:#f1f5f9;padding:28px;color:#0f172a;margin:0}.sheet{max-width:740px;margin:auto;background:#fff;border:1px solid #cbd5e1;border-radius:16px;overflow:hidden}.head{background:#0f172a;color:#fff;padding:20px 24px;display:flex;justify-content:space-between;align-items:flex-start}.brand{font-size:20px;font-weight:800}.sub{color:#cbd5e1;font-size:12px;margin-top:4px}.strip{background:#f8fafc;border-bottom:1px solid #e2e8f0;padding:14px 24px;display:grid;grid-template-columns:repeat(4,1fr);gap:12px;font-size:12px}.lbl{color:#64748b;font-size:11px}.val{font-weight:700;margin-top:2px;font-size:13px}.grid{display:grid;grid-template-columns:7fr 5fr}.left{padding:24px}.right{padding:24px;border-left:1px solid #e2e8f0;background:#fafbfc;text-align:center}table{width:100%;border-collapse:collapse;font-size:13px}th{text-align:left;color:#64748b;font-size:11px;padding-bottom:8px;border-bottom:1px solid #cbd5e1}td{padding:9px 0;border-bottom:1px solid #f1f5f9}.r{text-align:right;font-family:ui-monospace,monospace;font-weight:600}.muted{font-size:11px;color:#64748b;font-family:ui-monospace,monospace}.tot{margin-top:16px;padding-top:12px;border-top:2px solid #0f172a;display:flex;flex-direction:column;gap:8px}.row{display:flex;justify-content:space-between;font-size:13px}.grand{font-size:16px;font-weight:800}.status{margin-top:6px;padding:10px 12px;border-radius:10px;background:${statusBg};color:${statusColor};font-weight:700;display:flex;justify-content:space-between;font-size:13px}.qr{display:inline-block;padding:10px;background:#fff;border:1px solid #cbd5e1;border-radius:12px;margin:14px 0}.pay{font-size:22px;font-weight:800;font-family:ui-monospace,monospace;margin:4px 0 14px}.meta{border-top:1px solid #e2e8f0;padding-top:12px;text-align:left;font-size:12px;display:flex;flex-direction:column;gap:6px}.disc{border-top:1px solid #e2e8f0;padding:12px 24px;text-align:center;font-size:11px;color:#64748b}@media print{body{background:#fff;padding:0}.sheet{border:none;border-radius:0}}</style></head><body><div class="sheet"><div class="head"><div><div class="brand">Monthly Rent Statement</div><div class="sub">Receipt #${esc(receiptRef)}</div></div><div style="text-align:right"><div style="font-weight:700;font-size:15px">${esc(b.billingMonth)}</div><div class="sub">Issued ${esc(formatDisplayDateDDMMYYYY(b.billingDate) || "—")}</div></div></div><div class="strip"><div><div class="lbl">Tenant</div><div class="val">${esc(b.renterName)}</div></div><div><div class="lbl">Property &amp; Unit</div><div class="val">${esc(b.propertyName)} · ${esc(b.flatName)}</div></div><div><div class="lbl">Payment Mode</div><div class="val">${esc(b.paymentMode || "UPI")}</div></div><div style="text-align:right"><div class="lbl">Status</div><div class="val" style="color:${statusColor}">${b.closingBalance > 0 ? "Balance Due" : b.closingBalance < 0 ? "Advance Paid" : "Paid in Full"}</div></div></div><div class="grid"><div class="left"><table><tr><th>Description</th><th class="r">Amount (₹)</th></tr><tr><td><strong>Base Monthly Rent</strong></td><td class="r">₹${formatINR(b.baseRent)}</td></tr><tr><td><strong>Electricity</strong><div class="muted">${b.electricity?.prevReading || 0} → ${b.electricity?.currentReading || 0} · ${b.electricity?.units || 0} u × ₹${formatINR(b.electricity?.ratePerUnit || 0)}</div></td><td class="r">₹${formatINR(b.electricity?.charge)}</td></tr><tr><td><strong>PNG Gas</strong><div class="muted">${b.pngGas?.prevReading || 0} → ${b.pngGas?.currentReading || 0} · ${b.pngGas?.units || 0} u × ₹${formatINR(b.pngGas?.ratePerUnit || 0)}</div></td><td class="r">₹${formatINR(b.pngGas?.charge)}</td></tr><tr><td><strong>Water</strong><div class="muted">${b.water?.prevReading || 0} → ${b.water?.currentReading || 0} · ${b.water?.units || 0} u × ₹${formatINR(b.water?.ratePerUnit || 0)}</div></td><td class="r">₹${formatINR(b.water?.charge)}</td></tr>${b.netAdditional ? `<tr><td><strong>${esc(b.customChargeName || "Additional / Late Fee")}</strong></td><td class="r">${b.netAdditional >= 0 ? "" : "-"}₹${formatINR(Math.abs(b.netAdditional))}</td></tr>` : ""}${b.carryForwardAmount ? `<tr><td><strong>Previous ${b.carryForwardType === "advance" ? "Advance" : "Pending Due"}</strong></td><td class="r">${b.carryForwardType === "advance" ? "-" : "+"}₹${formatINR(b.carryForwardAmount)}</td></tr>` : ""}</table><div class="tot"><div class="row grand"><span>Grand Total Billed</span><span class="r">₹${formatINR(b.grandTotalBilled)}</span></div><div class="row"><span>Amount Paid (${esc(b.paymentMode || "UPI")})</span><span class="r" style="color:#15803d">₹${formatINR(b.totalAmountPaid)}</span></div><div class="status"><span>Closing Balance</span><span style="font-family:ui-monospace,monospace">${esc(statusText)}</span></div></div></div><div class="right"><div style="font-size:12px;font-weight:700;color:#475569">Scan to Pay via UPI</div>${state.receiptQrUrl ? `<div class="qr"><img src="${state.receiptQrUrl}" width="176" height="176"/></div>` : ""}<div class="lbl">${b.closingBalance > 0 ? "Amount Payable Now" : "Billed Statement Total"}</div><div class="pay">₹${formatINR(payable)}</div><div class="meta"><div class="row"><span class="lbl">UPI ID</span><span style="font-family:ui-monospace,monospace;font-weight:600;color:#0369a1">${esc(b.upiId || "—")}</span></div><div class="row"><span class="lbl">Payee Name</span><strong>${esc(b.upiDisplayName || b.propertyName)}</strong></div><div class="row"><span class="lbl">Contact</span><span style="font-family:ui-monospace,monospace">${esc(b.ownerPhone || "—")}</span></div></div></div></div><div class="disc">This receipt is for personal use only and is not valid for government or official purposes.</div></div></body></html>`;
 const blob = new Blob([html], { type: "text/html;charset=utf-8" });
 const url = URL.createObjectURL(blob);
 const a = document.createElement("a");
@@ -21681,10 +22748,72 @@ updateCalcLiveSummaryDOM();
 }
 return;
 }
-// Create User ID role toggle
+// Create User ID role toggle -> live auto-update ID prefix & role fields
 if (el.id === "kh-cu-role") {
-state.createUserRole = el.value || "renter";
+const nextRole = el.value || "renter";
+state.createUserRole = nextRole;
+const nextId = generateNextUserId(state.users, nextRole);
+const userIdInput = document.getElementById("kh-cu-userid");
+if (userIdInput) userIdInput.value = nextId;
+const prefixHint = document.getElementById("kh-cu-prefix-hint");
+if (prefixHint) prefixHint.textContent = `(${ROLE_PREFIX_MAP[nextRole] || "RNT"}-####)`;
+const permHint = document.getElementById("kh-cu-perm-hint");
+if (permHint) {
+const isRolePerm = nextRole === "viewer" || nextRole === "manager";
+permHint.classList.toggle("hidden", !isRolePerm);
+if (isRolePerm) {
+const spanEl = permHint.querySelector("span");
+if (spanEl) {
+spanEl.innerHTML = `Clicking <strong>Create User ID in Firebase</strong> will open the <strong>Select Access Permissions</strong> popup so you can choose exact modules for this ${nextRole === "manager" ? "Manager" : "Viewer"} (Site 4).`;
+}
+}
+}
 syncCreateUserRoleFieldsVisibility();
+return;
+}
+// Edit User modal role switch -> preserve current values & toggle Site 4 permissions section
+if (el.id === "kh-eu-role" && state.editingUser) {
+const nextRole = el.value || "renter";
+state.editingUser = {
+...state.editingUser,
+userId: document.getElementById("kh-eu-userid")?.value || state.editingUser.userId,
+name: document.getElementById("kh-eu-name")?.value || state.editingUser.name,
+username: document.getElementById("kh-eu-username")?.value || state.editingUser.username,
+email: document.getElementById("kh-eu-email")?.value ?? state.editingUser.email,
+password: document.getElementById("kh-eu-pass")?.value || state.editingUser.password,
+role: nextRole,
+permissions:
+nextRole === "viewer" || nextRole === "manager"
+? normalizeRolePermissions(nextRole, state.editingUser.permissions, state.editingUser.allowedModules)
+: undefined,
+};
+renderApp();
+return;
+}
+// Role Permissions popup checkbox toggle
+const permModKey = el.getAttribute("data-perm-module");
+if (permModKey && state.pendingRolePermissionsModal) {
+state.pendingRolePermissionsModal.permissions = {
+...(state.pendingRolePermissionsModal.permissions || {}),
+[permModKey]: Boolean(el.checked),
+};
+const cntEl = document.getElementById("kh-perm-modal-count");
+if (cntEl) {
+cntEl.textContent = String(SITE4_PERMISSION_MODULES.filter((m) => Boolean(state.pendingRolePermissionsModal.permissions[m.key])).length);
+}
+return;
+}
+// Edit User modal permission checkbox toggle
+const editPermModKey = el.getAttribute("data-edit-perm-module");
+if (editPermModKey && state.editingUser) {
+state.editingUser.permissions = {
+...(state.editingUser.permissions || {}),
+[editPermModKey]: Boolean(el.checked),
+};
+const cntEl = document.getElementById("kh-eu-perm-count");
+if (cntEl) {
+cntEl.textContent = String(SITE4_PERMISSION_MODULES.filter((m) => Boolean(state.editingUser.permissions[m.key])).length);
+}
 return;
 }
 // Edit property dropdown switch
@@ -22267,16 +23396,23 @@ state.adminPanel.contactSaving = true;
 renderApp();
 try {
 const existingIdx = (state.adminPanel.contactSettings || []).findIndex(
-(c) => String(c.scopeKey || "all") === scopeKey
+(c) => String(c.scopeKey || "all").trim().toLowerCase() === scopeKey.toLowerCase()
 );
 if (existingIdx >= 0) {
 state.adminPanel.contactSettings[existingIdx] = rowPayload;
 } else {
 state.adminPanel.contactSettings.push(rowPayload);
 }
+saveLocalFallback(STORAGE_KEYS.LOCAL_CONTACT_SETTINGS, state.adminPanel.contactSettings);
 syncContactDraftForScope(scopeKey);
 const res = await callAppsScript("save_contact_settings", { contact: rowPayload });
 if (res.ok) {
+const returnedList = extractContactSettingsArray(res.data);
+if (returnedList.length > 0) {
+state.adminPanel.contactSettings = returnedList;
+saveLocalFallback(STORAGE_KEYS.LOCAL_CONTACT_SETTINGS, returnedList);
+syncContactDraftForScope(scopeKey);
+}
 showToast("Contact information saved to Google Sheets.");
 } else {
 showToast(res.error || "Saved locally; check Google Apps Script deployment.");
@@ -23219,7 +24355,7 @@ normalizeUniqueIdForAccount(state.createUserMatchedRecord.uniqueId) === normaliz
 ? state.createUserMatchedRecord
 : findPastRecordByUniqueId(normalizedUniqueId))
 : null;
-const created = await createFirebaseUser({
+const draftPayload = {
 userId: rawUserId,
 name: name || matched?.name || "",
 username,
@@ -23233,7 +24369,16 @@ uniqueId: isRenterRole ? normalizedUniqueId : "",
 renterId: isRenterRole ? normalizedUniqueId : `${role.toUpperCase().slice(0, 3)}-${Date.now().toString().slice(-3)}`,
 assignedProperty: isRenterRole ? (propVal || matched?.propertyName || "") : (role === "admin" ? "All Properties" : ""),
 assignedFlat: isRenterRole ? (flatVal || matched?.flatName || "") : (role === "admin" ? "Full Control" : ""),
-});
+};
+if (role === "viewer" || role === "manager") {
+state.pendingRolePermissionsModal = {
+draft: draftPayload,
+permissions: buildDefaultRolePermissions(role),
+};
+renderApp();
+return;
+}
+const created = await createFirebaseUser(draftPayload);
 state.users = [created, ...state.users.filter((u) => u && u.id !== created.id)];
 saveLocalFallback(STORAGE_KEYS.LOCAL_USERS, state.users);
 state.createUserMatchedRecord = null;
@@ -23403,7 +24548,13 @@ ev.stopPropagation();
 return;
 }
 if (ev.key === "Escape") {
-if (state.confirmDeleteBill || state.confirmDeleteAction) {
+if (state.pendingRolePermissionsModal) {
+state.pendingRolePermissionsModal = null;
+renderApp();
+} else if (state.editingUser) {
+state.editingUser = null;
+renderApp();
+} else if (state.confirmDeleteBill || state.confirmDeleteAction) {
 state.confirmDeleteBill = null;
 state.confirmDeleteAction = null;
 renderApp();
