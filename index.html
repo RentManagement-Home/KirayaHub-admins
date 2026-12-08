@@ -759,7 +759,7 @@ display: none !important;
 }
 .kh-mobile-bottom-nav {
 display: grid;
-grid-template-columns: repeat(7, minmax(0, 1fr));
+grid-template-columns: repeat(5, minmax(0, 1fr));
 align-items: end;
 gap: 1px;
 position: fixed;
@@ -1476,6 +1476,64 @@ background-color: #1d4ed8 !important;
 .kh-profile-primary-btn *,
 .kh-app-shell[data-theme="light"] .kh-profile-primary-btn * {
 color: #ffffff !important;
+}
+.kh-profile-submit-indigo,
+.kh-app-shell[data-theme="light"] .kh-profile-submit-indigo {
+background-color: #4f46e5 !important;
+color: #ffffff !important;
+}
+.kh-profile-submit-indigo:hover,
+.kh-app-shell[data-theme="light"] .kh-profile-submit-indigo:hover {
+background-color: #4338ca !important;
+}
+.kh-profile-submit-emerald,
+.kh-app-shell[data-theme="light"] .kh-profile-submit-emerald {
+background-color: #059669 !important;
+color: #ffffff !important;
+}
+.kh-profile-submit-emerald:hover,
+.kh-app-shell[data-theme="light"] .kh-profile-submit-emerald:hover {
+background-color: #047857 !important;
+}
+.kh-profile-submit-amber,
+.kh-app-shell[data-theme="light"] .kh-profile-submit-amber {
+background-color: #d97706 !important;
+color: #ffffff !important;
+}
+.kh-profile-submit-amber:hover,
+.kh-app-shell[data-theme="light"] .kh-profile-submit-amber:hover {
+background-color: #b45309 !important;
+}
+.kh-profile-submit-indigo *,
+.kh-profile-submit-emerald *,
+.kh-profile-submit-amber *,
+.kh-app-shell[data-theme="light"] .kh-profile-submit-indigo *,
+.kh-app-shell[data-theme="light"] .kh-profile-submit-emerald *,
+.kh-app-shell[data-theme="light"] .kh-profile-submit-amber * {
+color: #ffffff !important;
+}
+.kh-app-shell[data-theme="light"] .kh-profile-page-canvas button[type="submit"]:disabled {
+opacity: 0.5 !important;
+}
+.kh-profile-add-grid > .kh-profile-menu-row {
+border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+@media (min-width: 640px) {
+.kh-profile-add-grid > .kh-profile-menu-row:nth-child(2n) {
+border-left: 1px solid rgba(255, 255, 255, 0.08);
+}
+.kh-profile-add-grid > .kh-profile-menu-row:nth-child(-n+2) {
+border-top: none;
+}
+}
+@media (max-width: 639px) {
+.kh-profile-add-grid > .kh-profile-menu-row:first-child {
+border-top: none;
+}
+}
+.kh-app-shell[data-theme="light"] .kh-profile-add-grid > .kh-profile-menu-row {
+border-top-color: #f1f5f9 !important;
+border-left-color: #f1f5f9 !important;
 }
 .kh-profile-cancel-btn {
 color: #cbd5e1;
@@ -5771,6 +5829,16 @@ items: [
 ],
 },
 ];
+const PROFILE_ADD_PROPERTY_SECTION = {
+key: "property_renter_management",
+heading: "PROPERTY & RENTER MANAGEMENT",
+items: [
+{ key: "addProperty", label: "Add Property", icon: "building-2", iconClass: "text-blue-400", bgClass: "bg-blue-500/15" },
+{ key: "addFlat", label: "Add Flat", icon: "door-open", iconClass: "text-indigo-400", bgClass: "bg-indigo-500/15" },
+{ key: "addRenter", label: "Add Renters", icon: "user-plus", iconClass: "text-emerald-400", bgClass: "bg-emerald-500/15" },
+{ key: "editProperty", label: "Edit Property", icon: "pencil", iconClass: "text-amber-400", bgClass: "bg-amber-500/15" },
+],
+};
 const PROFILE_SUBPAGE_TITLES = {
 createUser: "Create User ID",
 registerUser: "Register User",
@@ -5780,6 +5848,10 @@ personalDetails: "Change Personal Details",
 changeUsername: "Change Username",
 changePassword: "Change Password",
 changeTheme: "Change Theme",
+addProperty: "Add Property",
+addFlat: "Add Flat",
+addRenter: "Add Renters",
+editProperty: "Edit Property",
 };
 const VALID_PROFILE_SUBPAGES = new Set(Object.keys(PROFILE_SUBPAGE_TITLES));
 function getProfileSubPageTitle(subPage) {
@@ -5860,7 +5932,6 @@ return null;
 function resolveActiveNavKeyPure(snapshot = {}) {
 if (snapshot.profileOpen || snapshot.profilePopoverOpen || snapshot.headerModal === "profile") return "profile";
 if (snapshot.settingsOpen) return "settings";
-if (snapshot.headerModal && ["addNew", "addProperty", "addFlat", "addRenter", "editProperty"].includes(snapshot.headerModal)) return "add";
 if (snapshot.headerModal === "notifications") return "alerts";
 if (snapshot.headerModal === "expenses" || snapshot.headerModal === "landFd") return "land";
 if (snapshot.privateChatOpen) return "chat";
@@ -5895,6 +5966,12 @@ targetState.draftBgName = targetState.backgroundConfig.fileName;
 }
 if (key === "createUser") {
 targetState.createUserError = null;
+}
+if (key === "addRenter") {
+targetState.addRenterUniqueId = "";
+targetState.addRenterAadhaarMatched = null;
+targetState.uniqueIdStatus = "idle";
+targetState.uniqueIdFeedback = "";
 }
 return targetState;
 }
@@ -13249,10 +13326,8 @@ ${state.loginVerifying ? `${iconHtml("loader-2", "h-5 w-5 animate-spin")}<span>C
 const KIRAYAHUB_NAV_ITEMS = [
 { key: "chat", desktopTitle: "Private Chat", mobileLabel: "Chat", icon: "message-square", iconTone: "text-sky-400" },
 { key: "land", desktopTitle: "Land Record", mobileLabel: "Land", icon: "indian-rupee", iconTone: "text-emerald-400" },
-{ key: "alerts", desktopTitle: "Notifications", mobileLabel: "Alerts", icon: "bell", iconTone: "text-amber-400" },
 { key: "home", desktopTitle: "Home", mobileLabel: "Home", icon: "home", iconTone: "text-sky-300", isCenterHero: true },
-{ key: "add", desktopTitle: "Add New", mobileLabel: "Add", icon: "plus", iconTone: "text-blue-400" },
-{ key: "settings", desktopTitle: "Settings", mobileLabel: "Settings", icon: "settings", iconTone: "text-fuchsia-400" },
+{ key: "alerts", desktopTitle: "Notifications", mobileLabel: "Alerts", icon: "bell", iconTone: "text-amber-400" },
 { key: "profile", desktopTitle: "Admin Profile", mobileLabel: "Profile", icon: "user-circle-2", iconTone: "text-cyan-400" },
 ];
 const KIRAYAHUB_DESKTOP_NAV_ITEMS = [
@@ -13291,14 +13366,14 @@ const activeNav = resolveActiveNavKey();
 return `
 <header class="kh-floating-header-wrap">
 <div class="kh-floating-topbar ${isFlatFullScreen ? "w-full max-w-none px-3 sm:px-5" : "mx-auto max-w-[1440px] px-3 sm:px-4"} py-2 sm:py-2.5 flex flex-nowrap items-center justify-between gap-2 sm:gap-3">
-<button type="button" data-action="brand-home" class="flex items-center gap-2 sm:gap-2.5 cursor-pointer group focus:outline-none shrink-0" title="Return to Home Dashboard">
-<span class="kh-topbar-brand-tile h-8 w-8 sm:h-9 sm:w-9 rounded-xl flex items-center justify-center text-white shrink-0 transition-transform duration-200 group-hover:scale-105">
+<div data-testid="topbar-brand" class="flex items-center gap-2 sm:gap-2.5 select-none shrink-0">
+<span class="kh-topbar-brand-tile h-8 w-8 sm:h-9 sm:w-9 rounded-xl flex items-center justify-center text-white shrink-0">
 ${iconHtml("building-2", "h-4 w-4 sm:h-4.5 sm:w-4.5 text-white")}
 </span>
 <span class="text-base sm:text-[22px] font-extrabold tracking-tight leading-none whitespace-nowrap">
 <span style="color:#007BFF">Kiraya</span><span style="color:#FFC107">Hub</span>
 </span>
-</button>
+</div>
 <div class="order-2 flex items-center justify-center shrink-0 md:flex-1 md:max-w-[440px]">
 ${
 state.searchOpen || state.searchQuery
@@ -13350,7 +13425,7 @@ const unreadNotifs = state.workspace.notifications.filter((n) => !n.read).length
 const activeNav = resolveActiveNavKey();
 return `
 <nav aria-label="Mobile Navigation" data-testid="mobile-bottom-nav" class="kh-mobile-bottom-nav">
-${KIRAYAHUB_NAV_ITEMS.map((item) => {
+${KIRAYAHUB_NAV_ITEMS.filter((item) => item.key !== "settings").map((item) => {
 const isActive = activeNav === item.key;
 if (item.isCenterHero) {
 return `
@@ -18511,95 +18586,40 @@ ${activeTab === "land" ? renderLandRecordsTabHtml() : renderFixedDepositTabHtml(
 </div>
 </div>`;
 }
-function renderHeaderModals() {
-const m = state.headerModal;
-if (!m) return "";
+function renderAddManagementSubPageBody(sub) {
 const properties = sortPropertiesByName(state.workspace.properties);
 const flats = state.workspace.flats;
-const notifications = state.workspace.notifications;
-const adminAccount = state.users.find(
-(u) => u.username.toLowerCase() === String(state.session?.username || "").toLowerCase()
-);
-let body = "";
-if (m === "expenses" || m === "landFd" || m === "notifications") {
-return "";
-} else if (m === "addNew") {
-body = `
-<div class="w-full max-w-md rounded-3xl border border-white/20 bg-slate-900/95 text-white shadow-2xl overflow-hidden my-auto" data-testid="add-new-chooser-modal">
-<div class="flex items-center justify-between border-b border-white/15 bg-slate-950/80 px-5 py-4">
-<div class="flex items-center gap-2 font-bold">${iconHtml("plus-circle", "h-4.5 w-4.5 text-sky-400")}<span>Add New / Quick Actions</span></div>
-<button type="button" data-action="close-header-modal" aria-label="Close Add New menu" class="h-8 w-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer">${iconHtml("x", "h-4 w-4")}</button>
-</div>
-<div class="p-4 space-y-2 text-sm">
-<button type="button" data-testid="plus-opt-add-property" data-open-modal="addProperty" class="w-full flex items-center gap-3 rounded-2xl border border-white/15 bg-white/5 px-4 py-3 text-left font-semibold text-white hover:bg-blue-500/20 hover:border-blue-400/40 transition cursor-pointer">
-<span class="h-9 w-9 rounded-xl bg-blue-500/20 text-sky-400 flex items-center justify-center shrink-0">${iconHtml("building-2", "h-4.5 w-4.5")}</span>
-<div class="flex-1 min-w-0">
-<div class="text-sm font-bold">Add Property</div>
-<div class="text-[11px] text-slate-400">Create a new building or property</div>
-</div>
-${iconHtml("chevron-right", "h-4 w-4 text-slate-400")}
-</button>
-<button type="button" data-testid="plus-opt-add-flat" data-open-modal="addFlat" class="w-full flex items-center gap-3 rounded-2xl border border-white/15 bg-white/5 px-4 py-3 text-left font-semibold text-white hover:bg-indigo-500/20 hover:border-indigo-400/40 transition cursor-pointer">
-<span class="h-9 w-9 rounded-xl bg-indigo-500/20 text-indigo-400 flex items-center justify-center shrink-0">${iconHtml("door-open", "h-4.5 w-4.5")}</span>
-<div class="flex-1 min-w-0">
-<div class="text-sm font-bold">Add Flat</div>
-<div class="text-[11px] text-slate-400">Add a new unit inside a property</div>
-</div>
-${iconHtml("chevron-right", "h-4 w-4 text-slate-400")}
-</button>
-<button type="button" data-testid="plus-opt-add-renters" data-open-modal="addRenter" class="w-full flex items-center gap-3 rounded-2xl border border-white/15 bg-white/5 px-4 py-3 text-left font-semibold text-white hover:bg-emerald-500/20 hover:border-emerald-400/40 transition cursor-pointer">
-<span class="h-9 w-9 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0">${iconHtml("user-plus", "h-4.5 w-4.5")}</span>
-<div class="flex-1 min-w-0">
-<div class="text-sm font-bold">Add Renters</div>
-<div class="text-[11px] text-slate-400">Assign a new renter to a vacant flat</div>
-</div>
-${iconHtml("chevron-right", "h-4 w-4 text-slate-400")}
-</button>
-<button type="button" data-testid="plus-opt-edit-property" data-open-modal="editProperty" class="w-full flex items-center gap-3 rounded-2xl border border-white/15 bg-white/5 px-4 py-3 text-left font-semibold text-white hover:bg-amber-500/20 hover:border-amber-400/40 transition cursor-pointer">
-<span class="h-9 w-9 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center shrink-0">${iconHtml("pencil", "h-4.5 w-4.5")}</span>
-<div class="flex-1 min-w-0">
-<div class="text-sm font-bold">Edit Property</div>
-<div class="text-[11px] text-slate-400">Update property name, UPI, or address</div>
-</div>
-${iconHtml("chevron-right", "h-4 w-4 text-slate-400")}
-</button>
-</div>
-</div>`;
-} else if (m === "addProperty") {
-body = `
-<div class="w-full max-w-lg rounded-3xl border border-white/20 bg-slate-900/95 text-white shadow-2xl overflow-hidden my-auto" data-testid="add-property-modal">
-<div class="flex items-center justify-between border-b border-white/15 bg-slate-950/80 px-5 py-4 shrink-0">
-<div class="flex items-center gap-2 font-bold">${iconHtml("building-2", "h-4.5 w-4.5 text-sky-400")}<span>Add New Property (Google Sheets)</span></div>
-<button type="button" data-action="close-header-modal" aria-label="Close add property" class="h-8 w-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer">${iconHtml("x", "h-4 w-4")}</button>
-</div>
-<form id="kh-add-prop-form" class="p-5 pb-6 space-y-3 text-sm">
+if (sub === "addProperty") {
+return `
+<form id="kh-add-prop-form" class="space-y-4 text-sm" data-testid="add-property-form">
 <div id="kh-add-prop-error"></div>
-<div><label class="block text-xs text-slate-300 mb-1">Building / Property Name *</label><input id="kh-prop-name" type="text" required placeholder="e.g. Sapphire Residency" data-testid="add-property-name-input" class="w-full h-10 rounded-xl border border-white/20 bg-slate-950 px-3 text-white" /></div>
-<div><label class="block text-xs text-slate-300 mb-1">Property Location Address</label><input id="kh-prop-addr" type="text" placeholder="Plot, Sector, City" class="w-full h-10 rounded-xl border border-white/20 bg-slate-950 px-3 text-white" /></div>
-<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-<div><label class="block text-xs text-slate-300 mb-1">Property UPI ID / VPA</label><input id="kh-prop-upi" type="text" placeholder="building@okhdfcbank" data-testid="add-property-upi-input" class="w-full h-10 rounded-xl border border-white/20 bg-slate-950 px-3 font-mono text-amber-200" /></div>
-<div><label class="block text-xs text-slate-300 mb-1">UPI Display Name</label><input id="kh-prop-upiname" type="text" placeholder="Owner / Estate Name" class="w-full h-10 rounded-xl border border-white/20 bg-slate-950 px-3 text-white" /></div>
+<div><label for="kh-prop-name" class="block text-xs font-semibold text-slate-300 mb-1.5">Building / Property Name *</label><input id="kh-prop-name" type="text" required placeholder="e.g. Sapphire Residency" data-testid="add-property-name-input" class="w-full h-11 rounded-xl border border-white/15 bg-slate-950 px-3.5 text-white outline-none focus:border-[#007BFF]" /></div>
+<div><label for="kh-prop-addr" class="block text-xs font-semibold text-slate-300 mb-1.5">Property Location Address</label><input id="kh-prop-addr" type="text" placeholder="Plot, Sector, City" class="w-full h-11 rounded-xl border border-white/15 bg-slate-950 px-3.5 text-white outline-none focus:border-[#007BFF]" /></div>
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+<div><label for="kh-prop-upi" class="block text-xs font-semibold text-slate-300 mb-1.5">Property UPI ID / VPA</label><input id="kh-prop-upi" type="text" placeholder="building@okhdfcbank" data-testid="add-property-upi-input" class="w-full h-11 rounded-xl border border-white/15 bg-slate-950 px-3.5 font-mono text-amber-200 outline-none focus:border-[#007BFF]" /></div>
+<div><label for="kh-prop-upiname" class="block text-xs font-semibold text-slate-300 mb-1.5">UPI Display Name</label><input id="kh-prop-upiname" type="text" placeholder="Owner / Estate Name" class="w-full h-11 rounded-xl border border-white/15 bg-slate-950 px-3.5 text-white outline-none focus:border-[#007BFF]" /></div>
 </div>
-<div><label class="block text-xs text-slate-300 mb-1">Owner Contact Phone (+91)</label><input id="kh-prop-phone" type="tel" inputmode="numeric" maxlength="14" autocomplete="tel" data-kh-phone-input="true" value="+91 " placeholder="+91 9876543210" class="w-full h-10 rounded-xl border border-white/20 bg-slate-950 px-3 font-mono text-white" /></div>
-<button type="submit" data-testid="add-property-submit-btn" class="w-full h-11 rounded-xl bg-[#007BFF] hover:bg-blue-500 disabled:opacity-60 disabled:cursor-not-allowed font-bold text-white cursor-pointer mt-2">Save Property</button>
-</form>
-</div>`;
-} else if (m === "addFlat") {
+<div><label for="kh-prop-phone" class="block text-xs font-semibold text-slate-300 mb-1.5">Owner Contact Phone (+91)</label><input id="kh-prop-phone" type="tel" inputmode="numeric" maxlength="14" autocomplete="tel" data-kh-phone-input="true" value="+91 " placeholder="+91 9876543210" class="w-full h-11 rounded-xl border border-white/15 bg-slate-950 px-3.5 font-mono text-white outline-none focus:border-[#007BFF]" /></div>
+<div class="pt-4 border-t border-white/10 flex items-center justify-end gap-3">
+<button type="button" data-profile-back="true" data-testid="profile-subpage-cancel-btn" class="kh-profile-cancel-btn h-11 sm:h-10 px-4 rounded-xl text-sm font-semibold cursor-pointer">Cancel</button>
+<button type="submit" data-testid="add-property-submit-btn" class="kh-profile-primary-btn h-11 sm:h-10 px-5 rounded-xl bg-[#007BFF] hover:bg-blue-600 disabled:opacity-60 disabled:cursor-not-allowed text-sm font-bold text-white cursor-pointer">Save Property</button>
+</div>
+</form>`;
+}
+if (sub === "addFlat") {
 const defPropId = state.selectedPropertyId || properties[0]?.id || "";
-body = `
-<div class="w-full max-w-lg rounded-3xl border border-white/20 bg-slate-900/95 text-white shadow-2xl overflow-hidden my-auto" data-testid="add-flat-modal">
-<div class="flex items-center justify-between border-b border-white/15 bg-slate-950/80 px-5 py-4">
-<div class="flex items-center gap-2 font-bold">${iconHtml("door-open", "h-4.5 w-4.5 text-indigo-400")}<span>Add New Flat Unit (Google Sheets)</span></div>
-<button type="button" data-action="close-header-modal" aria-label="Close add flat" class="h-8 w-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer">${iconHtml("x", "h-4 w-4")}</button>
-</div>
-<form id="kh-add-flat-form" class="p-5 pb-6 space-y-3 text-sm">
+return `
+<form id="kh-add-flat-form" class="space-y-4 text-sm" data-testid="add-flat-form">
 <div id="kh-add-flat-error"></div>
-<div><label class="block text-xs text-slate-300 mb-1">Select Property *</label><select id="kh-flat-prop" data-testid="add-flat-property-select" class="w-full h-10 rounded-xl border border-white/20 bg-slate-950 px-3 text-white">${properties.map((p) => `<option value="${esc(p.id)}" ${p.id === defPropId ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</select></div>
-<div><label class="block text-xs text-slate-300 mb-1">Flat Name / Number *</label><input id="kh-flat-name" type="text" required placeholder="e.g. Flat 305" data-testid="add-flat-name-input" class="w-full h-10 rounded-xl border border-white/20 bg-slate-950 px-3 text-white" /></div>
-<button type="submit" data-testid="add-flat-submit-btn" class="w-full h-11 rounded-xl bg-indigo-600 hover:bg-indigo-500 font-bold text-white cursor-pointer mt-2">Save Flat Unit</button>
-</form>
-</div>`;
-} else if (m === "addRenter") {
+<div><label for="kh-flat-prop" class="block text-xs font-semibold text-slate-300 mb-1.5">Select Property *</label><select id="kh-flat-prop" data-testid="add-flat-property-select" class="w-full h-11 rounded-xl border border-white/15 bg-slate-950 px-3.5 text-white outline-none focus:border-[#007BFF]">${properties.length > 0 ? properties.map((p) => `<option value="${esc(p.id)}" ${p.id === defPropId ? "selected" : ""}>${esc(p.name)}</option>`).join("") : `<option value="" disabled selected>No properties available</option>`}</select></div>
+<div><label for="kh-flat-name" class="block text-xs font-semibold text-slate-300 mb-1.5">Flat Name / Number *</label><input id="kh-flat-name" type="text" required placeholder="e.g. Flat 305" data-testid="add-flat-name-input" class="w-full h-11 rounded-xl border border-white/15 bg-slate-950 px-3.5 text-white outline-none focus:border-[#007BFF]" /></div>
+<div class="pt-4 border-t border-white/10 flex items-center justify-end gap-3">
+<button type="button" data-profile-back="true" data-testid="profile-subpage-cancel-btn" class="kh-profile-cancel-btn h-11 sm:h-10 px-4 rounded-xl text-sm font-semibold cursor-pointer">Cancel</button>
+<button type="submit" data-testid="add-flat-submit-btn" ${properties.length === 0 ? "disabled" : ""} class="kh-profile-submit-indigo h-11 sm:h-10 px-5 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-sm font-bold text-white cursor-pointer">Save Flat Unit</button>
+</div>
+</form>`;
+}
+if (sub === "addRenter") {
 const today = getISTDateString();
 const vacantFlats = flats.filter((f) => isFlatVacantForRenter(f));
 const canSub = canSubmitWithUniqueId({
@@ -18608,16 +18628,11 @@ status: state.uniqueIdStatus,
 hasFlats: vacantFlats.length > 0,
 isSubmitting: state.submittingRenter,
 });
-body = `
-<div class="w-full max-w-lg rounded-3xl border border-white/20 bg-slate-900/95 text-white shadow-2xl overflow-hidden my-auto" data-testid="add-renter-modal">
-<div class="flex items-center justify-between border-b border-white/15 bg-slate-950/80 px-5 py-4">
-<div class="flex items-center gap-2 font-bold">${iconHtml("user-plus", "h-4.5 w-4.5 text-emerald-400")}<span>Add Renter to Flat (Google Sheets)</span></div>
-<button type="button" data-action="close-header-modal" aria-label="Close add renter" class="h-8 w-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer">${iconHtml("x", "h-4 w-4")}</button>
-</div>
-<form id="kh-add-renter-form" class="p-5 pb-6 space-y-3 text-sm">
+return `
+<form id="kh-add-renter-form" class="space-y-4 text-sm" data-testid="add-renter-form">
 <div>
-<label class="block text-xs text-slate-300 mb-1">Assign to Property &amp; Flat *</label>
-<select id="kh-renter-flat" class="w-full h-10 rounded-xl border border-white/20 bg-slate-950 px-3 text-white">
+<label for="kh-renter-flat" class="block text-xs font-semibold text-slate-300 mb-1.5">Assign to Property &amp; Flat *</label>
+<select id="kh-renter-flat" class="w-full h-11 rounded-xl border border-white/15 bg-slate-950 px-3.5 text-white outline-none focus:border-[#007BFF]">
 ${
 vacantFlats.length > 0
 ? vacantFlats
@@ -18630,69 +18645,68 @@ return `<option value="${esc(f.id)}">${p ? `${esc(p.name)} — ` : ""}${esc(f.fl
 }
 </select>
 </div>
-<div class="grid grid-cols-2 gap-3">
-<div><label class="block text-xs text-slate-300 mb-1">Renter Full Name *</label><input id="kh-renter-name" type="text" required placeholder="e.g. Suresh Verma" class="w-full h-10 rounded-xl border border-white/20 bg-slate-950 px-3 text-white" /></div>
-<div><label for="kh-renter-rent" class="block text-xs text-slate-300 mb-1">Rent Amount (₹) *</label><input id="kh-renter-rent" name="rentAmount" type="number" min="1" step="any" inputmode="numeric" required placeholder="e.g. 15000" data-testid="add-renter-rent-input" class="w-full h-10 rounded-xl border border-white/20 bg-slate-950 px-3 font-mono text-white" /></div>
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+<div><label for="kh-renter-name" class="block text-xs font-semibold text-slate-300 mb-1.5">Renter Full Name *</label><input id="kh-renter-name" type="text" required placeholder="e.g. Suresh Verma" class="w-full h-11 rounded-xl border border-white/15 bg-slate-950 px-3.5 text-white outline-none focus:border-[#007BFF]" /></div>
+<div><label for="kh-renter-rent" class="block text-xs font-semibold text-slate-300 mb-1.5">Rent Amount (₹) *</label><input id="kh-renter-rent" name="rentAmount" type="number" min="1" step="any" inputmode="numeric" required placeholder="e.g. 15000" data-testid="add-renter-rent-input" class="w-full h-11 rounded-xl border border-white/15 bg-slate-950 px-3.5 font-mono text-white outline-none focus:border-[#007BFF]" /></div>
 </div>
-<div class="grid grid-cols-2 gap-3">
-<div><label class="block text-xs text-slate-300 mb-1">Aadhaar Number</label><input id="kh-renter-aadhaar" type="text" inputmode="numeric" maxlength="14" autocomplete="off" placeholder="XXXX-XXXX-XXXX" class="w-full h-10 rounded-xl border border-white/20 bg-slate-950 px-3 font-mono text-white" /></div>
-<div><label class="block text-xs text-slate-300 mb-1">Move-in Date</label><input id="kh-renter-join" type="date" value="${today}" class="w-full h-10 rounded-xl border border-white/20 bg-slate-950 px-3 font-mono text-white" /></div>
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+<div><label for="kh-renter-aadhaar" class="block text-xs font-semibold text-slate-300 mb-1.5">Aadhaar Number</label><input id="kh-renter-aadhaar" type="text" inputmode="numeric" maxlength="14" autocomplete="off" placeholder="XXXX-XXXX-XXXX" class="w-full h-11 rounded-xl border border-white/15 bg-slate-950 px-3.5 font-mono text-white outline-none focus:border-[#007BFF]" /></div>
+<div><label for="kh-renter-join" class="block text-xs font-semibold text-slate-300 mb-1.5">Move-in Date</label><input id="kh-renter-join" type="date" value="${today}" class="w-full h-11 rounded-xl border border-white/15 bg-slate-950 px-3.5 font-mono text-white outline-none focus:border-[#007BFF]" /></div>
 </div>
-<div class="grid grid-cols-2 gap-3">
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
 <div>
-<label class="block text-xs leading-4 text-slate-300 mb-1.5">Rent Payment Mode</label>
-<select id="kh-renter-mode" class="w-full h-10 rounded-xl border border-white/20 bg-slate-950 px-3 text-white">
+<label for="kh-renter-mode" class="block text-xs font-semibold text-slate-300 mb-1.5">Rent Payment Mode</label>
+<select id="kh-renter-mode" class="w-full h-11 rounded-xl border border-white/15 bg-slate-950 px-3.5 text-white outline-none focus:border-[#007BFF]">
 <option value="Advance">Advance</option>
 <option value="Rent in Arrears">Rent in Arrears</option>
 </select>
 </div>
 <div class="relative">
-<label for="renter-unique-id" class="block text-xs leading-4 text-slate-300 mb-1.5">Unique ID *</label>
-<input id="renter-unique-id" name="uniqueId" type="text" inputmode="numeric" autocomplete="off" required value="${esc(state.addRenterUniqueId)}" placeholder="Enter Unique ID digits" data-testid="add-renter-unique-id-input" class="w-full h-10 rounded-xl border bg-slate-950 pl-3 pr-10 font-mono text-white outline-none transition-colors border-white/20" />
-<span id="kh-uid-badge" class="pointer-events-none absolute right-3 top-[22px] h-10 flex items-center justify-center text-sm leading-none"></span>
+<label for="renter-unique-id" class="block text-xs font-semibold text-slate-300 mb-1.5">Unique ID *</label>
+<input id="renter-unique-id" name="uniqueId" type="text" inputmode="numeric" autocomplete="off" required value="${esc(state.addRenterUniqueId)}" placeholder="Enter Unique ID digits" data-testid="add-renter-unique-id-input" class="w-full h-11 rounded-xl border bg-slate-950 pl-3.5 pr-10 font-mono text-white outline-none transition-colors border-white/20" />
+<span id="kh-uid-badge" class="pointer-events-none absolute right-3 top-[24px] h-11 flex items-center justify-center text-sm leading-none"></span>
 </div>
 </div>
 <div class="space-y-1.5">
 <div id="kh-uid-feedback-slot"></div>
 <p data-testid="unique-id-helper-note" class="text-[11px] leading-relaxed text-slate-400">${esc(UNIQUE_ID_HELPER_NOTE)}</p>
 </div>
-<div class="grid grid-cols-1 sm:grid-cols-3 gap-3" data-testid="add-renter-utility-rates">
-<div><label for="kh-renter-elec-rate" class="block text-xs text-slate-300 mb-1">Electricity Rate / Unit (₹) *</label><input id="kh-renter-elec-rate" name="electricityFixedRate" type="number" min="0.01" step="any" inputmode="decimal" required placeholder="e.g. 10" data-testid="add-renter-elec-rate-input" class="w-full h-10 rounded-xl border border-white/20 bg-slate-950 px-3 font-mono text-white" /></div>
-<div><label for="kh-renter-png-rate" class="block text-xs text-slate-300 mb-1">PNG Rate / Unit (₹)</label><input id="kh-renter-png-rate" name="pngFixedRate" type="number" min="0" step="any" inputmode="decimal" placeholder="e.g. 50" data-testid="add-renter-png-rate-input" class="w-full h-10 rounded-xl border border-white/20 bg-slate-950 px-3 font-mono text-white" /></div>
-<div><label for="kh-renter-water-rate" class="block text-xs text-slate-300 mb-1">Water Rate / Unit (₹)</label><input id="kh-renter-water-rate" name="waterFixedRate" type="number" min="0" step="any" inputmode="decimal" placeholder="e.g. 30" data-testid="add-renter-water-rate-input" class="w-full h-10 rounded-xl border border-white/20 bg-slate-950 px-3 font-mono text-white" /></div>
+<div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5" data-testid="add-renter-utility-rates">
+<div><label for="kh-renter-elec-rate" class="block text-xs font-semibold text-slate-300 mb-1.5">Electricity Rate / Unit (₹) *</label><input id="kh-renter-elec-rate" name="electricityFixedRate" type="number" min="0.01" step="any" inputmode="decimal" required placeholder="e.g. 10" data-testid="add-renter-elec-rate-input" class="w-full h-11 rounded-xl border border-white/15 bg-slate-950 px-3.5 font-mono text-white outline-none focus:border-[#007BFF]" /></div>
+<div><label for="kh-renter-png-rate" class="block text-xs font-semibold text-slate-300 mb-1.5">PNG Rate / Unit (₹)</label><input id="kh-renter-png-rate" name="pngFixedRate" type="number" min="0" step="any" inputmode="decimal" placeholder="e.g. 50" data-testid="add-renter-png-rate-input" class="w-full h-11 rounded-xl border border-white/15 bg-slate-950 px-3.5 font-mono text-white outline-none focus:border-[#007BFF]" /></div>
+<div><label for="kh-renter-water-rate" class="block text-xs font-semibold text-slate-300 mb-1.5">Water Rate / Unit (₹)</label><input id="kh-renter-water-rate" name="waterFixedRate" type="number" min="0" step="any" inputmode="decimal" placeholder="e.g. 30" data-testid="add-renter-water-rate-input" class="w-full h-11 rounded-xl border border-white/15 bg-slate-950 px-3.5 font-mono text-white outline-none focus:border-[#007BFF]" /></div>
 </div>
-<button id="kh-add-renter-submit" type="submit" data-testid="add-renter-submit-btn" ${canSub ? "" : "disabled"} class="w-full h-11 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-45 disabled:cursor-not-allowed font-bold text-white cursor-pointer mt-2 transition-opacity">${state.submittingRenter ? "Saving to Google Sheets..." : "Save Renter to Flat"}</button>
-</form>
-</div>`;
-} else if (m === "editProperty") {
+<div class="pt-4 border-t border-white/10 flex items-center justify-end gap-3">
+<button type="button" data-profile-back="true" data-testid="profile-subpage-cancel-btn" class="kh-profile-cancel-btn h-11 sm:h-10 px-4 rounded-xl text-sm font-semibold cursor-pointer">Cancel</button>
+<button id="kh-add-renter-submit" type="submit" data-testid="add-renter-submit-btn" ${canSub ? "" : "disabled"} class="kh-profile-submit-emerald h-11 sm:h-10 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-45 disabled:cursor-not-allowed text-sm font-bold text-white cursor-pointer transition-opacity">${state.submittingRenter ? "Saving to Google Sheets..." : "Save Renter to Flat"}</button>
+</div>
+</form>`;
+}
 const targetProp = properties.find((p) => p.id === (state.editPropSelectedId || state.selectedPropertyId)) || properties[0];
-body = `
-<div class="w-full max-w-lg rounded-3xl border border-white/20 bg-slate-900/95 text-white shadow-2xl overflow-hidden my-auto" data-testid="edit-property-modal">
-<div class="flex items-center justify-between border-b border-white/15 bg-slate-950/80 px-5 py-4">
-<div class="flex items-center gap-2 font-bold">${iconHtml("pencil", "h-4.5 w-4.5 text-amber-400")}<span>Edit Property Details (Google Sheets)</span></div>
-<button type="button" data-action="close-header-modal" aria-label="Close edit property" class="h-8 w-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer">${iconHtml("x", "h-4 w-4")}</button>
-</div>
-<form id="kh-edit-prop-form" class="p-5 pb-6 space-y-3 text-sm">
+return `
+<form id="kh-edit-prop-form" class="space-y-4 text-sm" data-testid="edit-property-form">
 <div id="kh-edit-prop-error"></div>
 <div>
-<label class="block text-xs text-slate-300 mb-1">Select Property to Edit *</label>
-<select id="kh-edit-prop-select" class="w-full h-10 rounded-xl border border-white/20 bg-slate-950 px-3 text-white">
-${properties.map((p) => `<option value="${esc(p.id)}" ${targetProp?.id === p.id ? "selected" : ""}>${esc(p.name)}</option>`).join("")}
+<label for="kh-edit-prop-select" class="block text-xs font-semibold text-slate-300 mb-1.5">Select Property to Edit *</label>
+<select id="kh-edit-prop-select" class="w-full h-11 rounded-xl border border-white/15 bg-slate-950 px-3.5 text-white outline-none focus:border-[#007BFF]">
+${properties.length > 0 ? properties.map((p) => `<option value="${esc(p.id)}" ${targetProp?.id === p.id ? "selected" : ""}>${esc(p.name)}</option>`).join("") : `<option value="" disabled selected>No properties available</option>`}
 </select>
 </div>
-<div><label class="block text-xs text-slate-300 mb-1">Property Name *</label><input id="kh-edit-prop-name" type="text" required value="${esc(targetProp?.name || "")}" class="w-full h-10 rounded-xl border border-white/20 bg-slate-950 px-3 text-white" /></div>
-<div><label class="block text-xs text-slate-300 mb-1">Full Address</label><input id="kh-edit-prop-addr" type="text" value="${esc(targetProp?.address || "")}" class="w-full h-10 rounded-xl border border-white/20 bg-slate-950 px-3 text-white" /></div>
-<div class="grid grid-cols-2 gap-3">
-<div><label class="block text-xs text-slate-300 mb-1">Owner UPI ID</label><input id="kh-edit-prop-upi" type="text" value="${esc(targetProp?.upiId || "")}" class="w-full h-10 rounded-xl border border-white/20 bg-slate-950 px-3 font-mono text-white" /></div>
-<div><label class="block text-xs text-slate-300 mb-1">Owner UPI Name</label><input id="kh-edit-prop-upiname" type="text" value="${esc(targetProp?.upiDisplayName || "")}" class="w-full h-10 rounded-xl border border-white/20 bg-slate-950 px-3 text-white" /></div>
+<div><label for="kh-edit-prop-name" class="block text-xs font-semibold text-slate-300 mb-1.5">Property Name *</label><input id="kh-edit-prop-name" type="text" required value="${esc(targetProp?.name || "")}" class="w-full h-11 rounded-xl border border-white/15 bg-slate-950 px-3.5 text-white outline-none focus:border-[#007BFF]" /></div>
+<div><label for="kh-edit-prop-addr" class="block text-xs font-semibold text-slate-300 mb-1.5">Full Address</label><input id="kh-edit-prop-addr" type="text" value="${esc(targetProp?.address || "")}" class="w-full h-11 rounded-xl border border-white/15 bg-slate-950 px-3.5 text-white outline-none focus:border-[#007BFF]" /></div>
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+<div><label for="kh-edit-prop-upi" class="block text-xs font-semibold text-slate-300 mb-1.5">Owner UPI ID</label><input id="kh-edit-prop-upi" type="text" value="${esc(targetProp?.upiId || "")}" class="w-full h-11 rounded-xl border border-white/15 bg-slate-950 px-3.5 font-mono text-white outline-none focus:border-[#007BFF]" /></div>
+<div><label for="kh-edit-prop-upiname" class="block text-xs font-semibold text-slate-300 mb-1.5">Owner UPI Name</label><input id="kh-edit-prop-upiname" type="text" value="${esc(targetProp?.upiDisplayName || "")}" class="w-full h-11 rounded-xl border border-white/15 bg-slate-950 px-3.5 text-white outline-none focus:border-[#007BFF]" /></div>
 </div>
-<div><label class="block text-xs text-slate-300 mb-1">Owner Phone (+91)</label><input id="kh-edit-prop-phone" type="tel" inputmode="numeric" maxlength="14" autocomplete="tel" data-kh-phone-input="true" value="${esc(formatIndianPhoneDisplay(targetProp?.ownerPhone || ""))}" placeholder="+91 9876543210" class="w-full h-10 rounded-xl border border-white/20 bg-slate-950 px-3 font-mono text-white" /></div>
-<button type="submit" ${properties.length === 0 ? "disabled" : ""} class="w-full h-11 rounded-xl bg-amber-600 hover:bg-amber-500 disabled:opacity-50 font-bold text-white cursor-pointer mt-2">Save Property Changes</button>
-</form>
-</div>`;
+<div><label for="kh-edit-prop-phone" class="block text-xs font-semibold text-slate-300 mb-1.5">Owner Phone (+91)</label><input id="kh-edit-prop-phone" type="tel" inputmode="numeric" maxlength="14" autocomplete="tel" data-kh-phone-input="true" value="${esc(formatIndianPhoneDisplay(targetProp?.ownerPhone || ""))}" placeholder="+91 9876543210" class="w-full h-11 rounded-xl border border-white/15 bg-slate-950 px-3.5 font-mono text-white outline-none focus:border-[#007BFF]" /></div>
+<div class="pt-4 border-t border-white/10 flex items-center justify-end gap-3">
+<button type="button" data-profile-back="true" data-testid="profile-subpage-cancel-btn" class="kh-profile-cancel-btn h-11 sm:h-10 px-4 rounded-xl text-sm font-semibold cursor-pointer">Cancel</button>
+<button type="submit" ${properties.length === 0 ? "disabled" : ""} data-testid="edit-property-submit-btn" class="kh-profile-submit-amber h-11 sm:h-10 px-5 rounded-xl bg-amber-600 hover:bg-amber-500 disabled:opacity-50 text-sm font-bold text-white cursor-pointer">Save Property Changes</button>
+</div>
+</form>`;
 }
-if (!body) return "";
-return `<div class="kh-header-modal-backdrop fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-slate-950/80 backdrop-blur-md p-4 pb-28 sm:pb-4 overflow-y-auto" role="dialog" aria-modal="true">${body}</div>`;
+function renderHeaderModals() {
+return "";
 }
 function renderSettingsTabContent(tab, opts = {}) {
 const fromProfile = Boolean(opts.fromProfile);
@@ -18840,24 +18854,7 @@ ${fromProfile ? `<div class="flex justify-end pt-3 border-t border-white/10"><bu
 </div>`;
 }
 function renderSettingsModal() {
-if (!state.settingsOpen) return "";
-const tabs = [
-["createUser", "Create User ID", "user-plus"],
-["registerUser", "Register User", "users"],
-["backgroundPhoto", "Background Photo", "image"],
-["deleteCenter", "Delete Center", "trash-2"],
-];
-const tab = tabs.some(([k]) => k === state.settingsTab) ? state.settingsTab : "createUser";
-const content = renderSettingsTabContent(tab, { fromProfile: false });
-return `
-<div role="region" aria-label="KirayaHub Settings" data-testid="settings-modal" class="kh-inline-panel-section w-full">
-<div class="kh-inline-panel-card w-full bg-slate-900 text-white overflow-hidden">
-<div id="kh-settings-tabs-bar" class="flex items-center gap-1.5 overflow-x-auto border-b border-white/15 bg-slate-950/50 px-3.5 sm:px-4 py-2.5 shrink-0">
-${tabs.map(([k, lbl, ic]) => `<button type="button" data-settings-tab="${k}" data-testid="settings-tab-${k}" class="shrink-0 inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition cursor-pointer ${tab === k ? "bg-[#007BFF] text-white shadow-md shadow-blue-600/30" : "bg-white/5 text-slate-300 hover:bg-white/15 hover:text-white"}">${iconHtml(ic, "h-4 w-4")}<span>${lbl}</span></button>`).join("")}
-</div>
-<div class="kh-inline-panel-body p-3.5 sm:p-6 pb-28 sm:pb-8">${content}</div>
-</div>
-</div>`;
+return "";
 }
 function renderInlineProfileSection() {
 if (!state.profileOpen || !state.session) return "";
@@ -18911,6 +18908,19 @@ ${iconHtml("chevron-right", "kh-profile-row-chevron h-4 w-4 shrink-0")}
 </div>
 </div>`).join("")}
 </div>
+<div class="kh-profile-menu-card flex flex-col" data-testid="profile-section-add-management">
+<div class="kh-profile-menu-heading px-5 pt-4 pb-2.5 text-[11px] font-bold uppercase tracking-[0.09em]">${esc(PROFILE_ADD_PROPERTY_SECTION.heading)}</div>
+<div class="kh-profile-add-grid grid grid-cols-1 sm:grid-cols-2">
+${PROFILE_ADD_PROPERTY_SECTION.items.map((item) => `
+<button type="button" data-profile-subpage="${esc(item.key)}" data-testid="profile-menu-item-${esc(item.key)}" class="kh-profile-menu-row w-full min-h-[54px] px-5 py-3 flex items-center gap-3.5 text-left transition-colors cursor-pointer">
+<span class="h-9 w-9 rounded-xl ${item.bgClass} flex items-center justify-center shrink-0">
+${iconHtml(item.icon, `h-[18px] w-[18px] ${item.iconClass}`)}
+</span>
+<span class="flex-1 text-sm font-semibold truncate">${esc(item.label)}</span>
+${iconHtml("chevron-right", "kh-profile-row-chevron h-4 w-4 shrink-0")}
+</button>`).join("")}
+</div>
+</div>
 <div class="pt-2 flex justify-center">
 <button type="button" data-action="logout" data-testid="profile-btn-logout" class="kh-profile-logout-solid h-11 px-7 rounded-xl text-sm font-bold inline-flex items-center justify-center gap-2 shadow-sm transition-colors cursor-pointer">
 ${iconHtml("log-out", "h-4 w-4")}
@@ -18925,7 +18935,9 @@ ${iconHtml("log-out", "h-4 w-4")}
 const subTitle = getProfileSubPageTitle(sub);
 const wideSub = sub === "registerUser" || sub === "deleteCenter";
 let subBody = "";
-if (sub === "personalDetails") {
+if (sub === "addProperty" || sub === "addFlat" || sub === "addRenter" || sub === "editProperty") {
+subBody = renderAddManagementSubPageBody(sub);
+} else if (sub === "personalDetails") {
 const draft = state.profilePersonalDraft || {
 name: info.name,
 username: info.username,
@@ -20528,6 +20540,29 @@ box.innerHTML = `<img src="${url}" alt="UPI QR Code" class="h-44 w-44 object-con
 } catch {}
 }
 }
+function isAddRenterFormActive() {
+return Boolean((state.profileOpen && state.profileSubPage === "addRenter") || state.headerModal === "addRenter");
+}
+function syncAddRenterFirebaseUsersBackground() {
+if (!getFirebaseDb()) return;
+fetchFirebaseUsers(state.users)
+.then((liveUsers) => {
+if (Array.isArray(liveUsers) && liveUsers.length > 0) {
+const merged = new Map();
+for (const u of [...liveUsers, ...(state.users || [])]) {
+if (u && u.id) merged.set(u.id, u);
+}
+state.users = Array.from(merged.values());
+if (isAddRenterFormActive()) {
+const aadhaarEl = document.getElementById("kh-renter-aadhaar");
+if (aadhaarEl && normalizeAadhaarDigits(aadhaarEl.value).length === 12 && !state.addRenterAadhaarMatched) {
+handleAddRenterAadhaarInput(aadhaarEl.value);
+}
+}
+}
+})
+.catch(() => {});
+}
 function updateUniqueIdUI() {
 const input = document.getElementById("renter-unique-id");
 const badge = document.getElementById("kh-uid-badge");
@@ -20640,7 +20675,7 @@ updateUniqueIdUI();
 }
 lookupRenterByAadhaarInSheets(digits)
 .then((res) => {
-if (state.aadhaarLookupReqSeq !== lookupSeq || state.headerModal !== "addRenter") return;
+if (state.aadhaarLookupReqSeq !== lookupSeq || !isAddRenterFormActive()) return;
 const latestEl = document.getElementById("kh-renter-aadhaar");
 if (!latestEl || normalizeAadhaarDigits(latestEl.value) !== digits) return;
 if (res.ok && res.found && res.match && res.match.uniqueId) {
@@ -20975,7 +21010,7 @@ ${renderAccountBlockedModal()}
 <div id="kh-private-chat-host"></div>
 <div id="kh-toast-host"></div>
 </div>`;
-if (addRenterSnap && document.getElementById("kh-add-renter-form") && state.headerModal === "addRenter") {
+if (addRenterSnap && document.getElementById("kh-add-renter-form") && isAddRenterFormActive()) {
 for (const [id, val] of Object.entries(addRenterSnap)) {
 const el = document.getElementById(id);
 if (el && "value" in el) el.value = val;
@@ -21143,7 +21178,7 @@ apCurrentLeft = adminPanelTabsBar.scrollLeft;
 apTargetLeft = apCurrentLeft;
 });
 }
-if (state.headerModal === "addRenter") updateUniqueIdUI();
+if (isAddRenterFormActive()) updateUniqueIdUI();
 bindHistoryTableScrollbar();
 reapplyActiveButtonLoaders();
 }
@@ -21557,31 +21592,22 @@ if (state.headerModal) loadAdminPanelSheetData("all", state.adminPanel.sheetLoad
 renderApp();
 return;
 }
-if (navKey === "add") {
-state.settingsOpen = false;
-const addOpen = ["addNew", "addProperty", "addFlat", "addRenter", "editProperty"].includes(state.headerModal || "");
-state.headerModal = addOpen ? null : "addNew";
-renderApp();
 return;
 }
-if (navKey === "settings") {
-state.headerModal = null;
-state.settingsOpen = !state.settingsOpen;
-if (state.settingsOpen) {
-state.draftBgUrl = state.backgroundConfig.imageUrl;
-state.draftBgName = state.backgroundConfig.fileName;
-}
-renderApp();
-return;
-}
-return;
-}
-// Open header modal (redirect legacy profile modal trigger to inline Profile & Settings)
+// Open header modal (redirect profile and add actions inline into Profile & Settings)
 const openModalBtn = target.closest("[data-open-modal]");
 if (openModalBtn) {
 const modal = openModalBtn.getAttribute("data-open-modal");
 if (modal === "profile") {
 applyProfileNavOpen(state);
+renderApp();
+return;
+}
+if (modal === "addProperty" || modal === "addFlat" || modal === "addRenter" || modal === "editProperty") {
+state.headerModal = null;
+state.settingsOpen = false;
+applyProfileSubPageOpen(state, modal);
+if (modal === "addRenter") syncAddRenterFirebaseUsersBackground();
 renderApp();
 return;
 }
@@ -21594,31 +21620,6 @@ state.profilePanel = null;
 state.profileFormError = null;
 state.profileNameDraft = null;
 state.profilePersonalDraft = null;
-if (modal === "addRenter") {
-state.addRenterUniqueId = "";
-state.addRenterAadhaarMatched = null;
-state.uniqueIdStatus = "idle";
-state.uniqueIdFeedback = "";
-if (getFirebaseDb()) {
-fetchFirebaseUsers(state.users)
-.then((liveUsers) => {
-if (Array.isArray(liveUsers) && liveUsers.length > 0) {
-const merged = new Map();
-for (const u of [...liveUsers, ...(state.users || [])]) {
-if (u && u.id) merged.set(u.id, u);
-}
-state.users = Array.from(merged.values());
-if (state.headerModal === "addRenter") {
-const aadhaarEl = document.getElementById("kh-renter-aadhaar");
-if (aadhaarEl && normalizeAadhaarDigits(aadhaarEl.value).length === 12 && !state.addRenterAadhaarMatched) {
-handleAddRenterAadhaarInput(aadhaarEl.value);
-}
-}
-}
-})
-.catch(() => {});
-}
-}
 if (modal === "notifications") {
 loadAdminPanelSheetData("all", state.adminPanel.sheetLoadedOnce).catch(() => {});
 }
@@ -23092,6 +23093,7 @@ const profSubBtn = target.closest("[data-profile-subpage]");
 if (profSubBtn) {
 const nextSub = profSubBtn.getAttribute("data-profile-subpage") || "";
 applyProfileSubPageOpen(state, nextSub);
+if (nextSub === "addRenter") syncAddRenterFirebaseUsersBackground();
 renderApp();
 return;
 }
@@ -23370,7 +23372,7 @@ return;
 const actionEl = target.closest("[data-action]");
 if (!actionEl) return;
 const action = actionEl.getAttribute("data-action");
-if (action === "brand-home" || action === "back-to-flats") {
+if (action === "back-to-flats") {
 state.selectedFlatId = null;
 state.headerModal = null;
 state.settingsOpen = false;
@@ -27331,6 +27333,7 @@ try {
 await submitFormDataToAppsScript(buildPropertyFormData(prop));
 form.reset();
 state.headerModal = null;
+if (state.profileOpen) applyProfileBackNavigation(state);
 state.selectedPropertyId = prop.id;
 state.workspace = {
 ...state.workspace,
@@ -27380,6 +27383,7 @@ try {
 await submitFormDataToAppsScript(buildPropertyFormData(updated));
 form.reset();
 state.headerModal = null;
+if (state.profileOpen) applyProfileBackNavigation(state);
 state.workspace = {
 ...state.workspace,
 properties: state.workspace.properties.map((p) => (p.id === updated.id ? updated : p)),
@@ -27449,6 +27453,7 @@ try {
 await submitFormDataToAppsScript(buildFlatFormData(newFlat));
 form.reset();
 state.headerModal = null;
+if (state.profileOpen) applyProfileBackNavigation(state);
 state.selectedPropertyId = pid;
 state.workspace = {
 ...state.workspace,
@@ -27635,6 +27640,7 @@ recordId: newActiveHistoryId,
 );
 form.reset();
 state.headerModal = null;
+if (state.profileOpen) applyProfileBackNavigation(state);
 state.addRenterUniqueId = "";
 state.addRenterAadhaarMatched = null;
 state.uniqueIdStatus = "idle";
