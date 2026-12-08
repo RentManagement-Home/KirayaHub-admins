@@ -18122,7 +18122,7 @@ state.selectedPropertyId &&
 ) {
 state.selectedPropertyId = null;
 }
-const pnl = computePortfolioPnL(state.workspace.bills, state.workspace.expenses, state.workspace.flats, state.selectedPropertyId);
+const pnl = computePortfolioPnL(state.workspace.bills, state.workspace.expenses, state.workspace.flats, state.selectedPropertyId, state.adminPanel.maintenanceExpenses || []);
 const activeFlat = state.selectedFlatId
 ? state.workspace.flats.find((f) => f.id === state.selectedFlatId) || null
 : null;
@@ -18182,6 +18182,9 @@ ${renderGlobalSearchProfileModal()}
 ${renderReceiptModal()}
 ${renderPhotoZoomModal()}
 ${renderUtrRejectModal()}
+${renderMediaRejectModal()}
+${renderNotifEditModal(sortedProps, state.workspace.flats)}
+${renderTicketResolveModal()}
 ${renderHistoryImagePreviewModal()}
 ${renderDeleteBillConfirmModal()}
 ${renderSessionConflictModal()}
