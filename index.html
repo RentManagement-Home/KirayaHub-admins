@@ -3024,6 +3024,9 @@ const units = Math.max(0, roundMoney(safeCurr - safePrev));
 const charge = roundMoney(units * safeRate + safeAdd);
 return { units, charge };
 }
+function computeUtilityCharge(prevReading, currentReading, ratePerUnit, additionalCharge) {
+return computeMeterCharge(prevReading, currentReading, ratePerUnit, additionalCharge);
+}
 function computeBillTotals(input) {
 const baseRent = Math.max(0, roundMoney(Number(input.baseRent) || 0));
 const electricity = computeMeterCharge(
@@ -3296,22 +3299,58 @@ deepFreeze(child);
 }
 return obj;
 }
-function createImmutableBillSnapshot(rawBill) {
+function isForbiddenSnapshotOrJsonKey(key) {
+const raw = String(key || "").trim().toLowerCase();
+if (!raw) return true;
+const norm = raw.replace(/[^a-z0-9]/g, "");
+if (raw === "snapshot" || raw.startsWith("snapshot_") || norm === "snapshot" || norm.startsWith("snapshot")) {
+return true;
+}
+if (norm === "payloadjson") return true;
+return false;
+}
+function isRawJsonStringValue(value) {
+if (typeof value !== "string") return false;
+const s = value.trim();
+if (s.length < 2) return false;
+const first = s[0];
+const last = s[s.length - 1];
+if (!((first === "{" && last === "}") || (first === "[" && last === "]"))) return false;
+try {
+const parsed = JSON.parse(s);
+return parsed !== null && typeof parsed === "object";
+} catch {
+return false;
+}
+}
+function sanitizeBillScalarForSheet(value) {
+if (value === undefined || value === null) return "";
+if (typeof value === "number") return Number.isFinite(value) ? value : 0;
+if (typeof value === "boolean") return value;
+if (typeof value === "object") return "";
+const str = String(value);
+if (isRawJsonStringValue(str)) return "";
+return str;
+}
+function stripBillSnapshotFields(rawBill) {
+if (!rawBill || typeof rawBill !== "object") return {};
 const core = deepClonePlain(rawBill);
-delete core.snapshot;
+for (const key of Object.keys(core)) {
+if (isForbiddenSnapshotOrJsonKey(key)) {
+delete core[key];
+}
+}
+return core;
+}
+function createImmutableBillSnapshot(rawBill) {
+const core = stripBillSnapshotFields(rawBill);
 core.locked = true;
-const snapshotCopy = deepClonePlain(core);
-const fullRecord = {
-...deepClonePlain(core),
-locked: true,
-snapshot: snapshotCopy,
-};
-return deepFreeze(fullRecord);
+return deepFreeze(core);
 }
 function getImmutableReceiptData(bill) {
 if (!bill || typeof bill !== "object") return bill;
-const source = bill.snapshot && typeof bill.snapshot === "object" ? bill.snapshot : bill;
-const cloned = deepClonePlain(source);
+const source = bill.snapshot && typeof bill.snapshot === "object" ? { ...bill, ...bill.snapshot } : bill;
+const cloned = stripBillSnapshotFields(source);
 cloned.locked = true;
 return deepFreeze(cloned);
 }
@@ -8599,24 +8638,47 @@ appendFormField(fd, "archivedAadhaarBackUrl", safeRemoteUrl(archived.aadhaarBack
 }
 return fd;
 }
-function buildBillFormData({ bill, flat = null, files = {}, isEdit = false }) {
+function buildBillFormData({ bill, flat = null, files = {}, isEdit = false, changedFields = null, installmentsChanged = false }) {
 const fd = new FormData();
 appendFormField(fd, "formType", "Bills");
 appendFormField(fd, "folderId", GOOGLE_DRIVE_FOLDER_ID);
 if (isEdit) {
 appendFormField(fd, "allowEdit", "true");
 appendFormField(fd, "isEdit", "true");
+appendFormField(fd, "directRowUpdate", "true");
 }
-appendFormField(fd, "id", bill.id);
-appendFormField(fd, "propertyId", bill.propertyId || "");
-appendFormField(fd, "propertyName", bill.propertyName || "");
-appendFormField(fd, "flatId", bill.flatId || "");
-appendFormField(fd, "flatName", bill.flatName || "");
-appendFormField(fd, "renterId", bill.renterId || "");
-appendFormField(fd, "renterName", bill.renterName || "");
-appendFormField(fd, "billingMonth", bill.billingMonth || "");
-appendFormField(fd, "billingMonthKey", bill.billingMonthKey || "");
-appendFormField(fd, "billingDate", bill.billingDate || "");
+appendFormField(fd, "id", sanitizeBillScalarForSheet(bill.id));
+appendFormField(fd, "flatId", sanitizeBillScalarForSheet(bill.flatId || ""));
+if (isEdit && changedFields && typeof changedFields === "object") {
+for (const [colKey, colVal] of Object.entries(changedFields)) {
+if (isForbiddenSnapshotOrJsonKey(colKey)) continue;
+const normKey = String(colKey).toLowerCase().replace(/[^a-z0-9]/g, "");
+if (normKey === "id" || normKey === "locked" || normKey === "updatedat") continue;
+const cleanScalar = sanitizeBillScalarForSheet(colVal);
+appendFormField(fd, colKey, cleanScalar);
+}
+if (installmentsChanged) {
+appendFormField(fd, "installmentsChanged", "true");
+const insts = Array.isArray(bill.installments) ? bill.installments : [];
+appendFormField(fd, "installment_count", insts.length);
+insts.forEach((inst, idx) => {
+appendFormField(fd, `installment_${idx}_id`, sanitizeBillScalarForSheet(inst.id || `inst_${bill.id}_${idx}`));
+appendFormField(fd, `installment_${idx}_amount`, Number(inst.amount) || 0);
+appendFormField(fd, `installment_${idx}_mode`, sanitizeBillScalarForSheet(inst.mode || "UPI"));
+appendFormField(fd, `installment_${idx}_date`, sanitizeBillScalarForSheet(inst.date || ""));
+appendFormField(fd, `installment_${idx}_note`, sanitizeBillScalarForSheet(inst.note || ""));
+});
+}
+return fd;
+}
+appendFormField(fd, "propertyId", sanitizeBillScalarForSheet(bill.propertyId || ""));
+appendFormField(fd, "propertyName", sanitizeBillScalarForSheet(bill.propertyName || ""));
+appendFormField(fd, "flatName", sanitizeBillScalarForSheet(bill.flatName || ""));
+appendFormField(fd, "renterId", sanitizeBillScalarForSheet(bill.renterId || ""));
+appendFormField(fd, "renterName", sanitizeBillScalarForSheet(bill.renterName || ""));
+appendFormField(fd, "billingMonth", sanitizeBillScalarForSheet(bill.billingMonth || ""));
+appendFormField(fd, "billingMonthKey", sanitizeBillScalarForSheet(bill.billingMonthKey || ""));
+appendFormField(fd, "billingDate", sanitizeBillScalarForSheet(bill.billingDate || ""));
 appendFormField(fd, "baseRent", Number(bill.baseRent) || 0);
 const elec = bill.electricity || {};
 appendFormField(fd, "elecPrev", Number(elec.prevReading) || 0);
@@ -8647,24 +8709,24 @@ appendFormField(fd, "waterPhotoUrl", safeRemoteUrl(water.photoUrl));
 appendFormField(fd, "waterPhotoDriveLink", safeRemoteUrl(water.driveLink || water.photoUrl));
 appendFormField(fd, "paymentProofUrl", safeRemoteUrl(bill.paymentProofUrl));
 appendFormField(fd, "paymentProofDriveLink", safeRemoteUrl(bill.paymentProofDriveLink || bill.paymentProofUrl));
-appendFormField(fd, "customChargeName", bill.customChargeName || "");
-appendFormField(fd, "customChargeType", bill.customChargeType || "add");
+appendFormField(fd, "customChargeName", sanitizeBillScalarForSheet(bill.customChargeName || ""));
+appendFormField(fd, "customChargeType", sanitizeBillScalarForSheet(bill.customChargeType || "add"));
 appendFormField(fd, "customChargeAmount", Number(bill.customChargeAmount) || 0);
 appendFormField(fd, "lateFeeAmount", Number(bill.lateFeeAmount) || 0);
 appendFormField(fd, "netAdditional", Number(bill.netAdditional) || 0);
-appendFormField(fd, "carryForwardType", bill.carryForwardType || "pending_due");
+appendFormField(fd, "carryForwardType", sanitizeBillScalarForSheet(bill.carryForwardType || "pending_due"));
 appendFormField(fd, "carryForwardAmount", Number(bill.carryForwardAmount) || 0);
 appendFormField(fd, "grandTotalBilled", Number(bill.grandTotalBilled) || 0);
 appendFormField(fd, "totalAmountPaid", Number(bill.totalAmountPaid) || 0);
 appendFormField(fd, "closingBalance", Number(bill.closingBalance) || 0);
-appendFormField(fd, "status", bill.status || "Due");
-appendFormField(fd, "paymentMode", bill.paymentMode || "UPI");
-appendFormField(fd, "paymentDate", bill.paymentDate || "");
-appendFormField(fd, "notes", bill.notes || "");
-appendFormField(fd, "upiId", bill.upiId || "");
-appendFormField(fd, "upiDisplayName", bill.upiDisplayName || "");
-appendFormField(fd, "ownerPhone", bill.ownerPhone || "");
-appendFormField(fd, "createdAtMs", bill.createdAtMs || Date.now());
+appendFormField(fd, "status", sanitizeBillScalarForSheet(bill.status || "Due"));
+appendFormField(fd, "paymentMode", sanitizeBillScalarForSheet(bill.paymentMode || "UPI"));
+appendFormField(fd, "paymentDate", sanitizeBillScalarForSheet(bill.paymentDate || ""));
+appendFormField(fd, "notes", sanitizeBillScalarForSheet(bill.notes || ""));
+appendFormField(fd, "upiId", sanitizeBillScalarForSheet(bill.upiId || ""));
+appendFormField(fd, "upiDisplayName", sanitizeBillScalarForSheet(bill.upiDisplayName || ""));
+appendFormField(fd, "ownerPhone", sanitizeBillScalarForSheet(bill.ownerPhone || ""));
+appendFormField(fd, "createdAtMs", Number(bill.createdAtMs) || Date.now());
 appendFormField(fd, "locked", "true");
 if (!isEdit) {
 appendFormField(fd, "electricityFixedRate", Number(flat?.electricityFixedRate ?? elec.ratePerUnit) || 0);
@@ -8674,11 +8736,11 @@ appendFormField(fd, "waterFixedRate", Number(flat?.waterFixedRate ?? water.rateP
 const insts = Array.isArray(bill.installments) ? bill.installments : [];
 appendFormField(fd, "installment_count", insts.length);
 insts.forEach((inst, idx) => {
-appendFormField(fd, `installment_${idx}_id`, inst.id || `inst_${bill.id}_${idx}`);
+appendFormField(fd, `installment_${idx}_id`, sanitizeBillScalarForSheet(inst.id || `inst_${bill.id}_${idx}`));
 appendFormField(fd, `installment_${idx}_amount`, Number(inst.amount) || 0);
-appendFormField(fd, `installment_${idx}_mode`, inst.mode || "UPI");
-appendFormField(fd, `installment_${idx}_date`, inst.date || "");
-appendFormField(fd, `installment_${idx}_note`, inst.note || "");
+appendFormField(fd, `installment_${idx}_mode`, sanitizeBillScalarForSheet(inst.mode || "UPI"));
+appendFormField(fd, `installment_${idx}_date`, sanitizeBillScalarForSheet(inst.date || ""));
+appendFormField(fd, `installment_${idx}_note`, sanitizeBillScalarForSheet(inst.note || ""));
 });
 return fd;
 }
@@ -14159,10 +14221,11 @@ const carryTypeChanged =
 Boolean(touched.carryType) ||
 Boolean(draft.carryAmountEdited) ||
 String(draft.carryType || "pending_due") !== String(orig.carryForwardType || "pending_due");
+const isDiscountType = (val) => val === "discount" || val === "deduct";
 const nextCustomName = customNameChanged ? String(draft.customChargeName || "") : String(orig.customChargeName || "");
 const nextCustomType = customTypeChanged
-? (draft.customChargeType === "deduct" ? "deduct" : "add")
-: (orig.customChargeType === "deduct" ? "deduct" : "add");
+? (isDiscountType(draft.customChargeType) ? "discount" : "add")
+: (isDiscountType(orig.customChargeType) ? "discount" : "add");
 const nextCustomAmt = customAmtChanged
 ? Math.max(0, roundMoney(toNum(draft.customChargeAmount, orig.customChargeAmount)))
 : Math.max(0, roundMoney(toNum(orig.customChargeAmount, 0)));
@@ -14176,7 +14239,7 @@ const nextCarryAmt = carryAmtChanged
 ? Math.abs(roundMoney(toNum(draft.carryAmount, orig.carryForwardAmount)))
 : Math.abs(roundMoney(toNum(orig.carryForwardAmount, 0)));
 const additionalChanged = customTypeChanged || customAmtChanged || lateFeeChanged;
-const signedCustom = nextCustomType === "deduct" ? -nextCustomAmt : nextCustomAmt;
+const signedCustom = isDiscountType(nextCustomType) ? -nextCustomAmt : nextCustomAmt;
 const nextNetAdditional = additionalChanged
 ? roundMoney(signedCustom + nextLateFee)
 : roundMoney(toNum(orig.netAdditional, signedCustom + nextLateFee));
@@ -14276,36 +14339,161 @@ next.push(b);
 if (!replaced) next.unshift(updatedBill);
 return next;
 }
+function extractBillSheetColumnsMap(bill) {
+const b = stripBillSnapshotFields(bill || {});
+const elec = b.electricity || {};
+const png = b.pngGas || {};
+const water = b.water || {};
+const cols = {
+Property_ID: sanitizeBillScalarForSheet(b.propertyId || ""),
+Property_Name: sanitizeBillScalarForSheet(b.propertyName || ""),
+Flat_ID: sanitizeBillScalarForSheet(b.flatId || ""),
+Flat_Name: sanitizeBillScalarForSheet(b.flatName || ""),
+"Unique ID": sanitizeBillScalarForSheet(b.renterId || b.uniqueId || ""),
+Renter_Name: sanitizeBillScalarForSheet(b.renterName || ""),
+Billing_Month: sanitizeBillScalarForSheet(b.billingMonth || ""),
+Month_Key: sanitizeBillScalarForSheet(b.billingMonthKey || ""),
+Billing_Date: sanitizeBillScalarForSheet(b.billingDate || ""),
+Base_Rent: Number(b.baseRent) || 0,
+Elec_Prev_Reading: Number(elec.prevReading) || 0,
+Elec_Current_Reading: Number(elec.currentReading) || 0,
+Elec_Units: Number(elec.units) || 0,
+Elec_Rate: Number(elec.ratePerUnit) || 0,
+Elec_Additional: Number(elec.additionalCharge) || 0,
+Elec_Charge: Number(elec.charge) || 0,
+Elec_Photo_URL: safeRemoteUrl(elec.photoUrl),
+Elec_Photo_Drive_Link: safeRemoteUrl(elec.driveLink || elec.photoUrl),
+PNG_Prev_Reading: Number(png.prevReading) || 0,
+PNG_Current_Reading: Number(png.currentReading) || 0,
+PNG_Units: Number(png.units) || 0,
+PNG_Rate: Number(png.ratePerUnit) || 0,
+PNG_Additional: Number(png.additionalCharge) || 0,
+PNG_Charge: Number(png.charge) || 0,
+PNG_Photo_URL: safeRemoteUrl(png.photoUrl),
+PNG_Photo_Drive_Link: safeRemoteUrl(png.driveLink || png.photoUrl),
+Water_Prev_Reading: Number(water.prevReading) || 0,
+Water_Current_Reading: Number(water.currentReading) || 0,
+Water_Units: Number(water.units) || 0,
+Water_Rate: Number(water.ratePerUnit) || 0,
+Water_Additional: Number(water.additionalCharge) || 0,
+Water_Charge: Number(water.charge) || 0,
+Water_Photo_URL: safeRemoteUrl(water.photoUrl),
+Water_Photo_Drive_Link: safeRemoteUrl(water.driveLink || water.photoUrl),
+Custom_Charge_Name: sanitizeBillScalarForSheet(b.customChargeName || ""),
+Custom_Charge_Type: sanitizeBillScalarForSheet(b.customChargeType || "add"),
+Custom_Charge_Amount: Number(b.customChargeAmount) || 0,
+Late_Fee_Amount: Number(b.lateFeeAmount) || 0,
+Net_Additional: Number(b.netAdditional) || 0,
+Carry_Forward_Type: sanitizeBillScalarForSheet(b.carryForwardType || "pending_due"),
+Carry_Forward_Amount: Number(b.carryForwardAmount) || 0,
+Grand_Total: Number(b.grandTotalBilled) || 0,
+Amount_Paid: Number(b.totalAmountPaid) || 0,
+Closing_Balance: Number(b.closingBalance) || 0,
+Status: sanitizeBillScalarForSheet(b.status || "Due"),
+Payment_Mode: sanitizeBillScalarForSheet(b.paymentMode || "UPI"),
+Payment_Date: sanitizeBillScalarForSheet(b.paymentDate || ""),
+Payment_Proof_URL: safeRemoteUrl(b.paymentProofUrl),
+Payment_Proof_Drive_Link: safeRemoteUrl(b.paymentProofDriveLink || b.paymentProofUrl),
+Notes: sanitizeBillScalarForSheet(b.notes || ""),
+UPI_ID: sanitizeBillScalarForSheet(b.upiId || ""),
+UPI_Display_Name: sanitizeBillScalarForSheet(b.upiDisplayName || ""),
+Owner_Phone: sanitizeBillScalarForSheet(b.ownerPhone || ""),
+Created_At_Ms: Number(b.createdAtMs) || 0,
+};
+if (b.electricityFixedRate !== undefined && b.electricityFixedRate !== null && b.electricityFixedRate !== "") {
+cols.electricityFixedRate = Number(b.electricityFixedRate) || 0;
+}
+if (b.pngFixedRate !== undefined && b.pngFixedRate !== null && b.pngFixedRate !== "") {
+cols.pngFixedRate = Number(b.pngFixedRate) || 0;
+}
+if (b.waterFixedRate !== undefined && b.waterFixedRate !== null && b.waterFixedRate !== "") {
+cols.waterFixedRate = Number(b.waterFixedRate) || 0;
+}
+return cols;
+}
+function areBillInstallmentsEqual(prevInsts, nextInsts) {
+const a = Array.isArray(prevInsts) ? prevInsts : [];
+const b = Array.isArray(nextInsts) ? nextInsts : [];
+if (a.length !== b.length) return false;
+for (let i = 0; i < a.length; i++) {
+const x = a[i] || {};
+const y = b[i] || {};
+if (
+String(x.id || "") !== String(y.id || "") ||
+(Number(x.amount) || 0) !== (Number(y.amount) || 0) ||
+String(x.mode || "UPI") !== String(y.mode || "UPI") ||
+String(x.date || "") !== String(y.date || "") ||
+String(x.note || "") !== String(y.note || "")
+) {
+return false;
+}
+}
+return true;
+}
+function buildBillColumnPatch(originalBill, updatedBill) {
+const origCols = extractBillSheetColumnsMap(originalBill);
+const nextCols = extractBillSheetColumnsMap(updatedBill);
+const changedFields = {};
+const changedColumns = [];
+for (const colName of Object.keys(nextCols)) {
+if (isForbiddenSnapshotOrJsonKey(colName)) continue;
+const prevVal = origCols[colName];
+const nextVal = sanitizeBillScalarForSheet(nextCols[colName]);
+const same =
+typeof prevVal === "number" && typeof nextVal === "number"
+? Math.abs(prevVal - nextVal) < 1e-9
+: String(prevVal ?? "").trim() === String(nextVal ?? "").trim();
+if (!same) {
+changedFields[colName] = nextVal;
+changedColumns.push(colName);
+}
+}
+const installmentsChanged = !areBillInstallmentsEqual(originalBill?.installments, updatedBill?.installments);
+return { changedFields, changedColumns, installmentsChanged };
+}
 async function persistEditedBillToAppsScript(originalBill, mergedBillRaw) {
-const initialSnapshot = createImmutableBillSnapshot({ ...mergedBillRaw, id: originalBill.id, locked: true });
-const directRes = await callAppsScript("save_bill", {
-bill: initialSnapshot,
+const cleanOrig = getImmutableReceiptData(originalBill);
+const cleanUpdated = createImmutableBillSnapshot({ ...mergedBillRaw, id: originalBill.id, locked: true });
+const patch = buildBillColumnPatch(cleanOrig, cleanUpdated);
+const payload = {
+id: String(originalBill.id),
+billId: String(originalBill.id),
 allowEdit: true,
 isEdit: true,
-});
+directRowUpdate: true,
+flatId: cleanUpdated.flatId || "",
+changedFields: patch.changedFields,
+changedColumns: patch.changedColumns,
+installmentsChanged: patch.installmentsChanged,
+bill: cleanUpdated,
+};
+if (patch.installmentsChanged) {
+payload.installments = Array.isArray(cleanUpdated.installments) ? cleanUpdated.installments : [];
+}
+const directRes = await callAppsScript("save_bill", payload);
 if (directRes.ok) {
-return { ok: true, bill: initialSnapshot, mode: "in_place" };
+return {
+ok: true,
+bill: cleanUpdated,
+mode: directRes.mode || "direct_row_update",
+updatedColumns: Array.isArray(directRes.updatedColumns) ? directRes.updatedColumns : patch.changedColumns,
+};
 }
-const isLockedReject =
-directRes.code === "BILL_LOCKED" || /locked|cannot be modified/i.test(String(directRes.error || ""));
-if (isLockedReject) {
-// Legacy deployed Apps Script without allowEdit: atomically save replacement first, then delete superseded ID only after save succeeds
-const replacementId = `bill_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
-const replacementSnapshot = createImmutableBillSnapshot({
-...mergedBillRaw,
-id: replacementId,
-locked: true,
-});
-const saveNewRes = await callAppsScript("save_bill", { bill: replacementSnapshot });
-if (saveNewRes.ok) {
-await callAppsScript("delete_bill", { billId: String(originalBill.id) }).catch(() => {});
-return { ok: true, bill: replacementSnapshot, mode: "atomic_replace" };
-}
-throw new Error(saveNewRes.error || "Unable to save edited receipt to Google Sheets.");
-}
-// Fallback if JSON CORS endpoint was unreachable: submit FormData with allowEdit=true
-await submitFormDataToAppsScript(buildBillFormData({ bill: initialSnapshot, isEdit: true }));
-return { ok: true, bill: initialSnapshot, mode: "form_fallback" };
+// Direct row update fallback if JSON CORS endpoint was unreachable: submit FormData with ONLY the changed fields
+await submitFormDataToAppsScript(
+buildBillFormData({
+bill: cleanUpdated,
+isEdit: true,
+changedFields: patch.changedFields,
+installmentsChanged: patch.installmentsChanged,
+})
+);
+return {
+ok: true,
+bill: cleanUpdated,
+mode: "form_fallback",
+updatedColumns: patch.changedColumns,
+};
 }
 function buildCalcDraftFromSavedBill(flat, savedBill, fallbackMonthKey, unlockedForEdit) {
 const src = getImmutableReceiptData(savedBill || {});
