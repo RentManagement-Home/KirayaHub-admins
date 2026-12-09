@@ -4120,14 +4120,31 @@ source: "profile",
 function mergeFlatRatesAfterBill(flat) {
 return flat;
 }
+function isGoogleDriveLikeUrl(rawUrl) {
+const s = String(rawUrl || "").trim().toLowerCase();
+if (!s || s.startsWith("data:") || s.startsWith("blob:")) return false;
+return (
+s.includes("drive.google.com") ||
+s.includes("docs.google.com") ||
+s.includes("drive.usercontent.google.com") ||
+s.includes("lh3.googleusercontent.com") ||
+s.includes("googleusercontent.com")
+);
+}
 function extractGoogleDriveFileId(urlOrId) {
 const raw = String(urlOrId || "").trim();
 if (!raw || raw.startsWith("data:") || raw.startsWith("blob:")) return "";
-const pathMatch = /\/d\/([a-zA-Z0-9_-]{8,})/.exec(raw);
-if (pathMatch?.[1]) return pathMatch[1];
-const queryMatch = /[?&]id=([a-zA-Z0-9_-]{8,})/.exec(raw);
-if (queryMatch?.[1]) return queryMatch[1];
 if (!/[/:.?=&\s]/.test(raw) && /^[a-zA-Z0-9_-]{8,}$/.test(raw)) return raw;
+const isHttp = /^https?:\/\//i.test(raw);
+if (isHttp && !isGoogleDriveLikeUrl(raw)) return "";
+let target = raw;
+if (raw.includes("%2F") || raw.includes("%3D") || raw.includes("%3F")) {
+try { target = decodeURIComponent(raw); } catch { target = raw; }
+}
+const pathMatch = /\/d\/([a-zA-Z0-9_-]{8,})/.exec(target);
+if (pathMatch?.[1] && pathMatch[1] !== "drive-viewer") return pathMatch[1];
+const queryMatch = /[?&]id=([a-zA-Z0-9_-]{8,})/.exec(target);
+if (queryMatch?.[1]) return queryMatch[1];
 return "";
 }
 
@@ -9663,24 +9680,46 @@ if (idx < 0 || idx > 11) return String(monthKey);
 return `${MEDIA_MONTH_NAMES[idx]}, ${year}`;
 }
 function buildDriveDirectImageUrl(fileId, fallbackUrl = "") {
+const resolvedId = extractGoogleDriveFileId(fileId) || extractGoogleDriveFileId(fallbackUrl);
+if (resolvedId) {
+return `${MEDIA_DRIVE_CONFIG.directImageBaseUrl}${encodeURIComponent(resolvedId)}`;
+}
 const cleanId = String(fileId || "").trim();
-if (cleanId) {
+if (cleanId && !/[/:.?=&\s]/.test(cleanId)) {
 return `${MEDIA_DRIVE_CONFIG.directImageBaseUrl}${encodeURIComponent(cleanId)}`;
 }
-const cleanUrl = String(fallbackUrl || "").trim();
-if (!cleanUrl) return "";
-const idMatch =
-/\/d\/([a-zA-Z0-9_-]{10,})/.exec(cleanUrl) ||
-/[?&]id=([a-zA-Z0-9_-]{10,})/.exec(cleanUrl);
-if (idMatch && idMatch[1]) {
-return `${MEDIA_DRIVE_CONFIG.directImageBaseUrl}${encodeURIComponent(idMatch[1])}`;
-}
-return cleanUrl;
+return String(fallbackUrl || "").trim();
 }
 function buildDriveThumbnailFallbackUrl(fileId) {
 const cleanId = extractGoogleDriveFileId(fileId) || String(fileId || "").trim();
-if (!cleanId) return "";
+if (!cleanId || /[/:.?=&\s]/.test(cleanId)) return "";
 return `https://drive.google.com/thumbnail?id=${encodeURIComponent(cleanId)}&sz=w1600`;
+}
+function buildDriveImageCandidateUrls(fileId = "", rawUrl = "") {
+const trimmedRaw = String(rawUrl || "").trim();
+const extractedId = extractGoogleDriveFileId(fileId) || extractGoogleDriveFileId(trimmedRaw);
+const rawId = !extractedId && fileId && !/[/:.?=&\s]/.test(String(fileId).trim()) ? String(fileId).trim() : "";
+const cleanId = extractedId || rawId;
+const candidates = [];
+const pushUnique = (u) => {
+const s = String(u || "").trim();
+if (!s || candidates.includes(s)) return;
+candidates.push(s);
+};
+if (cleanId) {
+pushUnique(`${MEDIA_DRIVE_CONFIG.directImageBaseUrl}${encodeURIComponent(cleanId)}`);
+pushUnique(`https://drive.google.com/thumbnail?id=${encodeURIComponent(cleanId)}&sz=w1600`);
+pushUnique(`https://drive.google.com/uc?export=view&id=${encodeURIComponent(cleanId)}`);
+pushUnique(`https://drive.usercontent.google.com/download?id=${encodeURIComponent(cleanId)}&export=view`);
+}
+if (
+trimmedRaw &&
+(/^(https?:\/\/|data:image\/|blob:)/i.test(trimmedRaw)) &&
+(!isGoogleDriveLikeUrl(trimmedRaw) || !/\/file\/(?:u\/\d+\/)?d\/[^/]+\/(?:view|edit|preview)/i.test(trimmedRaw))
+) {
+pushUnique(trimmedRaw);
+}
+return candidates;
 }
 function createEmptyMediaSlots() {
 return {
@@ -10907,14 +10946,9 @@ isSameUserAccount(currentAdmin, user) ||
 ) {
 continue;
 }
-const name = String(user.name || user.username || uidRaw || "").trim();
+const name = String(user.name || uidRaw || "").trim();
 if (!name) continue;
-const officialUniqueId = uidRaw ? uidRaw.toUpperCase() : String(user.id || uname).trim().toUpperCase();
-const displayUsername = String(
-user.username ||
-(user.email ? String(user.email).split("@")[0] : "") ||
-officialUniqueId.toLowerCase()
-).trim();
+const officialUniqueId = uidRaw ? uidRaw.toUpperCase() : String(user.id || "").trim().toUpperCase();
 
 let roomId = "";
 let roomType = "admin_admin";
@@ -10961,7 +10995,7 @@ renterId: user.id,
 renterName: name,
 });
 scopeBadge = flatName ? `Renter • Flat ${flatName.replace(/^flat\s+/i, "")}` : "Renter • Site 3";
-locationLine = [displayUsername ? `@${displayUsername}` : "", officialUniqueId, propertyName, flatName ? `Flat ${flatName.replace(/^flat\s+/i, "")}` : ""].filter(Boolean).join(" • ") || "Renter • Site 3 Portal";
+locationLine = [officialUniqueId, propertyName, flatName ? `Flat ${flatName.replace(/^flat\s+/i, "")}` : ""].filter(Boolean).join(" • ") || "Renter • Site 3 Portal";
 } else {
 const propObj = propertyId ? propById.get(propertyId) : null;
 propertyName = String(propObj?.name || user.assignedProperty || "").trim();
@@ -10974,7 +11008,7 @@ users
 participantKey = getAdminChatParticipantKey({ ...user, userId: officialUniqueId }, users);
 const portalTag = roleRaw === "admin" ? "Site 2" : "Site 4";
 scopeBadge = propertyName ? `${roleLabel} • ${propertyName}` : `${roleLabel} • ${portalTag}`;
-locationLine = [displayUsername ? `@${displayUsername}` : "", officialUniqueId, propertyName || portalTag].filter(Boolean).join(" • ");
+locationLine = [officialUniqueId, propertyName || portalTag].filter(Boolean).join(" • ");
 }
 
 if (!roomId || seenRoomIds.has(roomId)) continue;
@@ -11005,7 +11039,7 @@ flatId,
 flatName,
 renterId: roleRaw === "renter" ? user.id || "" : "",
 renterUniqueId: officialUniqueId,
-username: displayUsername,
+username: "",
 locationLine,
 previewText: hasVisibleLast ? String(room.lastMessageText) : `Tap to chat with ${name}...`,
 lastMessageAtMs: hasVisibleLast ? Number(room.lastMessageAtMs || 0) : 0,
@@ -11028,11 +11062,224 @@ function filterPrivateChatContacts(contacts, query) {
 const q = String(query || "").trim().toLowerCase();
 if (!q) return contacts;
 return contacts.filter((c) => {
-const haystack = [c.name, c.roleLabel, c.role, c.scopeBadge || "", c.uniqueId || "", c.propertyName, c.flatName, c.locationLine, c.renterUniqueId, c.username]
+const haystack = [c.name, c.roleLabel, c.role, c.scopeBadge || "", c.uniqueId || "", c.propertyName, c.flatName, c.locationLine, c.renterUniqueId]
 .join(" ")
 .toLowerCase();
 return haystack.includes(q);
 });
+}
+function extractChatImageUrlsFromText(rawText) {
+const text = String(rawText || "");
+if (!text) return [];
+const urlMatches = text.match(/https?:\/\/[^\s<>"')]+/gi) || [];
+const found = [];
+const seen = new Set();
+for (const match of urlMatches) {
+const clean = match.replace(/[.,;!?]+$/, "");
+if (!clean || seen.has(clean)) continue;
+const driveId = extractGoogleDriveFileId(clean);
+const looksLikeImage = /\.(?:png|jpe?g|webp|gif|bmp|avif)(?:[?#].*)?$/i.test(clean);
+if (driveId || isGoogleDriveLikeUrl(clean) || looksLikeImage) {
+seen.add(clean);
+found.push({ url: clean, fileId: driveId });
+}
+}
+return found;
+}
+function resolveChatMessageTimestampMs(data = {}) {
+const numFields = [data.createdAtMs, data.timestampMs, data.sentAtMs, data.updatedAtMs];
+for (const v of numFields) {
+const n = Number(v);
+if (Number.isFinite(n) && n > 0) return n;
+}
+const tsFields = [data.createdAtServer, data.createdAt, data.sentAt, data.timestamp];
+for (const ts of tsFields) {
+if (!ts) continue;
+if (typeof ts === "object") {
+if (typeof ts.toMillis === "function") {
+const ms = ts.toMillis();
+if (Number.isFinite(ms) && ms > 0) return ms;
+}
+if (typeof ts.seconds === "number" && Number.isFinite(ts.seconds) && ts.seconds > 0) {
+return ts.seconds * 1000 + Math.floor((Number(ts.nanoseconds) || 0) / 1e6);
+}
+} else if (typeof ts === "number" && Number.isFinite(ts) && ts > 0) {
+return ts;
+} else if (typeof ts === "string") {
+const parsed = Date.parse(ts);
+if (Number.isFinite(parsed) && parsed > 0) return parsed;
+}
+}
+const isoParsed = Date.parse(String(data.createdAtIso || ""));
+return Number.isFinite(isoParsed) && isoParsed > 0 ? isoParsed : 0;
+}
+function collectIncomingChatAttachments(data = {}, rawText = "") {
+const results = [];
+const seenKeys = new Set();
+const defaultName = String(
+data.attachmentName || data.fileName || data.imageName || data.photoName || ""
+).trim();
+const defaultType = String(
+data.attachmentType || data.mimeType || data.contentType || data.fileType || ""
+).trim();
+const driveFolder = String(data.driveFolder || "").trim();
+
+const addEntry = ({ rawUrl = "", fileId = "", name = "", type = "" } = {}) => {
+const trimmedUrl = String(rawUrl || "").trim();
+const cleanFid =
+extractGoogleDriveFileId(fileId) ||
+extractGoogleDriveFileId(trimmedUrl) ||
+(fileId && !/[/:.?=&\s]/.test(String(fileId).trim()) ? String(fileId).trim() : "");
+const candidates = buildDriveImageCandidateUrls(cleanFid, trimmedUrl);
+const primaryUrl = candidates[0] || trimmedUrl;
+if (!primaryUrl) return;
+const dedupeKey = cleanFid ? `drive:${cleanFid}` : `url:${primaryUrl}`;
+if (seenKeys.has(dedupeKey)) {
+const existing = results.find((r) => (cleanFid ? r.fileId === cleanFid : r.url === primaryUrl));
+if (existing && !existing.name && name) existing.name = name;
+if (existing && !existing.type && type) existing.type = type;
+return;
+}
+seenKeys.add(dedupeKey);
+results.push({
+url: primaryUrl,
+rawUrl: trimmedUrl || primaryUrl,
+fileId: cleanFid,
+fallbackUrls: candidates.slice(1),
+name: String(name || defaultName || "").trim(),
+type: String(type || defaultType || (cleanFid ? "image/*" : "")).trim(),
+driveFolder,
+});
+};
+
+const inspectUnknown = (val) => {
+if (!val) return;
+if (typeof val === "string") {
+const s = val.trim();
+if (s) addEntry({ rawUrl: s, fileId: extractGoogleDriveFileId(s) });
+return;
+}
+if (Array.isArray(val)) {
+for (const item of val) inspectUnknown(item);
+return;
+}
+if (typeof val === "object") {
+const objUrl =
+val.attachmentUrl ||
+val.directUrl ||
+val.imageUrl ||
+val.photoUrl ||
+val.mediaUrl ||
+val.driveLink ||
+val.driveUrl ||
+val.fileUrl ||
+val.url ||
+val.imgUrl ||
+val.thumbnailUrl ||
+"";
+const objFid =
+val.attachmentFileId ||
+val.driveFileId ||
+val.fileId ||
+val.imageFileId ||
+val.photoFileId ||
+val.id ||
+"";
+const objName = val.attachmentName || val.fileName || val.name || val.title || "";
+const objType = val.attachmentType || val.mimeType || val.contentType || val.type || "";
+if (objUrl || objFid) {
+addEntry({ rawUrl: objUrl, fileId: objFid, name: objName, type: objType });
+}
+}
+};
+
+const scalarUrlKeys = [
+"attachmentUrl",
+"imageUrl",
+"photoUrl",
+"mediaUrl",
+"directUrl",
+"driveUrl",
+"driveLink",
+"fileUrl",
+"imgUrl",
+"receiptUrl",
+"thumbnailUrl",
+"url",
+];
+const scalarFileId = String(
+data.attachmentFileId ||
+data.driveFileId ||
+data.fileId ||
+data.imageFileId ||
+data.photoFileId ||
+data.mediaFileId ||
+""
+).trim();
+
+let foundScalarUrl = false;
+for (const key of scalarUrlKeys) {
+const val = String(data[key] || "").trim();
+if (val) {
+foundScalarUrl = true;
+addEntry({ rawUrl: val, fileId: scalarFileId });
+}
+}
+if (!foundScalarUrl && scalarFileId) {
+addEntry({ fileId: scalarFileId });
+}
+
+for (const objKey of ["attachment", "image", "photo", "media", "file"]) {
+if (data[objKey]) inspectUnknown(data[objKey]);
+}
+for (const listKey of ["attachments", "images", "imageUrls", "mediaUrls", "photos", "files"]) {
+if (Array.isArray(data[listKey])) inspectUnknown(data[listKey]);
+}
+
+if (results.length === 0 && rawText) {
+const embedded = extractChatImageUrlsFromText(rawText);
+for (const item of embedded) {
+addEntry({ rawUrl: item.url, fileId: item.fileId });
+}
+}
+return results;
+}
+function normalizePrivateChatMessage(docId, rawData = {}, fallbackRoomId = "") {
+const data = rawData && typeof rawData === "object" ? rawData : {};
+const text = String(data.text ?? data.message ?? data.body ?? data.caption ?? "");
+const attachments = collectIncomingChatAttachments(data, text);
+const primary = attachments[0] || null;
+const senderRole = String(data.senderRole || "admin").trim().toLowerCase() || "admin";
+const senderSite = String(
+data.senderSite ||
+data.sourceSite ||
+data.source ||
+data.originSite ||
+(senderRole === "renter" ? "site3_renter" : senderRole === "manager" || senderRole === "viewer" ? "site4_staff" : "site2_admin")
+).trim();
+const attFallbackUrls = primary ? primary.fallbackUrls : [];
+return {
+id: String(docId || data.id || ""),
+roomId: String(data.roomId || fallbackRoomId || ""),
+text,
+attachmentUrl: primary ? primary.url : "",
+attachmentFileId: primary ? primary.fileId : "",
+attachmentFallbackUrls: attFallbackUrls,
+attachmentName: primary ? primary.name : String(data.attachmentName || data.fileName || "").trim(),
+attachmentType: primary ? primary.type : String(data.attachmentType || data.mimeType || "").trim(),
+attachments,
+senderId: String(data.senderId || ""),
+senderKey: String(data.senderKey || ""),
+senderName: String(data.senderName || (senderRole === "renter" ? "Renter" : "Admin")),
+senderRole,
+senderSite,
+sourceSite: senderSite,
+createdAtMs: resolveChatMessageTimestampMs(data),
+createdAtIso: String(data.createdAtIso || ""),
+readBy: Array.isArray(data.readBy) ? data.readBy : [],
+isBroadcast: Boolean(data.isBroadcast),
+...(data._optimistic ? { _optimistic: true } : {}),
+};
 }
 function getVisiblePrivateChatMessages(roomId) {
 const raw = Array.isArray(state.privateChat.messagesByRoom[roomId])
@@ -11040,7 +11287,14 @@ const raw = Array.isArray(state.privateChat.messagesByRoom[roomId])
 : [];
 const clearedAtMs = Number(state.privateChat.roomsMap?.[roomId]?.clearedAtMs || 0);
 return raw
-.filter((m) => Number(m.createdAtMs || 0) > clearedAtMs && (String(m.text || "").trim().length > 0 || String(m.attachmentUrl || "").trim().length > 0))
+.map((m) => normalizePrivateChatMessage(m?.id, m, roomId))
+.filter(
+(m) =>
+Number(m.createdAtMs || 0) > clearedAtMs &&
+(String(m.text || "").trim().length > 0 ||
+String(m.attachmentUrl || "").trim().length > 0 ||
+(Array.isArray(m.attachments) && m.attachments.length > 0))
+)
 .sort((a, b) => Number(a.createdAtMs || 0) - Number(b.createdAtMs || 0));
 }
 function clampPrivateChatPos(x, y, width, height) {
@@ -11085,6 +11339,9 @@ collection(db, FIREBASE_COLLECTIONS.CHAT_ROOMS),
 const nextRooms = { ...(state.privateChat.roomsMap || {}) };
 snap.docs.forEach((d) => {
 const data = d.data() || {};
+const roomImgUrl = String(data.imageUrl || data.attachmentUrl || data.photoUrl || data.lastAttachmentUrl || "").trim();
+const roomFileId = String(data.driveFileId || data.attachmentFileId || extractGoogleDriveFileId(roomImgUrl) || "").trim();
+const rawLastText = String(data.lastMessageText || "");
 nextRooms[d.id] = {
 roomId: d.id,
 roomType: data.roomType === "admin_admin" ? "admin_admin" : "admin_renter",
@@ -11096,7 +11353,7 @@ flatName: String(data.flatName || ""),
 propertyId: String(data.propertyId || ""),
 propertyName: String(data.propertyName || ""),
 renterName: String(data.renterName || ""),
-lastMessageText: String(data.lastMessageText || ""),
+lastMessageText: rawLastText || (roomImgUrl || roomFileId ? "📎 Photo" : ""),
 lastMessageSenderId: String(data.lastMessageSenderId || ""),
 lastMessageSenderKey: String(data.lastMessageSenderKey || ""),
 lastMessageSenderName: String(data.lastMessageSenderName || ""),
@@ -11106,6 +11363,9 @@ clearedAtMs: Number(data.clearedAtMs || 0),
 unreadByParticipant: data.unreadByParticipant && typeof data.unreadByParticipant === "object" ? data.unreadByParticipant : {},
 unreadCountByRole: data.unreadCountByRole && typeof data.unreadCountByRole === "object" ? data.unreadCountByRole : { admin: 0, renter: 0 },
 updatedAtMs: Number(data.updatedAtMs || 0),
+sourceSite: String(data.sourceSite || data.source || ""),
+imageUrl: roomImgUrl,
+driveFileId: roomFileId,
 };
 });
 state.privateChat.roomsMap = nextRooms;
@@ -11143,28 +11403,7 @@ state.privateChat.unsubRoomMessages = onSnapshot(
 msgsCol,
 (snap) => {
 const items = snap.docs
-.map((d) => {
-const data = d.data() || {};
-const attFileId = extractGoogleDriveFileId(data.attachmentFileId || data.attachmentUrl) || String(data.attachmentFileId || "").trim();
-return {
-id: d.id,
-roomId: String(data.roomId || roomId),
-text: String(data.text || ""),
-attachmentUrl: attFileId ? buildDriveDirectImageUrl(attFileId, String(data.attachmentUrl || "")) : String(data.attachmentUrl || ""),
-attachmentFileId: attFileId,
-attachmentName: String(data.attachmentName || ""),
-attachmentType: String(data.attachmentType || ""),
-senderId: String(data.senderId || ""),
-senderKey: String(data.senderKey || ""),
-senderName: String(data.senderName || (data.senderRole === "renter" ? "Renter" : "Admin")),
-senderRole: String(data.senderRole || "admin").toLowerCase(),
-senderSite: String(data.senderSite || "site2_admin"),
-createdAtMs: Number(data.createdAtMs || (data.createdAtServer?.toMillis ? data.createdAtServer.toMillis() : 0)),
-createdAtIso: String(data.createdAtIso || ""),
-readBy: Array.isArray(data.readBy) ? data.readBy : [],
-isBroadcast: Boolean(data.isBroadcast),
-};
-})
+.map((d) => normalizePrivateChatMessage(d.id, d.data() || {}, roomId))
 .sort((a, b) => Number(a.createdAtMs || 0) - Number(b.createdAtMs || 0));
 const existing = Array.isArray(state.privateChat.messagesByRoom[roomId]) ? state.privateChat.messagesByRoom[roomId] : [];
 const remoteIds = new Set(items.map((m) => m.id));
@@ -11295,6 +11534,8 @@ roomId,
 text,
 attachmentUrl: attachment?.url || "",
 attachmentFileId: attachment?.fileId || "",
+imageUrl: attachment?.url || "",
+driveFileId: attachment?.fileId || "",
 attachmentName: attachment?.fileName || "",
 attachmentType: attachment?.mimeType || "",
 senderId: adminId,
@@ -12961,6 +13202,21 @@ pushNotifications(items) {
 state.adminPanel.notifications = Array.isArray(items) ? items : [];
 renderApp();
 },
+pushPrivateChatRooms(roomsMap) {
+state.privateChat.roomsMap = roomsMap && typeof roomsMap === "object" ? roomsMap : {};
+if (state.privateChat.open) renderPrivateChatWidget({ preserveFocus: true });
+},
+pushPrivateChatMessages(roomId, rawDocs) {
+if (!roomId) return [];
+const normalized = (Array.isArray(rawDocs) ? rawDocs : []).map((d, i) =>
+normalizePrivateChatMessage(d?.id || `msg_sim_${i}`, d || {}, roomId)
+);
+state.privateChat.messagesByRoom[roomId] = normalized;
+if (state.privateChat.open && state.privateChat.activeRoomId === roomId) {
+renderPrivateChatWidget({ preserveFocus: true, scrollFeedToBottom: true });
+}
+return normalized;
+},
 getSnapshot() {
 return {
 session: state.session,
@@ -12977,6 +13233,34 @@ messagesByRoom: state.privateChat.messagesByRoom,
 },
 };
 },
+};
+window.__khHandleChatImgError = function handleChatImgError(imgEl) {
+if (!imgEl) return;
+let fallbacks = [];
+try {
+fallbacks = JSON.parse(imgEl.getAttribute("data-fallbacks") || "[]");
+} catch {
+fallbacks = [];
+}
+const idx = Number(imgEl.getAttribute("data-fb-idx") || "0");
+if (Array.isArray(fallbacks) && idx < fallbacks.length) {
+const nextUrl = String(fallbacks[idx] || "").trim();
+imgEl.setAttribute("data-fb-idx", String(idx + 1));
+if (nextUrl && imgEl.getAttribute("src") !== nextUrl) {
+imgEl.setAttribute("src", nextUrl);
+return;
+}
+if (idx + 1 < fallbacks.length) {
+window.__khHandleChatImgError(imgEl);
+return;
+}
+}
+imgEl.style.display = "none";
+const host = imgEl.closest("[data-chat-zoom-msg], [data-testid='photo-zoom-viewport']");
+const loadEl = host ? host.querySelector("[data-chat-img-loading]") : null;
+if (loadEl) loadEl.remove();
+const fallbackBox = host ? host.querySelector("[data-chat-img-fallback], [data-zoom-img-fallback]") : null;
+if (fallbackBox) fallbackBox.classList.remove("hidden");
 };
 state.unsubAdminApps = subscribeFirebaseAppLinks((links) => {
 state.adminPanel.appLinks = links;
@@ -17515,7 +17799,40 @@ const senderLabel = isMine
 : msg.senderName || "Admin"
 : msg.senderName || activeContact.name;
 const isRead = isMine && isChatMessageReadByRecipient(msg, activeContact.participantKey, currentAdminKey);
-const attFallback = buildDriveThumbnailFallbackUrl(msg.attachmentFileId);
+const msgAttachments = Array.isArray(msg.attachments) && msg.attachments.length > 0
+? msg.attachments
+: msg.attachmentUrl
+? [{
+url: msg.attachmentUrl,
+fileId: msg.attachmentFileId || extractGoogleDriveFileId(msg.attachmentUrl) || "",
+fallbackUrls: Array.isArray(msg.attachmentFallbackUrls) && msg.attachmentFallbackUrls.length > 0
+? msg.attachmentFallbackUrls
+: buildDriveImageCandidateUrls(msg.attachmentFileId, msg.attachmentUrl).slice(1),
+name: msg.attachmentName || "",
+}]
+: [];
+const attachmentsHtml = msgAttachments
+.map((att, attIdx) => {
+const candidates = buildDriveImageCandidateUrls(att.fileId, att.url);
+const primarySrc = candidates[0] || att.url || "";
+const fallbackUrls = candidates.length > 1 ? candidates.slice(1) : (Array.isArray(att.fallbackUrls) ? att.fallbackUrls : []);
+if (!primarySrc) return "";
+const fbJson = esc(JSON.stringify(fallbackUrls));
+const testId = attIdx === 0 ? `chat-att-preview-${esc(msg.id)}` : `chat-att-preview-${esc(msg.id)}-${attIdx}`;
+return `<button type="button" data-chat-zoom-msg="${esc(msg.id)}" data-chat-zoom-idx="${attIdx}" data-testid="${testId}" class="relative block mb-1.5 rounded-xl overflow-hidden border border-black/15 bg-slate-900 max-w-[220px] min-w-[140px] cursor-pointer text-left">
+<div data-chat-img-loading class="h-24 w-44 animate-pulse bg-slate-800/80 flex items-center justify-center text-[10px] font-medium text-slate-400 pointer-events-none">Loading image...</div>
+<img src="${esc(primarySrc)}" referrerpolicy="no-referrer" data-fallbacks="${fbJson}" data-fb-idx="0" onload="this.classList.remove('opacity-0','h-0');this.classList.add('max-h-44');const ph=this.parentElement?.querySelector('[data-chat-img-loading]');if(ph)ph.remove();" onerror="window.__khHandleChatImgError && window.__khHandleChatImgError(this)" alt="${esc(att.name || msg.attachmentName || "Attachment")}" class="w-full object-cover opacity-0 h-0 transition-opacity duration-200" />
+<div data-chat-img-fallback class="hidden px-3 py-3 flex items-center gap-2 text-xs text-slate-200 bg-slate-800/95">
+<span class="shrink-0 text-teal-400">${iconHtml("image", "h-4 w-4")}</span>
+<div class="min-w-0">
+<div class="font-bold truncate">${esc(att.name || msg.attachmentName || "Photo Attachment")}</div>
+<div class="text-[10px] text-slate-400">Tap to open / download</div>
+</div>
+</div>
+${att.name ? `<div class="px-2 py-1 text-[10px] font-mono text-white bg-slate-950/75 truncate">${esc(att.name)}</div>` : ""}
+</button>`;
+})
+.join("");
 return `
 <div class="flex flex-col ${isMine ? "items-end" : "items-start"} group" data-testid="chat-msg-bubble" data-msg-id="${esc(msg.id)}">
 <div class="${isMine ? "kh-chat-bubble-sent rounded-2xl rounded-br-sm" : "kh-chat-bubble-received rounded-2xl rounded-bl-sm"} max-w-[84%] px-3.5 py-2.5 shadow-sm">
@@ -17526,14 +17843,7 @@ ${
 ? `<div class="text-[10px] font-bold mb-0.5 opacity-85">${esc(senderLabel)}</div>`
 : ""
 }
-${
-msg.attachmentUrl
-? `<button type="button" data-chat-zoom-msg="${esc(msg.id)}" data-testid="chat-att-preview-${esc(msg.id)}" class="block mb-1.5 rounded-xl overflow-hidden border border-black/15 bg-slate-900 max-w-[220px] cursor-pointer">
-<img src="${esc(msg.attachmentUrl)}" ${attFallback ? `onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='${esc(attFallback)}';}"` : ""} alt="${esc(msg.attachmentName || "Attachment")}" class="max-h-44 w-full object-cover" />
-${msg.attachmentName ? `<div class="px-2 py-1 text-[10px] font-mono text-white bg-slate-950/75 truncate">${esc(msg.attachmentName)}</div>` : ""}
-</button>`
-: ""
-}
+${attachmentsHtml}
 ${msg.text ? `<p class="text-[13px] leading-relaxed whitespace-pre-wrap break-words">${esc(msg.text)}</p>` : ""}
 <div class="mt-1 flex items-center justify-between gap-2 text-[10px] ${isMine ? "opacity-90" : "text-slate-400"}">
 <div class="flex items-center gap-1.5">
@@ -19918,7 +20228,9 @@ const zoomPct = Math.round(zoomScale * 100);
 const hasUtrDeleteOnly = Boolean(z.utrPaymentId);
 const hasTicketDeleteOnly = Boolean(z.ticketPhotoId);
 const hasAnyDelete = hasUtrDeleteOnly || hasTicketDeleteOnly;
-const fallbackUrl = buildDriveThumbnailFallbackUrl(z.fileId);
+const zoomCandidates = buildDriveImageCandidateUrls(z.fileId, z.url);
+const primaryZoomUrl = zoomCandidates[0] || z.url || "";
+const zoomFallbacksJson = esc(JSON.stringify(zoomCandidates.slice(1)));
 return `
 <div data-action="close-zoom" data-zoom-backdrop="true" data-testid="photo-zoom-modal" role="dialog" aria-modal="true" class="fixed inset-0 z-[90] flex items-center justify-center bg-slate-950/90 backdrop-blur-md p-3 sm:p-6">
 <div data-zoom-card="true" class="relative max-w-4xl w-full rounded-2xl border p-4 shadow-2xl space-y-3 ${isDark ? "border-slate-700 bg-slate-900 text-slate-100" : "border-slate-200 bg-white text-slate-900"}">
@@ -19952,7 +20264,12 @@ hasAnyDelete && z.confirmDeletePhotoOnly
 : ""
 }
 <div id="kh-zoom-viewport" data-testid="photo-zoom-viewport" class="relative rounded-xl bg-slate-950 overflow-hidden h-[66vh] min-h-[300px] flex items-center justify-center select-none touch-none cursor-grab active:cursor-grabbing">
-<img id="kh-zoom-img" src="${esc(z.url)}" ${fallbackUrl ? `onerror="if(!this.dataset.fb){this.dataset.fb='1';this.src='${esc(fallbackUrl)}';}"` : ""} draggable="false" alt="${esc(z.title || "Photo Preview")}" data-testid="photo-zoom-img" data-zoom-scale="${zoomScale}" style="transform: translate(${panX}px, ${panY}px) scale(${zoomScale}); transform-origin: center center;" class="max-h-[62vh] max-w-full object-contain rounded-lg pointer-events-none" />
+<img id="kh-zoom-img" src="${esc(primaryZoomUrl)}" referrerpolicy="no-referrer" data-fallbacks="${zoomFallbacksJson}" data-fb-idx="0" onerror="window.__khHandleChatImgError && window.__khHandleChatImgError(this)" draggable="false" alt="${esc(z.title || "Photo Preview")}" data-testid="photo-zoom-img" data-zoom-scale="${zoomScale}" style="transform: translate(${panX}px, ${panY}px) scale(${zoomScale}); transform-origin: center center;" class="max-h-[62vh] max-w-full object-contain rounded-lg pointer-events-none" />
+<div data-zoom-img-fallback class="hidden flex flex-col items-center justify-center text-center px-6 py-8 text-slate-300 space-y-2">
+<div class="h-12 w-12 rounded-2xl bg-slate-800 flex items-center justify-center text-teal-400">${iconHtml("image", "h-6 w-6")}</div>
+<p class="text-sm font-bold text-white">Preview Unavailable</p>
+<p class="text-xs text-slate-400 max-w-xs">This image could not be previewed directly. Click Download above to save or open it from Google Drive.</p>
+</div>
 ${z.watermark ? `<div data-testid="photo-zoom-watermark" class="pointer-events-none absolute bottom-3 left-3 right-3 text-center"><span class="inline-block rounded-lg bg-slate-950/80 border border-white/15 px-3 py-1 text-[11px] font-mono font-bold text-white shadow">${esc(z.watermark)}</span></div>` : ""}
 <span class="pointer-events-none absolute top-2.5 right-3 rounded-md bg-slate-900/75 px-2 py-0.5 text-[10px] font-semibold text-slate-300">Drag to pan • +/- to zoom</span>
 </div>
@@ -21456,15 +21773,19 @@ return;
 const chatZoomMsgBtn = target.closest("[data-chat-zoom-msg]");
 if (chatZoomMsgBtn) {
 const mid = chatZoomMsgBtn.getAttribute("data-chat-zoom-msg") || "";
+const idx = Number(chatZoomMsgBtn.getAttribute("data-chat-zoom-idx") || "0");
 const roomId = state.privateChat.activeRoomId || "";
-const msg = (state.privateChat.messagesByRoom[roomId] || []).find((m) => m.id === mid);
-if (msg?.attachmentUrl) {
+const rawMsg = (state.privateChat.messagesByRoom[roomId] || []).find((m) => m.id === mid);
+const msg = rawMsg ? normalizePrivateChatMessage(rawMsg.id, rawMsg, roomId) : null;
+const picked = msg && Array.isArray(msg.attachments) && msg.attachments[idx] ? msg.attachments[idx] : null;
+const zoomUrl = picked?.url || msg?.attachmentUrl || "";
+if (zoomUrl) {
 state.profileZoomPhoto = {
-url: msg.attachmentUrl,
-fileId: msg.attachmentFileId || extractGoogleDriveFileId(msg.attachmentUrl) || "",
-title: msg.attachmentName || "Chat Attachment",
+url: zoomUrl,
+fileId: picked?.fileId || msg.attachmentFileId || extractGoogleDriveFileId(zoomUrl) || "",
+title: picked?.name || msg.attachmentName || "Chat Attachment",
 subtitle: msg.senderName ? `Sent by ${msg.senderName}` : "",
-downloadName: msg.attachmentName || `Chat_Attachment_${msg.id}`,
+downloadName: picked?.name || msg.attachmentName || `Chat_Attachment_${msg.id}`,
 scale: 1,
 panX: 0,
 panY: 0,
@@ -28488,10 +28809,13 @@ window.addEventListener("resize", () => {
 updateHistoryTableScrollbarThumb();
 if (!state.privateChat.open || !state.privateChat.pos) return;
 const winEl = document.getElementById("kh-private-chat-window");
-const rect = winEl ? winEl.getBoundingClientRect() : { width: 390, height: 560 };
-const clamped = clampPrivateChatPos(state.privateChat.pos.x, state.privateChat.pos.y, rect.width, rect.height);
+const nextW = Math.min(410, Math.max(300, (window.innerWidth || 1280) - 16));
+const nextH = Math.min(590, Math.max(420, (window.innerHeight || 800) - 24));
+const clamped = clampPrivateChatPos(state.privateChat.pos.x, state.privateChat.pos.y, nextW, nextH);
 state.privateChat.pos = clamped;
 if (winEl) {
+winEl.style.width = `${nextW}px`;
+winEl.style.height = `${nextH}px`;
 winEl.style.left = `${clamped.x}px`;
 winEl.style.top = `${clamped.y}px`;
 }
