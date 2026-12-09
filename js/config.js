@@ -1,0 +1,763 @@
+/* ============================================================================
+ * KIRAYAHUB SITE 2 — CONFIGURATION, CONSTANTS, STORAGE & SHARED STATE
+ * ========================================================================== */
+"use strict";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyDBIXE4m7J7DjfHzzC1Ch3bBW43r4JrZ_s",
+  authDomain: "kirayahub-3ad7c.firebaseapp.com",
+  projectId: "kirayahub-3ad7c",
+  storageBucket: "kirayahub-3ad7c.firebasestorage.app",
+  messagingSenderId: "141520570952",
+  appId: "1:141520570952:web:eaa82d621469bca45ee67d",
+  measurementId: "G-T50BX6X44G",
+};
+
+const GOOGLE_APPS_SCRIPT_URL =
+  "https://script.google.com/macros/s/AKfycbxdP-IGfc06RaGbc42RFCAOmjqk2jp35woL_wR50ij5EPBdMNnOI_q7Rw2zMrNBJYZw1A/exec";
+
+const GOOGLE_DRIVE_FOLDER_ID = "17gWKZoBMIt4EeHqzjOLJHpRAoRLqlBWF";
+const GOOGLE_DRIVE_FOLDER_URL =
+  "https://drive.google.com/drive/folders/17gWKZoBMIt4EeHqzjOLJHpRAoRLqlBWF?usp=drive_link";
+
+// Direct Google Drive REST API v3 configuration for Media Verification
+const MEDIA_DRIVE_CONFIG = {
+  apiKey: "YOUR_GOOGLE_DRIVE_API_KEY",
+  clientId: "YOUR_GOOGLE_DRIVE_OAUTH_CLIENT_ID.apps.googleusercontent.com",
+  accessToken: "",
+  folderId: GOOGLE_DRIVE_FOLDER_ID,
+  directImageBaseUrl: "https://lh3.googleusercontent.com/d/",
+};
+
+const DEFAULT_LUXURY_BG_URL =
+  "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=2400&q=90";
+
+const FIREBASE_COLLECTIONS = {
+  PRIMARY_USERS: "admins",
+  FALLBACK_USERS: "users",
+  LOGIN_LOGS: "login_logs",
+  APP_CONFIG: "app_config",
+  RENTER_DOCUMENTS: "renter_documents",
+  NOTIFICATIONS: "notifications",
+  MEDIA_REQUESTS: "media_requests",
+  MEDIA_VERIFICATION_GLOBAL: "media_verification_global",
+  MEDIA_VERIFICATION_RENTERS: "media_verification_renters",
+  MEDIA_VERIFICATION_HISTORY: "media_verification_history",
+  MEDIA_READING_LOGS: "media_reading_logs",
+  UTR_PAYMENTS: "utr_payments",
+  MAINTENANCE_TICKETS: "maintenanceTickets",
+  MAINTENANCE_EXPENSES: "maintenanceExpenses",
+  APP_LINKS: "app_links",
+  CHAT_ROOMS: "private_chat_rooms",
+};
+
+const STORAGE_KEYS = {
+  SESSION: "kirayahub_site2_session_v2",
+  SESSION_BACKUP: "kirayahub_site2_session_backup_v2",
+  DEVICE_ID: "kirayahub_device_id_v1",
+  ACTIVE_SESSION_REGISTRY: "kirayahub_active_session_registry_v1",
+  USER_THEME_MAP: "kirayahub_user_theme_map_v1",
+  DRIVE_MONITOR_PREFS: "kirayahub_drive_monitor_prefs_v1",
+  LOCAL_USERS: "kirayahub_part_a_users_cache_v3",
+  DELETED_USER_RECORDS: "kirayahub_deleted_user_records_v1",
+  LOCAL_LOGIN_LOGS: "kirayahub_part_a_login_logs_v3",
+  LOCAL_BG_CONFIG: "kirayahub_part_a_bg_config_v2",
+  RENT_SCHEDULES: "kirayahub_rent_schedules_v1",
+  FLAT_RATES: "kirayahub_flat_rates_v1",
+  LOCAL_CHAT_ROOMS: "kirayahub_private_chat_rooms_cache_v1",
+  LOCAL_CHAT_MESSAGES: "kirayahub_private_chat_messages_cache_v1",
+  LOCAL_CONTACT_SETTINGS: "kirayahub_contact_settings_cache_v1",
+  NAV_STATE: "kirayahub_nav_state_v1",
+  SELECTED_PROPERTY_ID: "kirayahub_selected_property_id_v1",
+  SELECTED_FLAT_ID: "kirayahub_selected_flat_id_v1",
+  WORKSPACE_CACHE: "kirayahub_workspace_session_cache_v1",
+  FLASH_TOAST: "kirayahub_flash_toast_v1",
+};
+
+const PAGE_ROUTES = {
+  login: "index.html",
+  home: "home.html",
+  flat: "flat.html",
+  alerts: "alerts.html",
+  land: "land.html",
+  profile: "profile.html",
+};
+
+const IST_TIMEZONE = "Asia/Kolkata";
+const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+
+const MAX_LOGIN_LOG_RECORDS = 50;
+const LOGIN_LOG_CLEANUP_BATCH_SIZE = 2;
+
+const UNIQUE_ID_HELPER_NOTE =
+  "A user can create only one account in a lifetime using a single Unique ID.";
+const UNIQUE_ID_TAKEN_MESSAGE =
+  "This Unique ID is already taken. Only one account is allowed per lifetime.";
+const UNIQUE_ID_AVAILABLE_MESSAGE = "This Unique ID is available.";
+const DUPLICATE_PROPERTY_ERROR =
+  "A property with this name already exists. Please enter a unique property name.";
+const DUPLICATE_FLAT_ERROR =
+  "A flat with this name already exists in this property. Please enter a unique flat name.";
+const LOCKED_BILL_ERROR =
+  "Saved receipts and bills are permanently locked and cannot be edited.";
+const INVALID_CREDENTIALS_MESSAGE = "Invalid Credentials";
+const ACCOUNT_BLOCKED_MESSAGE = "Your account is blocked.";
+const DUPLICATE_USER_ID_MESSAGE =
+  "This User ID already exists, please choose or generate a unique ID";
+
+const USERNAME_PATTERN = /^[a-zA-Z0-9._-]+$/;
+const VALID_ROLES = new Set(["admin", "renter", "manager", "viewer"]);
+const ROLE_PREFIX_MAP = { admin: "ADM", renter: "RNT", manager: "MGR", viewer: "VWR" };
+
+const INDIAN_PHONE_PREFIX = "+91 ";
+const INDIAN_PHONE_STORAGE_PREFIX = "+91";
+const INDIAN_PHONE_DIGIT_LENGTH = 10;
+
+const MONTH_KEY_RE = /^(\d{4})-(0[1-9]|1[0-2])$/;
+const DATE_RE = /^(\d{4})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+
+const SITE4_PERMISSION_MODULES = [
+  {
+    key: "dashboard_overview",
+    label: "Properties & Dashboard Overview",
+    category: "Core Workspace",
+    viewerDesc: "View properties, flat status cards & revenue overview (read-only)",
+    managerDesc: "View & monitor property overview and flat occupancy status",
+    defaultViewer: true,
+    defaultManager: true,
+  },
+  {
+    key: "properties_flats",
+    label: "Properties & Flats Management",
+    category: "Core Workspace",
+    viewerDesc: "View property details, flat rooms, BHK & checklists",
+    managerDesc: "Add/edit properties, flat details, BHK configuration & checklists",
+    defaultViewer: true,
+    defaultManager: true,
+  },
+  {
+    key: "renters_profiles",
+    label: "Renter Profiles, KYC & Shifting",
+    category: "Core Workspace",
+    viewerDesc: "View renter profiles, Aadhaar/KYC & family details",
+    managerDesc: "Add/edit renters, upload KYC documents & shift flats",
+    defaultViewer: false,
+    defaultManager: true,
+  },
+  {
+    key: "rent_calculation",
+    label: "Monthly Rent Calculation & Meters",
+    category: "Billing & Finance",
+    viewerDesc: "View monthly rent breakdown & meter calculations",
+    managerDesc: "Enter meter readings, calculate & save monthly bills",
+    defaultViewer: false,
+    defaultManager: true,
+  },
+  {
+    key: "billing_history",
+    label: "Billing History & Receipts",
+    category: "Billing & Finance",
+    viewerDesc: "View billing history & download payment receipts",
+    managerDesc: "View, download, share & manage tenant billing history",
+    defaultViewer: true,
+    defaultManager: true,
+  },
+  {
+    key: "renter_history",
+    label: "Renter History & Past Archives",
+    category: "Core Workspace",
+    viewerDesc: "View past/shifted tenant records & stay history",
+    managerDesc: "Edit past tenant records & reactivate archived renters",
+    defaultViewer: true,
+    defaultManager: true,
+  },
+  {
+    key: "global_search",
+    label: "Global Search Directory",
+    category: "Core Workspace",
+    viewerDesc: "Search across properties, flats & renter profiles",
+    managerDesc: "Full search access across properties, flats & renter records",
+    defaultViewer: true,
+    defaultManager: true,
+  },
+  {
+    key: "private_chat",
+    label: "Private Live Chat",
+    category: "Communication",
+    viewerDesc: "View renter & staff chat threads (read-only)",
+    managerDesc: "Reply to renters & manage private live chat threads",
+    defaultViewer: false,
+    defaultManager: true,
+  },
+  {
+    key: "control_notifications",
+    label: "Control Center: Broadcast Notifications",
+    category: "Control Center",
+    viewerDesc: "View broadcast notices & rent reminders",
+    managerDesc: "Send, schedule & delete tenant broadcast notifications",
+    defaultViewer: false,
+    defaultManager: true,
+  },
+  {
+    key: "control_media",
+    label: "Control Center: Media Verification",
+    category: "Control Center",
+    viewerDesc: "View electricity, water & PNG meter photo uploads",
+    managerDesc: "Send camera requests, verify & recapture meter photos",
+    defaultViewer: false,
+    defaultManager: true,
+  },
+  {
+    key: "control_utr",
+    label: "Control Center: UTR Payment Verification",
+    category: "Control Center",
+    viewerDesc: "View tenant UTR payment proofs & statuses",
+    managerDesc: "Approve, reject & record tenant UTR payment proofs",
+    defaultViewer: false,
+    defaultManager: true,
+  },
+  {
+    key: "control_tickets",
+    label: "Control Center: Maintenance Tickets",
+    category: "Control Center",
+    viewerDesc: "View tenant maintenance & repair tickets",
+    managerDesc: "Create, update status & resolve maintenance tickets",
+    defaultViewer: false,
+    defaultManager: true,
+  },
+  {
+    key: "control_contact",
+    label: "Control Center: Contact Info & Helpdesk",
+    category: "Control Center",
+    viewerDesc: "View helpdesk & office contact directory",
+    managerDesc: "Update helpdesk & property contact information",
+    defaultViewer: false,
+    defaultManager: false,
+  },
+  {
+    key: "control_apps",
+    label: "Control Center: App Links",
+    category: "Control Center",
+    viewerDesc: "View tenant portal Android & iOS download links",
+    managerDesc: "Edit & publish tenant app download links",
+    defaultViewer: false,
+    defaultManager: false,
+  },
+  {
+    key: "expenses_land_fd",
+    label: "Expenses, Land Records & Fixed Deposits",
+    category: "Billing & Finance",
+    viewerDesc: "View expenses, land plots & FD portfolio (read-only)",
+    managerDesc: "Add & manage expenses, land records & FD entries",
+    defaultViewer: false,
+    defaultManager: false,
+  },
+];
+
+const ADMIN_THEMES = [
+  { id: "dark", label: "Dark Mode" },
+  { id: "light", label: "White Mode" },
+  { id: "system", label: "System Mode" },
+];
+
+const EMPTY_WORKSPACE = {
+  properties: [],
+  flats: [],
+  bills: [],
+  renterHistory: [],
+  expenses: [],
+  messages: [],
+  notifications: [],
+  usedUniqueIds: [],
+  usedUniqueIdRecords: [],
+};
+
+const EMPTY_RESET_CHECKLIST = {
+  ceilingFans: 0,
+  ledBulbsTubes: 0,
+  geyserExhaust: 0,
+  doorKeysHanded: 0,
+  subMeterSealStatus: "Not Applicable",
+  wallPaintAndTaps: "Fresh / Good Condition",
+  remarks: "",
+};
+
+const DEFAULT_APP_LINKS = {
+  android: {
+    id: "android",
+    platform: "android",
+    title: "KirayaHub Tenant App (Android)",
+    subtitle: "Direct APK or Google Play portal link for tenants",
+    downloadUrl: "",
+    version: "v1.0.0",
+    updatedAt: "",
+    updatedBy: "Admin",
+  },
+  ios: {
+    id: "ios",
+    platform: "ios",
+    title: "KirayaHub Web & iOS Portal",
+    subtitle: "App Store or Progressive Web Portal link for tenants",
+    downloadUrl: "",
+    version: "v1.0.0",
+    updatedAt: "",
+    updatedBy: "Admin",
+  },
+};
+
+const DEFAULT_MEDIA_SLOT_LABELS = [
+  "Meter / Front Photo",
+  "Unit / Interior Photo",
+  "Receipt / Proof Photo",
+];
+
+const NOTIFICATION_QUICK_TEMPLATES = [
+  {
+    id: "rent_due",
+    key: "rent_due",
+    label: "Rent Due Reminder",
+    priority: "normal",
+    target: "renters_only",
+    title: "Monthly Rent Due Reminder",
+    message:
+      "Friendly reminder: Your monthly rent and sub-meter utility bill are due by the 5th. Please submit your payment UTR proof on the portal once paid.",
+  },
+  {
+    id: "water_power",
+    key: "water_power",
+    label: "Water/Power Maintenance",
+    priority: "urgent",
+    target: "all_active",
+    title: "Scheduled Water & Power Maintenance",
+    message:
+      "Urgent Notice: Scheduled water tank and electrical line maintenance will take place tomorrow from 10:00 AM to 1:00 PM. Please store water in advance.",
+  },
+  {
+    id: "meter_reading",
+    key: "meter_reading",
+    label: "Meter Reading Notice",
+    priority: "normal",
+    target: "renters_only",
+    title: "Monthly Meter Photo Reading Notice",
+    message:
+      "Please capture and upload clear Live Camera photos of your Electricity, Water, and PNG Gas meters in the Media Verification section before month-end.",
+  },
+];
+
+const MEDIA_VERIFICATION_CATEGORIES = [
+  {
+    key: "electricity",
+    slotTitle: "Photo 1 (Electricity Meter)",
+    shortLabel: "Electricity",
+    icon: "zap",
+    accent: "text-amber-600 bg-amber-50 border-amber-200",
+  },
+  {
+    key: "water",
+    slotTitle: "Photo 2 (Water Meter / Bill)",
+    shortLabel: "Water",
+    icon: "droplets",
+    accent: "text-sky-600 bg-sky-50 border-sky-200",
+  },
+  {
+    key: "png",
+    slotTitle: "Photo 3 (PNG Gas Meter)",
+    shortLabel: "PNG Gas",
+    icon: "flame",
+    accent: "text-orange-600 bg-orange-50 border-orange-200",
+  },
+];
+
+const MEDIA_HISTORY_MAX_PER_CATEGORY = 3;
+const MEDIA_MONTH_NAMES = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+
+const BG_FALLBACK_VERSION_TS = Date.now();
+
+function loadLocalFallback(key, fallback) {
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return fallback;
+    return JSON.parse(raw);
+  } catch {
+    return fallback;
+  }
+}
+
+function saveLocalFallback(key, value) {
+  try {
+    window.localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+function generateSessionToken() {
+  const randomPart =
+    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+      ? crypto.randomUUID()
+      : `${Math.random().toString(36).slice(2, 12)}_${Math.random().toString(36).slice(2, 12)}`;
+  return `kh_sess_${Date.now().toString(36)}_${randomPart}`;
+}
+
+function generateDeviceId() {
+  const randomPart =
+    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+      ? crypto.randomUUID()
+      : `${Math.random().toString(36).slice(2, 12)}_${Date.now().toString(36)}`;
+  return `kh_dev_${randomPart}`;
+}
+
+function getOrCreateDeviceId() {
+  try {
+    const existing = window.localStorage.getItem(STORAGE_KEYS.DEVICE_ID);
+    if (existing && existing.trim()) return existing.trim();
+    const created = generateDeviceId();
+    window.localStorage.setItem(STORAGE_KEYS.DEVICE_ID, created);
+    return created;
+  } catch {
+    return generateDeviceId();
+  }
+}
+
+function loadSavedSession() {
+  try {
+    const raw =
+      window.localStorage.getItem(STORAGE_KEYS.SESSION) ||
+      window.sessionStorage.getItem(STORAGE_KEYS.SESSION_BACKUP);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed.username !== "string" || !parsed.username.trim()) return null;
+    if (!parsed.sessionToken) {
+      parsed.sessionToken = generateSessionToken();
+      parsed.deviceId = parsed.deviceId || getOrCreateDeviceId();
+      window.localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(parsed));
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function persistSession(sess) {
+  try {
+    if (sess) {
+      const str = JSON.stringify(sess);
+      window.localStorage.setItem(STORAGE_KEYS.SESSION, str);
+      window.sessionStorage.setItem(STORAGE_KEYS.SESSION_BACKUP, str);
+    } else {
+      window.localStorage.removeItem(STORAGE_KEYS.SESSION);
+      window.sessionStorage.removeItem(STORAGE_KEYS.SESSION_BACKUP);
+    }
+  } catch {}
+}
+
+function getCurrentPageName() {
+  const attr = document.body ? document.body.getAttribute("data-page") : "";
+  if (attr) return attr;
+  const p = String(window.location.pathname || "").toLowerCase();
+  if (p.includes("home")) return "home";
+  if (p.includes("flat")) return "flat";
+  if (p.includes("alerts")) return "alerts";
+  if (p.includes("land")) return "land";
+  if (p.includes("profile")) return "profile";
+  return "login";
+}
+
+function getUrlSearchParam(name) {
+  try {
+    const params = new URLSearchParams(window.location.search || "");
+    return params.get(name) || "";
+  } catch {
+    return "";
+  }
+}
+
+function saveWorkspaceSessionCache(ws) {
+  try {
+    if (ws && typeof ws === "object") {
+      window.sessionStorage.setItem(STORAGE_KEYS.WORKSPACE_CACHE, JSON.stringify(ws));
+    }
+  } catch {}
+}
+
+function loadWorkspaceSessionCache() {
+  try {
+    const raw = window.sessionStorage.getItem(STORAGE_KEYS.WORKSPACE_CACHE);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+const savedDrivePrefs = loadLocalFallback(STORAGE_KEYS.DRIVE_MONITOR_PREFS, {
+  enabled: true,
+  intervalSec: 30,
+});
+
+const initialPersistedSession = loadSavedSession();
+const initialWorkspaceCache = loadWorkspaceSessionCache();
+
+const state = {
+  currentPage: getCurrentPageName(),
+  session: null,
+  pendingBootSession: initialPersistedSession,
+  sessionConflict: null,
+  sessionReady: false,
+  users: loadLocalFallback(STORAGE_KEYS.LOCAL_USERS, []),
+  loginLogs: loadLocalFallback(STORAGE_KEYS.LOCAL_LOGIN_LOGS, []),
+  backgroundConfig: {
+    imageUrl: DEFAULT_LUXURY_BG_URL,
+    fileName: "luxury_modern_house_hd.jpg",
+    locked: true,
+    updatedAtMs: 0,
+    updatedBy: "Admin",
+  },
+  workspace: initialWorkspaceCache ? { ...EMPTY_WORKSPACE, ...initialWorkspaceCache } : { ...EMPTY_WORKSPACE },
+  lastSheetSyncMs: 0,
+  sheetsSyncInFlight: false,
+  activeTheme: "dark",
+  systemDark:
+    typeof window.matchMedia === "function"
+      ? window.matchMedia("(prefers-color-scheme: dark)").matches
+      : true,
+  searchQuery: "",
+  searchOpen: false,
+  globalSearchProfileKey: null,
+  globalSearchProfileFallback: null,
+  plusMenuOpen: false,
+  profilePopoverOpen: false,
+  selectedPropertyId: getUrlSearchParam("propertyId") || loadLocalFallback(STORAGE_KEYS.SELECTED_PROPERTY_ID, null),
+  selectedFlatId: getUrlSearchParam("flatId") || loadLocalFallback(STORAGE_KEYS.SELECTED_FLAT_ID, null),
+  flatActiveTab: getUrlSearchParam("tab") || "calculation",
+  historyPage: 1,
+  editingBill: null,
+  editingBillOriginTab: null,
+  receiptBill: null,
+  receiptQrUrl: "",
+  receiptWhatsAppMenuOpen: false,
+  receiptWhatsAppSelected: {},
+  headerModal: null,
+  profileOpen: false,
+  profileSubPage: getUrlSearchParam("sub") || null,
+  profilePanel: null,
+  profileFormError: null,
+  profileNameDraft: null,
+  profilePersonalDraft: null,
+  settingsOpen: false,
+  createUserMatchedRecord: null,
+  deletedUserDocIds: new Set(),
+  settingsTab: "createUser",
+  createUserRole: "renter",
+  registerRoleFilter: "admin",
+  registerUserSearch: "",
+  editingUser: null,
+  pendingRolePermissionsModal: null,
+  billSearch: "",
+  deletePropId: "",
+  deleteFlatId: "",
+  confirmDeleteType: null,
+  confirmDeleteBill: null,
+  confirmDeleteAction: null,
+  accountBlockedModal: null,
+  draftBgUrl: "",
+  draftBgName: "",
+  settingsTabsScrollLeft: 0,
+  adminPanelTabsScrollLeft: 0,
+  calcDraft: null,
+  calcSplitModalOpen: false,
+  calcEditingBaseRent: false,
+  calcBeforeEditBaseRent: null,
+  calcElecRateEditable: false,
+  calcPngRateEditable: false,
+  calcWaterRateEditable: false,
+  calcBeforeEditRates: { elec: 0, png: 0, water: 0 },
+  monthCalcOverrides: {},
+  calcElecPrevEditable: false,
+  calcPngPrevEditable: false,
+  calcWaterPrevEditable: false,
+  calcPendingPrev: { elec: 0, png: 0, water: 0 },
+  monthPrevOverrides: {},
+  profileDraft: null,
+  profileSaving: false,
+  profileFamilyModalOpen: false,
+  profileShiftModalOpen: false,
+  profileShiftPropertyFilter: "all",
+  profileShiftTargetFlatId: "",
+  profileShiftSubmitting: false,
+  profileZoomPhoto: null,
+  historyImagePreview: null,
+  rhSearch: "",
+  rhExpandedId: null,
+  rhViewingProfile: null,
+  rhReactivateModal: null,
+  rhEditingDraft: null,
+  rhDocUploadingSlot: "",
+  rhZoomImage: null,
+  graphMode: "breakdown",
+  graphSelectedId: null,
+  addRenterUniqueId: "",
+  addRenterAadhaarMatched: null,
+  aadhaarLookupReqSeq: 0,
+  uniqueIdStatus: "idle",
+  uniqueIdFeedback: "",
+  uniqueIdReqSeq: 0,
+  uniqueIdTimer: null,
+  submittingRenter: false,
+  resetAddRenterFormOnRender: false,
+  resetCuFormOnRender: false,
+  createUserError: null,
+  editPropSelectedId: null,
+  driveMonitorEnabled: Boolean(savedDrivePrefs.enabled ?? true),
+  driveMonitorIntervalSec:
+    savedDrivePrefs.intervalSec === 15 || savedDrivePrefs.intervalSec === 60
+      ? savedDrivePrefs.intervalSec
+      : 30,
+  driveMonitorScanning: false,
+  driveMonitorLastScanMs: null,
+  driveMonitorSyncedCount: 0,
+  driveMonitorError: null,
+  processedDriveFileIds: new Set(),
+  loginUsername: "",
+  loginPassword: "",
+  loginShowPassword: false,
+  loginVerifying: Boolean(initialPersistedSession),
+  loginError: null,
+  toast: null,
+  toastTimer: null,
+  adminPanel: {
+    activeTab: getUrlSearchParam("tab") || "notifications",
+    sheetLoading: false,
+    sheetLoadedOnce: false,
+    sheetError: "",
+    notifications: [],
+    notifAudienceFilter: "all",
+    notifPublishing: false,
+    reminderPublishing: false,
+    notifEditModal: null,
+    notifDraft: { title: "", message: "", target: "all_active", priority: "normal", expireDays: 0 },
+    reminderDraft: { title: "", description: "", target: "all_active", priority: "normal", expireDays: 0, monthKey: "", scheduleDate: "" },
+    mediaView: "live",
+    mediaMonthKey: "",
+    mediaStatusFilter: "all",
+    mediaSearch: "",
+    mediaHistorySearch: "",
+    mediaHistoryCategory: "all",
+    mediaGlobalByMonth: {},
+    mediaRenterDocs: [],
+    mediaHistoryPhotos: [],
+    mediaReadingLogs: [],
+    mediaReadingDrafts: {},
+    mediaRejectModal: null,
+    mediaBusyKey: "",
+    utrPayments: [],
+    utrSheetRows: [],
+    utrFirebaseRows: [],
+    utrStatusFilter: "all",
+    utrSearch: "",
+    utrCreateOpen: false,
+    utrRejectModal: null,
+    utrBusyId: "",
+    utrUploadBusy: false,
+    utrDraftProofUrl: "",
+    utrDraftProofFileId: "",
+    utrDraftProofName: "",
+    tickets: [],
+    maintenanceExpenses: [],
+    ticketStatusFilter: "all",
+    ticketSearch: "",
+    ticketCreateOpen: false,
+    ticketResolveModal: null,
+    ticketUploadBusy: false,
+    ticketDraftPhotoUrl: "",
+    ticketDraftPhotoFileId: "",
+    ticketDraftPhotoName: "",
+    contactSettings: [],
+    contactScopeKey: "all",
+    contactDraft: { name: "", phone: "", email: "", secondaryPhone: "", address: "" },
+    contactSaving: false,
+    appLinks: {
+      android: { ...DEFAULT_APP_LINKS.android },
+      ios: { ...DEFAULT_APP_LINKS.ios },
+    },
+    editingAppPlatform: null,
+    appSavingPlatform: "",
+  },
+  landFd: {
+    activeTab: getUrlSearchParam("tab") === "fd" ? "fd" : "land",
+    loading: false,
+    loadedOnce: false,
+    saving: false,
+    error: "",
+    plots: [],
+    partners: [],
+    allotments: [],
+    fdPortfolio: [],
+    activeForm: "",
+    editingPlotId: "",
+    plotDraft: null,
+    editingPartnerId: "",
+    partnerDraft: null,
+    editingAllotmentId: "",
+    allotmentDraft: null,
+    ledgerSubTab: "partner",
+    ledgerSearch: "",
+    ledgerFilter: "all",
+    fdSubTab: "calculator",
+    showAllPlaces: false,
+    editingFdId: "",
+    fdDraft: null,
+    historyCategoryFilter: "all",
+    historyPlaceFilter: "all",
+    tdsRatePercent: 10,
+    tdsThreshold: 40000,
+  },
+  privateChat: {
+    open: false,
+    pos: null,
+    searchQuery: "",
+    activeContactId: null,
+    activeRoomId: null,
+    activeContactSnapshot: null,
+    roomsMap: loadLocalFallback(STORAGE_KEYS.LOCAL_CHAT_ROOMS, {}),
+    messagesByRoom: loadLocalFallback(STORAGE_KEYS.LOCAL_CHAT_MESSAGES, {}),
+    messageLimit: 40,
+    draftText: "",
+    broadcastOpen: false,
+    broadcastText: "",
+    broadcastSending: false,
+    attachmentUploading: false,
+    confirmClearOpen: false,
+    clearing: false,
+    loadingRoom: false,
+    firebaseConnected: false,
+    unsubChatRooms: null,
+    unsubRoomMessages: null,
+  },
+  sessionSeenInLiveUsers: false,
+  unsubSession: null,
+  unsubUserBlock: null,
+  unsubRenterDocs: null,
+  unsubBackground: null,
+  unsubAdminNotifs: null,
+  unsubAdminMedia: null,
+  unsubAdminApps: null,
+  unsubAdminUtr: null,
+  unsubAdminTickets: null,
+  unsubAdminMaintExpenses: null,
+  driveIntervalHandle: null,
+};

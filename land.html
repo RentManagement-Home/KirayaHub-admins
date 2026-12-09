@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KirayaHub — Land Records &amp; Fixed Deposits</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23007BFF'/%3E%3Cpath d='M16 31L32 17l16 14v17a2 2 0 0 1-2 2H37V38H27v12h-9a2 2 0 0 1-2-2V31z' fill='%23ffffff'/%3E%3C/svg%3E" />
+  <meta
+    name="description"
+    content="KirayaHub Site 2 Admin Control Panel — Land Records (Khyat), Farming Partners, Allotments &amp; Fixed Deposit (FD) Portfolio."
+  />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&family=JetBrains+Mono:wght@500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="./css/styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/11.6.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/11.6.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore-compat.js"></script>
+</head>
+<body class="bg-slate-950 text-white antialiased" data-page="land">
+  <div id="kh-dashboard-bg" data-testid="dashboard-background-image" aria-hidden="true"></div>
+  <div id="root"></div>
+
+  <script src="./js/config.js"></script>
+  <script src="./js/utils.js"></script>
+  <script src="./js/firebase-service.js"></script>
+  <script src="./js/sheets-drive-service.js"></script>
+  <script src="./js/chat-service.js"></script>
+  <script src="./js/layout-shared.js"></script>
+  <script src="./js/page-land.js"></script>
+  <script src="./js/app-bootstrap.js"></script>
+</body>
+</html>
