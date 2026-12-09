@@ -4766,6 +4766,7 @@ FLAT_RATES: "kirayahub_flat_rates_v1",
 LOCAL_CHAT_ROOMS: "kirayahub_private_chat_rooms_cache_v1",
 LOCAL_CHAT_MESSAGES: "kirayahub_private_chat_messages_cache_v1",
 LOCAL_CONTACT_SETTINGS: "kirayahub_contact_settings_cache_v1",
+NAV_STATE: "kirayahub_nav_state_v1",
 };
 function getRentScheduleKey(flat) {
 if (!flat) return "";
@@ -6404,6 +6405,296 @@ targetState.profileSubPage = null;
 targetState.profileFormError = null;
 targetState.profilePersonalDraft = null;
 targetState.createUserError = null;
+return targetState;
+}
+/* ============================================================================
+* NAVIGATION STATE & URL HASH PERSISTENCE (PURE HELPERS)
+* ========================================================================== */
+const VALID_FLAT_TABS = new Set(["calculation", "history", "profile", "renterHistory", "graph"]);
+const VALID_ADMIN_PANEL_TABS = new Set(["notifications", "media", "utr", "tickets", "contact", "apps"]);
+const VALID_ADMIN_MEDIA_VIEWS = new Set(["live", "history"]);
+const VALID_LAND_TABS = new Set(["land", "fd"]);
+const VALID_LAND_LEDGER_SUBTABS = new Set(["partner", "plot", "allotment"]);
+const VALID_LAND_FD_SUBTABS = new Set(["calculator", "portfolio", "history"]);
+const VALID_REGISTER_ROLE_FILTERS = new Set(["admin", "renter", "viewer", "manager", "blocked"]);
+const VALID_GRAPH_MODES = new Set(["breakdown", "trend"]);
+const VALID_CREATE_USER_ROLES = new Set(["admin", "renter", "viewer", "manager"]);
+
+function safeDecodeNavSegment(seg) {
+try {
+return decodeURIComponent(String(seg || "").trim());
+} catch {
+return String(seg || "").trim();
+}
+}
+
+function serializeNavState(st = {}) {
+const src = st && typeof st === "object" ? st : {};
+const selectedFlatIdRaw = src.selectedFlatId ? String(src.selectedFlatId).trim() : "";
+let view = "home";
+if (selectedFlatIdRaw) {
+view = "flat";
+} else if (src.profileOpen) {
+view = "profile";
+} else if (src.headerModal === "notifications") {
+view = "alerts";
+} else if (src.headerModal === "expenses" || src.headerModal === "landFd") {
+view = "land";
+}
+const rawSubPage = String(src.profileSubPage || "").trim();
+const profileSubPage = view === "profile" && VALID_PROFILE_SUBPAGES.has(rawSubPage) ? rawSubPage : null;
+const rawFlatTab = String(src.flatActiveTab || "").trim();
+const flatActiveTab = VALID_FLAT_TABS.has(rawFlatTab) ? rawFlatTab : "calculation";
+const historyPage = Math.max(1, parseInt(src.historyPage, 10) || 1);
+const rawGraphMode = String(src.graphMode || "").trim();
+const graphMode = VALID_GRAPH_MODES.has(rawGraphMode) ? rawGraphMode : "breakdown";
+const rawRegFilter = String(src.registerRoleFilter || "").trim();
+const registerRoleFilter = VALID_REGISTER_ROLE_FILTERS.has(rawRegFilter) ? rawRegFilter : "admin";
+const rawCreateRole = String(src.createUserRole || "").trim();
+const createUserRole = VALID_CREATE_USER_ROLES.has(rawCreateRole) ? rawCreateRole : "renter";
+const rawAdminTab = String(src.adminPanel?.activeTab || src.adminPanelTab || "").trim();
+const adminPanelTab = VALID_ADMIN_PANEL_TABS.has(rawAdminTab) ? rawAdminTab : "notifications";
+const rawMediaView = String(src.adminPanel?.mediaView || src.adminMediaView || "").trim();
+const adminMediaView = VALID_ADMIN_MEDIA_VIEWS.has(rawMediaView) ? rawMediaView : "live";
+const adminContactScopeKey = String(src.adminPanel?.contactScopeKey || src.adminContactScopeKey || "all").trim() || "all";
+const rawLandTab = String(src.landFd?.activeTab || src.landActiveTab || "").trim();
+const landActiveTab = VALID_LAND_TABS.has(rawLandTab) ? rawLandTab : "land";
+const rawLedgerSub = String(src.landFd?.ledgerSubTab || src.landLedgerSubTab || "").trim();
+const landLedgerSubTab = VALID_LAND_LEDGER_SUBTABS.has(rawLedgerSub) ? rawLedgerSub : "partner";
+const rawFdSub = String(src.landFd?.fdSubTab || src.landFdSubTab || "").trim();
+const landFdSubTab = VALID_LAND_FD_SUBTABS.has(rawFdSub) ? rawFdSub : "calculator";
+const selectedPropertyId = src.selectedPropertyId ? String(src.selectedPropertyId).trim() : null;
+const editPropSelectedId = src.editPropSelectedId ? String(src.editPropSelectedId).trim() : null;
+const privateChatOpen = Boolean(src.privateChat ? src.privateChat.open : src.privateChatOpen);
+const privateChatContactId = src.privateChat
+? (src.privateChat.activeContactId ? String(src.privateChat.activeContactId).trim() : null)
+: (src.privateChatContactId ? String(src.privateChatContactId).trim() : null);
+
+return {
+view,
+selectedPropertyId: selectedPropertyId || null,
+selectedFlatId: view === "flat" ? selectedFlatIdRaw : null,
+flatActiveTab,
+historyPage,
+graphMode,
+profileSubPage,
+registerRoleFilter,
+createUserRole,
+editPropSelectedId: editPropSelectedId || null,
+adminPanelTab,
+adminMediaView,
+adminContactScopeKey,
+landActiveTab,
+landLedgerSubTab,
+landFdSubTab,
+privateChatOpen,
+privateChatContactId: privateChatContactId || null,
+};
+}
+
+function buildNavHashFromState(nav = {}) {
+const n = nav && typeof nav === "object" ? nav : {};
+if (n.view === "flat" && n.selectedFlatId) {
+const tab = VALID_FLAT_TABS.has(n.flatActiveTab) ? n.flatActiveTab : "calculation";
+return `#flat/${encodeURIComponent(n.selectedFlatId)}/${encodeURIComponent(tab)}`;
+}
+if (n.view === "profile") {
+if (n.profileSubPage && VALID_PROFILE_SUBPAGES.has(n.profileSubPage)) {
+return `#profile/${encodeURIComponent(n.profileSubPage)}`;
+}
+return "#profile";
+}
+if (n.view === "alerts") {
+const tab = VALID_ADMIN_PANEL_TABS.has(n.adminPanelTab) ? n.adminPanelTab : "notifications";
+return `#alerts/${encodeURIComponent(tab)}`;
+}
+if (n.view === "land") {
+const tab = VALID_LAND_TABS.has(n.landActiveTab) ? n.landActiveTab : "land";
+if (tab === "fd") {
+const sub = VALID_LAND_FD_SUBTABS.has(n.landFdSubTab) ? n.landFdSubTab : "calculator";
+return `#land/fd/${encodeURIComponent(sub)}`;
+}
+const sub = VALID_LAND_LEDGER_SUBTABS.has(n.landLedgerSubTab) ? n.landLedgerSubTab : "partner";
+return `#land/land/${encodeURIComponent(sub)}`;
+}
+if (n.selectedPropertyId) {
+return `#property/${encodeURIComponent(n.selectedPropertyId)}`;
+}
+return "#home";
+}
+
+function parseNavHash(rawHash = "") {
+const cleaned = String(rawHash || "").trim().replace(/^#\/?/, "").replace(/\/+$/, "");
+if (!cleaned) return null;
+const parts = cleaned.split("/").map(safeDecodeNavSegment).filter(Boolean);
+if (!parts.length) return null;
+const root = parts[0].toLowerCase();
+if (root === "home") {
+return { view: "home", selectedPropertyId: null, selectedFlatId: null, profileSubPage: null };
+}
+if (root === "property") {
+const propId = parts[1] || null;
+return { view: "home", selectedPropertyId: propId, selectedFlatId: null, profileSubPage: null };
+}
+if (root === "flat") {
+const flatId = parts[1] || "";
+if (!flatId) return { view: "home", selectedFlatId: null };
+const rawTab = parts[2] || "";
+const flatActiveTab = VALID_FLAT_TABS.has(rawTab) ? rawTab : "calculation";
+return { view: "flat", selectedFlatId: flatId, flatActiveTab, profileSubPage: null };
+}
+if (root === "profile") {
+const rawSub = parts[1] || "";
+const profileSubPage = VALID_PROFILE_SUBPAGES.has(rawSub) ? rawSub : null;
+return { view: "profile", profileSubPage, selectedFlatId: null };
+}
+if (root === "alerts") {
+const rawTab = parts[1] || "";
+const adminPanelTab = VALID_ADMIN_PANEL_TABS.has(rawTab) ? rawTab : "notifications";
+return { view: "alerts", adminPanelTab, selectedFlatId: null, profileSubPage: null };
+}
+if (root === "land") {
+const rawTab = (parts[1] || "").toLowerCase();
+const landActiveTab = VALID_LAND_TABS.has(rawTab) ? rawTab : "land";
+const rawSub = (parts[2] || "").toLowerCase();
+if (landActiveTab === "fd") {
+const landFdSubTab = VALID_LAND_FD_SUBTABS.has(rawSub) ? rawSub : "calculator";
+return { view: "land", landActiveTab: "fd", landFdSubTab, selectedFlatId: null, profileSubPage: null };
+}
+const landLedgerSubTab = VALID_LAND_LEDGER_SUBTABS.has(rawSub) ? rawSub : "partner";
+return { view: "land", landActiveTab: "land", landLedgerSubTab, selectedFlatId: null, profileSubPage: null };
+}
+return null;
+}
+
+function resolveRestoredNavState({ hash = "", stored = null, workspace = null } = {}) {
+const base = serializeNavState({});
+const storedClean = stored && typeof stored === "object" ? {
+...base,
+view: ["home", "flat", "profile", "alerts", "land"].includes(stored.view) ? stored.view : "home",
+selectedPropertyId: stored.selectedPropertyId ? String(stored.selectedPropertyId).trim() : null,
+selectedFlatId: stored.selectedFlatId ? String(stored.selectedFlatId).trim() : null,
+flatActiveTab: VALID_FLAT_TABS.has(stored.flatActiveTab) ? stored.flatActiveTab : base.flatActiveTab,
+historyPage: Math.max(1, parseInt(stored.historyPage, 10) || 1),
+graphMode: VALID_GRAPH_MODES.has(stored.graphMode) ? stored.graphMode : base.graphMode,
+profileSubPage: VALID_PROFILE_SUBPAGES.has(stored.profileSubPage) ? stored.profileSubPage : null,
+registerRoleFilter: VALID_REGISTER_ROLE_FILTERS.has(stored.registerRoleFilter) ? stored.registerRoleFilter : base.registerRoleFilter,
+createUserRole: VALID_CREATE_USER_ROLES.has(stored.createUserRole) ? stored.createUserRole : base.createUserRole,
+editPropSelectedId: stored.editPropSelectedId ? String(stored.editPropSelectedId).trim() : null,
+adminPanelTab: VALID_ADMIN_PANEL_TABS.has(stored.adminPanelTab) ? stored.adminPanelTab : base.adminPanelTab,
+adminMediaView: VALID_ADMIN_MEDIA_VIEWS.has(stored.adminMediaView) ? stored.adminMediaView : base.adminMediaView,
+adminContactScopeKey: stored.adminContactScopeKey ? String(stored.adminContactScopeKey).trim() : base.adminContactScopeKey,
+landActiveTab: VALID_LAND_TABS.has(stored.landActiveTab) ? stored.landActiveTab : base.landActiveTab,
+landLedgerSubTab: VALID_LAND_LEDGER_SUBTABS.has(stored.landLedgerSubTab) ? stored.landLedgerSubTab : base.landLedgerSubTab,
+landFdSubTab: VALID_LAND_FD_SUBTABS.has(stored.landFdSubTab) ? stored.landFdSubTab : base.landFdSubTab,
+privateChatOpen: Boolean(stored.privateChatOpen),
+privateChatContactId: stored.privateChatContactId ? String(stored.privateChatContactId).trim() : null,
+} : base;
+
+const parsedHash = parseNavHash(hash);
+const merged = parsedHash ? { ...storedClean, ...parsedHash } : { ...storedClean };
+if (merged.view !== "flat") merged.selectedFlatId = null;
+if (merged.view !== "profile") merged.profileSubPage = null;
+
+if (workspace && typeof workspace === "object") {
+const props = Array.isArray(workspace.properties) ? workspace.properties : [];
+const flats = Array.isArray(workspace.flats) ? workspace.flats : [];
+if (merged.view === "flat") {
+const matchedFlat = merged.selectedFlatId ? flats.find((f) => f && f.id === merged.selectedFlatId) : null;
+const matchedProp = matchedFlat ? props.find((p) => p && p.id === matchedFlat.propertyId) : null;
+if (matchedFlat && matchedProp) {
+merged.selectedPropertyId = matchedFlat.propertyId;
+} else {
+merged.view = "home";
+merged.selectedFlatId = null;
+}
+}
+if (merged.selectedPropertyId && !props.some((p) => p && p.id === merged.selectedPropertyId)) {
+merged.selectedPropertyId = null;
+}
+if (merged.editPropSelectedId && !props.some((p) => p && p.id === merged.editPropSelectedId)) {
+merged.editPropSelectedId = null;
+}
+}
+return merged;
+}
+
+function applyRestoredNavState(targetState, restored) {
+if (!targetState || typeof targetState !== "object" || !restored || typeof restored !== "object") {
+return targetState;
+}
+targetState.profilePopoverOpen = false;
+targetState.plusMenuOpen = false;
+targetState.settingsOpen = false;
+targetState.profileFormError = null;
+targetState.profilePersonalDraft = null;
+targetState.calcDraft = null;
+targetState.profileDraft = null;
+targetState.flatActiveTab = VALID_FLAT_TABS.has(restored.flatActiveTab) ? restored.flatActiveTab : "calculation";
+targetState.historyPage = Math.max(1, parseInt(restored.historyPage, 10) || 1);
+targetState.graphMode = VALID_GRAPH_MODES.has(restored.graphMode) ? restored.graphMode : "breakdown";
+targetState.registerRoleFilter = VALID_REGISTER_ROLE_FILTERS.has(restored.registerRoleFilter) ? restored.registerRoleFilter : "admin";
+targetState.createUserRole = VALID_CREATE_USER_ROLES.has(restored.createUserRole) ? restored.createUserRole : "renter";
+targetState.editPropSelectedId = restored.editPropSelectedId || null;
+
+if (targetState.adminPanel && typeof targetState.adminPanel === "object") {
+targetState.adminPanel.activeTab = VALID_ADMIN_PANEL_TABS.has(restored.adminPanelTab) ? restored.adminPanelTab : "notifications";
+targetState.adminPanel.mediaView = VALID_ADMIN_MEDIA_VIEWS.has(restored.adminMediaView) ? restored.adminMediaView : "live";
+if (restored.adminContactScopeKey) {
+targetState.adminPanel.contactScopeKey = restored.adminContactScopeKey;
+}
+}
+if (targetState.landFd && typeof targetState.landFd === "object") {
+targetState.landFd.activeTab = VALID_LAND_TABS.has(restored.landActiveTab) ? restored.landActiveTab : "land";
+targetState.landFd.ledgerSubTab = VALID_LAND_LEDGER_SUBTABS.has(restored.landLedgerSubTab) ? restored.landLedgerSubTab : "partner";
+targetState.landFd.fdSubTab = VALID_LAND_FD_SUBTABS.has(restored.landFdSubTab) ? restored.landFdSubTab : "calculator";
+}
+if (targetState.privateChat && typeof targetState.privateChat === "object") {
+targetState.privateChat.open = Boolean(restored.privateChatOpen);
+targetState.privateChat.activeContactId = restored.privateChatContactId || null;
+}
+
+if (restored.view === "flat" && restored.selectedFlatId) {
+targetState.selectedFlatId = restored.selectedFlatId;
+targetState.selectedPropertyId = restored.selectedPropertyId || null;
+targetState.profileOpen = false;
+targetState.profileSubPage = null;
+targetState.headerModal = null;
+} else if (restored.view === "profile") {
+targetState.selectedFlatId = null;
+targetState.selectedPropertyId = restored.selectedPropertyId || null;
+targetState.profileOpen = true;
+targetState.profileSubPage = restored.profileSubPage && VALID_PROFILE_SUBPAGES.has(restored.profileSubPage) ? restored.profileSubPage : null;
+targetState.headerModal = null;
+if (targetState.profileSubPage === "backgroundPhoto" && targetState.backgroundConfig) {
+targetState.draftBgUrl = targetState.backgroundConfig.imageUrl;
+targetState.draftBgName = targetState.backgroundConfig.fileName;
+}
+if (targetState.profileSubPage === "addRenter") {
+targetState.addRenterAadhaarMatched = null;
+targetState.addRenterUniqueId = computeNextSequentialUniqueId(targetState.workspace, targetState.users);
+targetState.uniqueIdStatus = "idle";
+targetState.uniqueIdFeedback = "";
+}
+} else if (restored.view === "alerts") {
+targetState.selectedFlatId = null;
+targetState.selectedPropertyId = restored.selectedPropertyId || null;
+targetState.profileOpen = false;
+targetState.profileSubPage = null;
+targetState.headerModal = "notifications";
+} else if (restored.view === "land") {
+targetState.selectedFlatId = null;
+targetState.selectedPropertyId = restored.selectedPropertyId || null;
+targetState.profileOpen = false;
+targetState.profileSubPage = null;
+targetState.headerModal = "expenses";
+} else {
+targetState.selectedFlatId = null;
+targetState.selectedPropertyId = restored.selectedPropertyId || null;
+targetState.profileOpen = false;
+targetState.profileSubPage = null;
+targetState.headerModal = null;
+}
 return targetState;
 }
 /* ============================================================================
@@ -13293,8 +13584,64 @@ window.sessionStorage.removeItem(STORAGE_KEYS.SESSION_BACKUP);
 }
 } catch {}
 }
+function persistCurrentNavState(st = state) {
+if (!st || !st.session || st.loginVerifying) return;
+try {
+const nav = serializeNavState(st);
+window.localStorage.setItem(STORAGE_KEYS.NAV_STATE, JSON.stringify(nav));
+const nextHash = buildNavHashFromState(nav);
+if (window.location.hash !== nextHash) {
+window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}${nextHash}`);
+}
+} catch {}
+}
+function clearPersistedNavState() {
+try {
+window.localStorage.removeItem(STORAGE_KEYS.NAV_STATE);
+} catch {}
+try {
+if (window.location.hash) {
+window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
+}
+} catch {}
+}
+function triggerViewSideEffectsAfterNavRestore() {
+if (!state.session) return;
+if (state.headerModal === "notifications") {
+if (state.adminPanel.activeTab === "contact") {
+syncContactDraftForScope(state.adminPanel.contactScopeKey || "all");
+loadAdminPanelSheetData("contact", false).catch(() => {});
+} else {
+loadAdminPanelSheetData("all", false).catch(() => {});
+}
+} else if (state.headerModal === "expenses") {
+loadLandAndFdData(false).catch(() => {});
+} else if (state.profileOpen && state.profileSubPage === "addRenter") {
+syncAddRenterFirebaseUsersBackground();
+}
+}
+function restorePersistedNavStateFromBrowser(opts = {}) {
+if (!state.session) return;
+let stored = null;
+try {
+const raw = window.localStorage.getItem(STORAGE_KEYS.NAV_STATE);
+if (raw) {
+const parsed = JSON.parse(raw);
+if (parsed && typeof parsed === "object") stored = parsed;
+}
+} catch {}
+const rawHash = opts.hashOverride !== undefined ? opts.hashOverride : (window.location.hash || "");
+const resolved = resolveRestoredNavState({
+hash: rawHash,
+stored,
+workspace: state.workspace,
+});
+applyRestoredNavState(state, resolved);
+triggerViewSideEffectsAfterNavRestore();
+}
 function wipeAllBrowserSessionAndCache() {
 persistSession(null);
+clearPersistedNavState();
 try {
 window.localStorage.clear();
 } catch {}
@@ -13827,6 +14174,11 @@ state.sessionConflict = null;
 state.accountBlockedModal = null;
 state.selectedPropertyId = null;
 state.selectedFlatId = null;
+state.profileOpen = false;
+state.profileSubPage = null;
+state.headerModal = null;
+state.settingsOpen = false;
+clearPersistedNavState();
 state.session = newSession;
 persistSession(newSession);
 await registerFirebaseActiveSession(
@@ -18241,6 +18593,9 @@ ${c.unreadCount > 0 ? `<span data-testid="chat-unread-${esc(c.id)}" class="min-w
 function renderPrivateChatWidget(opts = {}) {
 const host = document.getElementById("kh-private-chat-host");
 if (!host) return;
+if (state.session && !state.loginVerifying) {
+persistCurrentNavState(state);
+}
 if (!state.session || !state.privateChat.open) {
 host.innerHTML = "";
 return;
@@ -21920,6 +22275,7 @@ const activeProp = activeFlat
 : null;
 const isFlatFullScreen = Boolean(activeFlat && activeProp);
 const inlineViewMode = isFlatFullScreen ? null : resolveInlineMainViewMode();
+persistCurrentNavState(state);
 const inlineViewKey = inlineViewMode === "profile" ? `profile:${state.profileSubPage || "main"}` : (inlineViewMode || "");
 const prevMainEl = document.getElementById("kh-main-content");
 const prevInlineViewKey = prevMainEl ? prevMainEl.getAttribute("data-inline-view-key") || prevMainEl.getAttribute("data-inline-view-mode") || "" : "";
@@ -29423,6 +29779,7 @@ state.loginError = "Your account is blocked.";
 state.session = bootSess;
 state.pendingBootSession = null;
 state.loginVerifying = false;
+restorePersistedNavStateFromBrowser();
 }
 }
 checkActiveSessionBlockedAgainstUsers(state.users);
@@ -29433,6 +29790,11 @@ syncPersistentBackground("login");
 renderApp();
 }
 }
+window.addEventListener("hashchange", () => {
+if (!state.session || state.loginVerifying) return;
+restorePersistedNavStateFromBrowser({ hashOverride: window.location.hash || "" });
+renderApp();
+});
 document.addEventListener("keydown", (ev) => {
 if (state.accountBlockedModal) {
 ev.preventDefault();
