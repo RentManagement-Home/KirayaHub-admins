@@ -4348,3 +4348,32 @@ function restorePersistedNavStateFromBrowser() {
     }
   } catch (e) {}
 }
+function navigateToPage(target) {
+  if (!target) return;
+  if (typeof persistNavStateToBrowser === "function") {
+    try { persistNavStateToBrowser(); } catch (e) {}
+  }
+  const clean = String(target).trim();
+  if (/\.html($|\?|#)/i.test(clean)) {
+    window.location.href = clean;
+    return;
+  }
+  const map = {
+    login: "index.html",
+    home: "home.html",
+    flat: "flat.html",
+    alerts: "alerts.html",
+    land: "land.html",
+    profile: "profile.html"
+  };
+  window.location.href = map[clean.toLowerCase()] || (clean + ".html");
+}
+
+function handleBrowserPopState() {
+  if (typeof restorePersistedNavStateFromBrowser === "function") {
+    restorePersistedNavStateFromBrowser();
+  }
+  if (typeof renderApp === "function") {
+    try { renderApp(); } catch (e) {}
+  }
+}
