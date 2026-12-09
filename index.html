@@ -5908,7 +5908,7 @@ roleLabel,
 email,
 mobile,
 initials,
-detailsPrefix: `@${username} • ID: ${userId} • ${roleLabel}`,
+detailsPrefix: `@${username}`,
 statusText: "Verified Active",
 };
 }
@@ -5999,6 +5999,9 @@ targetState.addRenterUniqueId = "";
 targetState.addRenterAadhaarMatched = null;
 targetState.uniqueIdStatus = "idle";
 targetState.uniqueIdFeedback = "";
+}
+if (key === "editProperty") {
+targetState.editPropSelectedId = null;
 }
 return targetState;
 }
@@ -8295,9 +8298,12 @@ return Object.values(rec).some((v) => v !== undefined && v !== null && String(v)
 function sanitizeWorkspaceRows(raw) {
 const src = raw && typeof raw === "object" ? raw : {};
 return {
-properties: (Array.isArray(src.properties) ? src.properties : []).filter((p) =>
-isNonEmptyRecord(p, ["id", "name"])
-),
+properties: (Array.isArray(src.properties) ? src.properties : [])
+.filter((p) => isNonEmptyRecord(p, ["id", "name"]))
+.map((p) => ({
+...p,
+upiDisplayName: normalizePropertyUpiDisplayName(p.upiDisplayName),
+})),
 flats: (Array.isArray(src.flats) ? src.flats : []).filter((f) =>
 isNonEmptyRecord(f, ["id", "flatName"])
 ),
@@ -8418,6 +8424,10 @@ mode: "no-cors",
 body: formData,
 });
 }
+function normalizePropertyUpiDisplayName(rawUpiDisplayName) {
+if (rawUpiDisplayName === null || rawUpiDisplayName === undefined) return "";
+return String(rawUpiDisplayName).trim();
+}
 function buildPropertyFormData(prop) {
 const fd = new FormData();
 appendFormField(fd, "formType", "Property");
@@ -8426,7 +8436,7 @@ appendFormField(fd, "id", prop.id);
 appendFormField(fd, "name", prop.name);
 appendFormField(fd, "address", prop.address || "");
 appendFormField(fd, "upiId", prop.upiId || "");
-appendFormField(fd, "upiDisplayName", prop.upiDisplayName || prop.name || "");
+appendFormField(fd, "upiDisplayName", normalizePropertyUpiDisplayName(prop.upiDisplayName));
 appendFormField(fd, "ownerPhone", formatIndianPhoneForStorage(prop.ownerPhone || ""));
 appendFormField(fd, "createdAt", prop.createdAt || getISTDateString());
 appendFormField(fd, "createdAtMs", prop.createdAtMs || Date.now());
@@ -14524,7 +14534,7 @@ electricityMeterNumber: flat.electricityMeterNumber || "",
 electricityFixedRate: isBlankVal(flat.electricityFixedRate) || ((isVacant || isFreshBlank) && resolvedRates.elec === 0) ? "" : resolvedRates.elec,
 propAddress: property.address || "",
 propUpiId: property.upiId || "",
-propUpiName: property.upiDisplayName || "",
+propUpiName: normalizePropertyUpiDisplayName(property.upiDisplayName),
 propPhone: property.ownerPhone || "",
 bhk: { ...(flat.bhk || { flatLocation: "", rooms: 2, kitchen: 1, bathroom: 1, hall: 1 }) },
 checklist: {
@@ -15616,8 +15626,8 @@ ${iconHtml("camera", "h-3 w-3")}
 <div><label class="block text-[11px] text-slate-300 mb-1">Electricity Meter Number</label><input type="text" data-prof-field="electricityMeterNumber" value="${esc(p.electricityMeterNumber)}" class="w-full h-9 rounded-lg border border-white/20 bg-slate-900/80 px-2.5 font-mono text-white" /></div>
 <div><label class="block text-[11px] text-slate-300 mb-1">Electricity Fixed Rate (₹)</label><input type="number" step="0.5" placeholder="" data-prof-field="electricityFixedRate" value="${p.electricityFixedRate === "" ? "" : p.electricityFixedRate}" class="w-full h-9 rounded-lg border border-white/20 bg-slate-900/80 px-2.5 font-mono text-white" /></div>
 <div class="col-span-2"><label class="block text-[11px] text-slate-300 mb-1">Property Location Address</label><input type="text" data-prof-field="propAddress" value="${esc(p.propAddress)}" class="w-full h-9 rounded-lg border border-white/20 bg-slate-900/80 px-2.5 text-white" /></div>
-<div><label class="block text-[11px] text-slate-300 mb-1">Property UPI ID / VPA</label><input type="text" data-prof-field="propUpiId" value="${esc(p.propUpiId)}" class="w-full h-9 rounded-lg border border-white/20 bg-slate-900/80 px-2.5 font-mono text-amber-200" /></div>
-<div><label class="block text-[11px] text-slate-300 mb-1">Property UPI Display Name</label><input type="text" data-prof-field="propUpiName" value="${esc(p.propUpiName)}" class="w-full h-9 rounded-lg border border-white/20 bg-slate-900/80 px-2.5 text-white" /></div>
+<div><label class="block text-[11px] text-slate-300 mb-1">Property UPI ID / VPA</label><input type="text" autocomplete="off" data-prof-field="propUpiId" value="${esc(p.propUpiId)}" class="w-full h-9 rounded-lg border border-white/20 bg-slate-900/80 px-2.5 font-mono text-amber-200" /></div>
+<div><label class="block text-[11px] text-slate-300 mb-1">Property UPI Display Name</label><input type="text" autocomplete="off" data-prof-field="propUpiName" value="${esc(normalizePropertyUpiDisplayName(p.propUpiName))}" class="w-full h-9 rounded-lg border border-white/20 bg-slate-900/80 px-2.5 text-white" /></div>
 <div class="col-span-2"><label class="block text-[11px] text-slate-300 mb-1">Owner Contact Phone (+91)</label><input type="tel" inputmode="numeric" maxlength="14" autocomplete="tel" data-kh-phone-input="true" data-prof-field="propPhone" data-testid="profile-owner-phone-input" value="${esc(formatIndianPhoneDisplay(p.propPhone))}" placeholder="+91 9876543210" class="w-full h-9 rounded-lg border border-white/20 bg-slate-900/80 px-2.5 font-mono text-white" /></div>
 </div>
 <button type="button" data-action="save-utility-rates" class="mt-2 w-full h-10 rounded-xl bg-[#007BFF] hover:bg-blue-500 text-xs font-bold text-white flex items-center justify-center gap-1.5 cursor-pointer transition">${iconHtml("save", "h-4 w-4")}<span>Save Utility &amp; Rates</span></button>
@@ -18913,13 +18923,13 @@ const properties = sortPropertiesByName(state.workspace.properties);
 const flats = state.workspace.flats;
 if (sub === "addProperty") {
 return `
-<form id="kh-add-prop-form" class="space-y-4 text-sm" data-testid="add-property-form">
+<form id="kh-add-prop-form" autocomplete="off" class="space-y-4 text-sm" data-testid="add-property-form">
 <div id="kh-add-prop-error"></div>
-<div><label for="kh-prop-name" class="block text-xs font-semibold text-slate-300 mb-1.5">Building / Property Name *</label><input id="kh-prop-name" type="text" required placeholder="e.g. Sapphire Residency" data-testid="add-property-name-input" class="w-full h-11 rounded-xl border border-white/15 bg-slate-950 px-3.5 text-white outline-none focus:border-[#007BFF]" /></div>
-<div><label for="kh-prop-addr" class="block text-xs font-semibold text-slate-300 mb-1.5">Property Location Address</label><input id="kh-prop-addr" type="text" placeholder="Plot, Sector, City" class="w-full h-11 rounded-xl border border-white/15 bg-slate-950 px-3.5 text-white outline-none focus:border-[#007BFF]" /></div>
+<div><label for="kh-prop-name" class="block text-xs font-semibold text-slate-300 mb-1.5">Building / Property Name *</label><input id="kh-prop-name" type="text" required autocomplete="off" placeholder="e.g. Sapphire Residency" data-testid="add-property-name-input" class="w-full h-11 rounded-xl border border-white/15 bg-slate-950 px-3.5 text-white outline-none focus:border-[#007BFF]" /></div>
+<div><label for="kh-prop-addr" class="block text-xs font-semibold text-slate-300 mb-1.5">Property Location Address</label><input id="kh-prop-addr" type="text" autocomplete="off" placeholder="Plot, Sector, City" class="w-full h-11 rounded-xl border border-white/15 bg-slate-950 px-3.5 text-white outline-none focus:border-[#007BFF]" /></div>
 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-<div><label for="kh-prop-upi" class="block text-xs font-semibold text-slate-300 mb-1.5">Property UPI ID / VPA</label><input id="kh-prop-upi" type="text" placeholder="building@okhdfcbank" data-testid="add-property-upi-input" class="w-full h-11 rounded-xl border border-white/15 bg-slate-950 px-3.5 font-mono text-amber-200 outline-none focus:border-[#007BFF]" /></div>
-<div><label for="kh-prop-upiname" class="block text-xs font-semibold text-slate-300 mb-1.5">UPI Display Name</label><input id="kh-prop-upiname" type="text" placeholder="Owner / Estate Name" class="w-full h-11 rounded-xl border border-white/15 bg-slate-950 px-3.5 text-white outline-none focus:border-[#007BFF]" /></div>
+<div><label for="kh-prop-upi" class="block text-xs font-semibold text-slate-300 mb-1.5">Property UPI ID / VPA</label><input id="kh-prop-upi" type="text" autocomplete="off" placeholder="building@okhdfcbank" data-testid="add-property-upi-input" class="w-full h-11 rounded-xl border border-white/15 bg-slate-950 px-3.5 font-mono text-amber-200 outline-none focus:border-[#007BFF]" /></div>
+<div><label for="kh-prop-upiname" class="block text-xs font-semibold text-slate-300 mb-1.5">Owner UPI Name</label><input id="kh-prop-upiname" name="upiDisplayName" type="text" autocomplete="off" value="" placeholder="Owner / Estate Name" data-testid="add-property-upiname-input" class="w-full h-11 rounded-xl border border-white/15 bg-slate-950 px-3.5 text-white outline-none focus:border-[#007BFF]" /></div>
 </div>
 <div><label for="kh-prop-phone" class="block text-xs font-semibold text-slate-300 mb-1.5">Owner Contact Phone (+91)</label><input id="kh-prop-phone" type="tel" inputmode="numeric" maxlength="14" autocomplete="tel" data-kh-phone-input="true" value="+91 " placeholder="+91 9876543210" class="w-full h-11 rounded-xl border border-white/15 bg-slate-950 px-3.5 font-mono text-white outline-none focus:border-[#007BFF]" /></div>
 <div class="pt-4 border-t border-white/10 flex items-center justify-end gap-3">
@@ -19005,8 +19015,9 @@ return `<option value="${esc(f.id)}">${p ? `${esc(p.name)} — ` : ""}${esc(f.fl
 </form>`;
 }
 const targetProp = properties.find((p) => p.id === (state.editPropSelectedId || state.selectedPropertyId)) || properties[0];
+const savedOwnerUpiName = normalizePropertyUpiDisplayName(targetProp?.upiDisplayName);
 return `
-<form id="kh-edit-prop-form" class="space-y-4 text-sm" data-testid="edit-property-form">
+<form id="kh-edit-prop-form" autocomplete="off" class="space-y-4 text-sm" data-testid="edit-property-form">
 <div id="kh-edit-prop-error"></div>
 <div>
 <label for="kh-edit-prop-select" class="block text-xs font-semibold text-slate-300 mb-1.5">Select Property to Edit *</label>
@@ -19014,11 +19025,11 @@ return `
 ${properties.length > 0 ? properties.map((p) => `<option value="${esc(p.id)}" ${targetProp?.id === p.id ? "selected" : ""}>${esc(p.name)}</option>`).join("") : `<option value="" disabled selected>No properties available</option>`}
 </select>
 </div>
-<div><label for="kh-edit-prop-name" class="block text-xs font-semibold text-slate-300 mb-1.5">Property Name *</label><input id="kh-edit-prop-name" type="text" required value="${esc(targetProp?.name || "")}" class="w-full h-11 rounded-xl border border-white/15 bg-slate-950 px-3.5 text-white outline-none focus:border-[#007BFF]" /></div>
-<div><label for="kh-edit-prop-addr" class="block text-xs font-semibold text-slate-300 mb-1.5">Full Address</label><input id="kh-edit-prop-addr" type="text" value="${esc(targetProp?.address || "")}" class="w-full h-11 rounded-xl border border-white/15 bg-slate-950 px-3.5 text-white outline-none focus:border-[#007BFF]" /></div>
+<div><label for="kh-edit-prop-name" class="block text-xs font-semibold text-slate-300 mb-1.5">Property Name *</label><input id="kh-edit-prop-name" type="text" required autocomplete="off" value="${esc(targetProp?.name || "")}" class="w-full h-11 rounded-xl border border-white/15 bg-slate-950 px-3.5 text-white outline-none focus:border-[#007BFF]" /></div>
+<div><label for="kh-edit-prop-addr" class="block text-xs font-semibold text-slate-300 mb-1.5">Full Address</label><input id="kh-edit-prop-addr" type="text" autocomplete="off" value="${esc(targetProp?.address || "")}" class="w-full h-11 rounded-xl border border-white/15 bg-slate-950 px-3.5 text-white outline-none focus:border-[#007BFF]" /></div>
 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-<div><label for="kh-edit-prop-upi" class="block text-xs font-semibold text-slate-300 mb-1.5">Owner UPI ID</label><input id="kh-edit-prop-upi" type="text" value="${esc(targetProp?.upiId || "")}" class="w-full h-11 rounded-xl border border-white/15 bg-slate-950 px-3.5 font-mono text-white outline-none focus:border-[#007BFF]" /></div>
-<div><label for="kh-edit-prop-upiname" class="block text-xs font-semibold text-slate-300 mb-1.5">Owner UPI Name</label><input id="kh-edit-prop-upiname" type="text" value="${esc(targetProp?.upiDisplayName || "")}" class="w-full h-11 rounded-xl border border-white/15 bg-slate-950 px-3.5 text-white outline-none focus:border-[#007BFF]" /></div>
+<div><label for="kh-edit-prop-upi" class="block text-xs font-semibold text-slate-300 mb-1.5">Owner UPI ID</label><input id="kh-edit-prop-upi" type="text" autocomplete="off" value="${esc(targetProp?.upiId || "")}" class="w-full h-11 rounded-xl border border-white/15 bg-slate-950 px-3.5 font-mono text-white outline-none focus:border-[#007BFF]" /></div>
+<div><label for="kh-edit-prop-upiname" class="block text-xs font-semibold text-slate-300 mb-1.5">Owner UPI Name</label><input id="kh-edit-prop-upiname" name="upiDisplayName" type="text" autocomplete="off" value="${esc(savedOwnerUpiName)}" data-testid="edit-property-upiname-input" class="w-full h-11 rounded-xl border border-white/15 bg-slate-950 px-3.5 text-white outline-none focus:border-[#007BFF]" /></div>
 </div>
 <div><label for="kh-edit-prop-phone" class="block text-xs font-semibold text-slate-300 mb-1.5">Owner Phone (+91)</label><input id="kh-edit-prop-phone" type="tel" inputmode="numeric" maxlength="14" autocomplete="tel" data-kh-phone-input="true" value="${esc(formatIndianPhoneDisplay(targetProp?.ownerPhone || ""))}" placeholder="+91 9876543210" class="w-full h-11 rounded-xl border border-white/15 bg-slate-950 px-3.5 font-mono text-white outline-none focus:border-[#007BFF]" /></div>
 <div class="pt-4 border-t border-white/10 flex items-center justify-end gap-3">
@@ -19209,7 +19220,6 @@ ${iconHtml("shield-check", "h-4 w-4")}
 <h2 class="kh-profile-userbar-name text-lg sm:text-xl font-bold tracking-tight truncate">${esc(info.name)}</h2>
 <div class="kh-profile-userbar-meta mt-0.5 text-xs sm:text-sm font-medium flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
 <span>${esc(info.detailsPrefix)}</span>
-<span class="kh-profile-userbar-verified font-semibold inline-flex items-center gap-1.5 whitespace-nowrap"><span aria-hidden="true" class="kh-profile-userbar-meta">•</span><span>${esc(info.statusText)}</span></span>
 </div>
 </div>
 </div>
@@ -27644,7 +27654,7 @@ id: `prop_${Date.now()}`,
 name: cleanName,
 address: (document.getElementById("kh-prop-addr")?.value || "").trim(),
 upiId: (document.getElementById("kh-prop-upi")?.value || "").trim(),
-upiDisplayName: (document.getElementById("kh-prop-upiname")?.value || "").trim() || cleanName,
+upiDisplayName: normalizePropertyUpiDisplayName(document.getElementById("kh-prop-upiname")?.value),
 ownerPhone: addPropPhoneCheck.formattedStorage,
 createdAt: getISTDateString(),
 createdAtMs: Date.now(),
@@ -27698,7 +27708,7 @@ const updated = {
 name: cleanName,
 address: (document.getElementById("kh-edit-prop-addr")?.value || "").trim(),
 upiId: (document.getElementById("kh-edit-prop-upi")?.value || "").trim(),
-upiDisplayName: (document.getElementById("kh-edit-prop-upiname")?.value || "").trim() || cleanName,
+upiDisplayName: normalizePropertyUpiDisplayName(document.getElementById("kh-edit-prop-upiname")?.value),
 ownerPhone: editPropPhoneCheck.formattedStorage,
 };
 const submitBtn = form.querySelector('button[type="submit"]');
@@ -27712,6 +27722,15 @@ state.workspace = {
 ...state.workspace,
 properties: state.workspace.properties.map((p) => (p.id === updated.id ? updated : p)),
 };
+if (state.profileDraft) {
+const draftFlat = state.workspace.flats.find((f) => f.id === state.profileDraft.flatId);
+if (draftFlat && draftFlat.propertyId === updated.id) {
+state.profileDraft.propAddress = updated.address || "";
+state.profileDraft.propUpiId = updated.upiId || "";
+state.profileDraft.propUpiName = updated.upiDisplayName || "";
+state.profileDraft.propPhone = updated.ownerPhone || "";
+}
+}
 state.lastSheetSyncMs = Date.now();
 renderApp();
 showToast(`Property "${updated.name}" updated in Google Sheets.`);
