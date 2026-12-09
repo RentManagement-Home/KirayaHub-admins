@@ -3119,11 +3119,24 @@ String(b.billingMonthKey || "").localeCompare(String(a.billingMonthKey || "")) |
 );
 const latestPrev = prevBills[0];
 if (!latestPrev) {
-const cfAmt = roundMoney(Math.abs(Number(flat.carriedForwardAmount) || 0));
+const cfDue = roundMoney(Math.max(0, Number(flat.carriedForwardDue) || 0));
+const cfAdv = roundMoney(Math.max(0, Number(flat.carriedForwardAdvance) || 0));
+let cfAmt = 0;
+let cfType = "pending_due";
+if (cfDue > 0) {
+cfAmt = cfDue;
+cfType = "pending_due";
+} else if (cfAdv > 0) {
+cfAmt = cfAdv;
+cfType = "advance";
+} else {
+cfAmt = roundMoney(Math.abs(Number(flat.carriedForwardAmount) || 0));
+cfType = flat.carriedForwardType === "advance" ? "advance" : "pending_due";
+}
 const anyNewFlatBills = (bills || []).some((b) => billBelongsToActiveTenant(flat, b));
 if (cfAmt > 0 && !anyNewFlatBills) {
 return {
-carryType: flat.carriedForwardType === "advance" ? "advance" : "pending_due",
+carryType: cfType,
 carryAmount: cfAmt,
 sourceBill: null,
 sourceFlatName: String(flat.shiftedFromFlatName || "").trim(),
@@ -3509,6 +3522,114 @@ return { property, vacantFlats };
 });
 return { groups, totalVacantCount };
 }
+function calculateTenantNetBalanceForFlat(sourceFlat, bills = []) {
+if (!sourceFlat || !sourceFlat.id) {
+return {
+totalAdvance: 0,
+totalPaid: 0,
+totalBilled: 0,
+netBalance: 0,
+dueAmount: 0,
+advanceAmount: 0,
+carriedForwardAmount: 0,
+carriedForwardType: "",
+matchedBillCount: 0,
+};
+}
+const srcFlatId = String(sourceFlat.id || "").trim();
+const srcUid = String(sourceFlat.uniqueId || sourceFlat.renterId || "").trim().toLowerCase();
+const srcName = String(sourceFlat.renterName || "").trim().toLowerCase();
+const resetCutoff = Math.max(Number(sourceFlat.assignedAtMs) || 0, Number(sourceFlat.balanceResetAtMs) || 0);
+const matchedBills = (Array.isArray(bills) ? bills : [])
+.filter((b) => {
+if (!b || String(b.flatId || "").trim() !== srcFlatId) return false;
+const billCreatedMs = Number(b.createdAtMs) || 0;
+if (resetCutoff > 0 && billCreatedMs > 0 && billCreatedMs <= resetCutoff) return false;
+const billUid = String(b.renterId || b.uniqueId || "").trim().toLowerCase();
+const billName = String(b.renterName || "").trim().toLowerCase();
+if (srcUid && billUid && billUid !== "vacant") {
+if (srcUid !== billUid) return false;
+} else if (srcName && billName) {
+if (srcName !== billName) return false;
+}
+return true;
+})
+.sort(
+(a, b) =>
+String(a.billingMonthKey || "").localeCompare(String(b.billingMonthKey || "")) ||
+(Number(a.createdAtMs) || 0) - (Number(b.createdAtMs) || 0)
+);
+
+let totalAdvance = 0;
+let totalPaid = 0;
+let totalBilled = 0;
+
+if (matchedBills.length > 0) {
+const firstBill = matchedBills[0];
+const firstCarryAmt = Math.abs(roundMoney(Number(firstBill.carryForwardAmount) || 0));
+if (firstCarryAmt > 0) {
+if (String(firstBill.carryForwardType || "").toLowerCase() === "advance") {
+totalAdvance = roundMoney(totalAdvance + firstCarryAmt);
+} else {
+totalBilled = roundMoney(totalBilled + firstCarryAmt);
+}
+}
+for (const bill of matchedBills) {
+const paid = Math.max(0, roundMoney(Number(bill.totalAmountPaid) || 0));
+totalPaid = roundMoney(totalPaid + paid);
+
+const elecCharge = roundMoney(Number(bill.electricity?.charge) || 0);
+const pngCharge = roundMoney(Number(bill.pngGas?.charge) || 0);
+const waterCharge = roundMoney(Number(bill.water?.charge) || 0);
+const baseRent = Math.max(0, roundMoney(Number(bill.baseRent) || 0));
+const netAdd = roundMoney(Number(bill.netAdditional) || 0);
+const componentSum = roundMoney(baseRent + elecCharge + pngCharge + waterCharge + netAdd);
+
+let monthBilled = 0;
+if (componentSum > 0) {
+monthBilled = componentSum;
+} else {
+const bCarryAbs = Math.abs(roundMoney(Number(bill.carryForwardAmount) || 0));
+const signedCarry =
+String(bill.carryForwardType || "").toLowerCase() === "advance" ? -bCarryAbs : bCarryAbs;
+monthBilled = Math.max(0, roundMoney((Number(bill.grandTotalBilled) || 0) - signedCarry));
+}
+totalBilled = roundMoney(totalBilled + monthBilled);
+}
+} else {
+let existingAdv = Math.max(0, roundMoney(Number(sourceFlat.carriedForwardAdvance) || 0));
+let existingDue = Math.max(0, roundMoney(Number(sourceFlat.carriedForwardDue) || 0));
+if (existingAdv === 0 && existingDue === 0) {
+const fallbackCf = Math.abs(roundMoney(Number(sourceFlat.carriedForwardAmount) || 0));
+if (fallbackCf > 0) {
+if (String(sourceFlat.carriedForwardType || "").toLowerCase() === "advance") {
+existingAdv = fallbackCf;
+} else {
+existingDue = fallbackCf;
+}
+}
+}
+totalAdvance = existingAdv;
+totalBilled = existingDue;
+}
+
+const netBalance = roundMoney(totalAdvance + totalPaid - totalBilled);
+const dueAmount = netBalance < 0 ? roundMoney(Math.abs(netBalance)) : 0;
+const advanceAmount = netBalance > 0 ? roundMoney(netBalance) : 0;
+const carriedForwardAmount = dueAmount > 0 ? dueAmount : advanceAmount;
+const carriedForwardType = dueAmount > 0 ? "pending_due" : advanceAmount > 0 ? "advance" : "";
+return {
+totalAdvance,
+totalPaid,
+totalBilled,
+netBalance,
+dueAmount,
+advanceAmount,
+carriedForwardAmount,
+carriedForwardType,
+matchedBillCount: matchedBills.length,
+};
+}
 function executeFlatShiftTransfer({
 sourceFlat,
 sourceDraft = null,
@@ -3518,6 +3639,7 @@ targetProperty = null,
 existingHistory = [],
 bills = [],
 nowMs = Date.now(),
+serverBalanceOverride = null,
 }) {
 if (!sourceFlat || !targetFlat) {
 return { ok: false, error: "Source or destination flat not found." };
@@ -3558,22 +3680,41 @@ const resolvedEndDate = String(src.endDate || "").trim();
 const resolvedShiftDate = getISTDateString(nowMs);
 const sourceDisplayName = formatShiftFlatLabel(sourceProperty?.name || "", sourceFlat.flatName || "");
 const targetDisplayName = formatShiftFlatLabel(targetProperty?.name || "", targetFlat.flatName || "");
-const sourceSummary = getFlatStatusSummary(sourceFlat, bills);
-let carriedForwardAmount = 0;
-let carriedForwardType = "settled";
-if (sourceSummary && sourceSummary.pendingDue > 0) {
-carriedForwardAmount = roundMoney(sourceSummary.pendingDue);
-carriedForwardType = "pending_due";
-} else if (sourceSummary && sourceSummary.overpaidAmount > 0) {
-carriedForwardAmount = roundMoney(sourceSummary.overpaidAmount);
-carriedForwardType = "advance";
+const computedBalance = calculateTenantNetBalanceForFlat(sourceFlat, bills);
+let totalAdvance = computedBalance.totalAdvance;
+let totalPaid = computedBalance.totalPaid;
+let totalBilled = computedBalance.totalBilled;
+let netBalance = computedBalance.netBalance;
+let dueAmount = computedBalance.dueAmount;
+let advanceAmount = computedBalance.advanceAmount;
+if (serverBalanceOverride && typeof serverBalanceOverride === "object") {
+const hasSrvDue = Number.isFinite(Number(serverBalanceOverride.dueAmount));
+const hasSrvAdv = Number.isFinite(Number(serverBalanceOverride.advanceAmount));
+const hasSrvNet = Number.isFinite(Number(serverBalanceOverride.netBalance));
+if (hasSrvDue || hasSrvAdv || hasSrvNet) {
+totalAdvance = Number.isFinite(Number(serverBalanceOverride.totalAdvance))
+? roundMoney(Number(serverBalanceOverride.totalAdvance))
+: totalAdvance;
+totalPaid = Number.isFinite(Number(serverBalanceOverride.totalPaid))
+? roundMoney(Number(serverBalanceOverride.totalPaid))
+: totalPaid;
+totalBilled = Number.isFinite(Number(serverBalanceOverride.totalBilled))
+? roundMoney(Number(serverBalanceOverride.totalBilled))
+: totalBilled;
+if (hasSrvNet) {
+netBalance = roundMoney(Number(serverBalanceOverride.netBalance));
+dueAmount = netBalance < 0 ? roundMoney(Math.abs(netBalance)) : 0;
+advanceAmount = netBalance > 0 ? roundMoney(netBalance) : 0;
 } else {
-const prevShiftCf = roundMoney(Math.abs(Number(sourceFlat.carriedForwardAmount) || 0));
-if (prevShiftCf > 0) {
-carriedForwardAmount = prevShiftCf;
-carriedForwardType = sourceFlat.carriedForwardType === "advance" ? "advance" : "pending_due";
+dueAmount = hasSrvDue ? Math.max(0, roundMoney(Number(serverBalanceOverride.dueAmount))) : 0;
+advanceAmount = hasSrvAdv ? Math.max(0, roundMoney(Number(serverBalanceOverride.advanceAmount))) : 0;
+netBalance = roundMoney(advanceAmount - dueAmount);
 }
 }
+}
+const carriedForwardAmount = dueAmount > 0 ? dueAmount : advanceAmount > 0 ? advanceAmount : 0;
+const flatCarryType = dueAmount > 0 ? "pending_due" : advanceAmount > 0 ? "advance" : "";
+const carriedForwardType = dueAmount > 0 ? "pending_due" : advanceAmount > 0 ? "advance" : "settled";
 const resolvedRenterPhotoUrl = String(src.renterPhotoUrl || "").trim();
 const resolvedAadhaarFrontUrl = String(src.aadhaarFrontUrl || "").trim();
 const resolvedAadhaarBackUrl = String(src.aadhaarBackUrl || "").trim();
@@ -3635,8 +3776,10 @@ shiftedFromDate: resolvedShiftDate,
 shiftedToFlatId: "",
 shiftedToFlatName: "",
 shiftedToPropertyName: "",
+carriedForwardDue: dueAmount,
+carriedForwardAdvance: advanceAmount,
 carriedForwardAmount,
-carriedForwardType,
+carriedForwardType: flatCarryType,
 renterPhotoUrl: resolvedRenterPhotoUrl,
 aadhaarFrontUrl: resolvedAadhaarFrontUrl,
 aadhaarBackUrl: resolvedAadhaarBackUrl,
@@ -3686,6 +3829,8 @@ shiftedFromDate: "",
 shiftedToFlatId: "",
 shiftedToFlatName: "",
 shiftedToPropertyName: "",
+carriedForwardDue: 0,
+carriedForwardAdvance: 0,
 carriedForwardAmount: 0,
 carriedForwardType: "",
 renterPhotoUrl: "",
@@ -3745,6 +3890,8 @@ shiftedFromFlatId: sourceFlat.shiftedFromFlatId || matchingSourceEntry?.shiftedF
 shiftedFromFlatName: sourceFlat.shiftedFromFlatName || matchingSourceEntry?.shiftedFromFlatName || "",
 shiftedFromPropertyName: sourceFlat.shiftedFromPropertyName || matchingSourceEntry?.shiftedFromPropertyName || "",
 shiftedFromDate: sourceFlat.shiftedFromDate || sourceFlat.shiftedDate || matchingSourceEntry?.shiftedFromDate || "",
+carriedForwardDue: dueAmount,
+carriedForwardAdvance: advanceAmount,
 carriedForwardAmount,
 carriedForwardType,
 renterPhotoUrl: resolvedRenterPhotoUrl,
@@ -3793,6 +3940,8 @@ shiftedFromDate: resolvedShiftDate,
 shiftedToFlatId: "",
 shiftedToFlatName: "",
 shiftedToPropertyName: "",
+carriedForwardDue: dueAmount,
+carriedForwardAdvance: advanceAmount,
 carriedForwardAmount,
 carriedForwardType,
 renterPhotoUrl: resolvedRenterPhotoUrl,
@@ -3821,6 +3970,14 @@ nextHistory,
 shiftDate: resolvedShiftDate,
 sourceDisplayName,
 targetDisplayName,
+totalAdvance,
+totalPaid,
+totalBilled,
+netBalance,
+dueAmount,
+advanceAmount,
+carriedForwardDue: dueAmount,
+carriedForwardAdvance: advanceAmount,
 carriedForwardAmount,
 carriedForwardType,
 transferredDocSummary: {
@@ -5532,9 +5689,21 @@ resolveBillMonthKey(b).localeCompare(resolveBillMonthKey(a)) ||
 )[0]
 : undefined;
 if (!latest) {
-const cfAmt = roundMoney(Math.abs(Number(flat.carriedForwardAmount) || 0));
+const cfDue = roundMoney(Math.max(0, Number(flat.carriedForwardDue) || 0));
+const cfAdv = roundMoney(Math.max(0, Number(flat.carriedForwardAdvance) || 0));
+let cfAmt = 0;
+let isAdv = false;
+if (cfDue > 0) {
+cfAmt = cfDue;
+isAdv = false;
+} else if (cfAdv > 0) {
+cfAmt = cfAdv;
+isAdv = true;
+} else {
+cfAmt = roundMoney(Math.abs(Number(flat.carriedForwardAmount) || 0));
+isAdv = flat.carriedForwardType === "advance";
+}
 if (cfAmt > 0) {
-const isAdv = flat.carriedForwardType === "advance";
 return {
 latestBill: undefined,
 pendingDue: isAdv ? 0 : cfAmt,
@@ -8523,6 +8692,8 @@ appendFormField(fd, "shiftedToFlatName", flat.shiftedToFlatName || "");
 appendFormField(fd, "shiftedToPropertyName", flat.shiftedToPropertyName || "");
 appendFormField(fd, "shiftedDate", flat.shiftedDate || "");
 appendFormField(fd, "shiftedFromDate", flat.shiftedFromDate || "");
+appendFormField(fd, "carriedForwardDue", Number(flat.carriedForwardDue) || 0);
+appendFormField(fd, "carriedForwardAdvance", Number(flat.carriedForwardAdvance) || 0);
 appendFormField(fd, "carriedForwardAmount", Number(flat.carriedForwardAmount) || 0);
 appendFormField(fd, "carriedForwardType", flat.carriedForwardType || "");
 const bhk = flat.bhk || {};
@@ -8877,6 +9048,8 @@ shiftedFromFlatId: shiftedTargetFlat.shiftedFromFlatId || "",
 shiftedFromFlatName: shiftedTargetFlat.shiftedFromFlatName || "",
 shiftedDate: shiftedTargetFlat.shiftedDate || "",
 shiftedFromDate: shiftedTargetFlat.shiftedFromDate || "",
+carriedForwardDue: Number(shiftedTargetFlat.carriedForwardDue) || 0,
+carriedForwardAdvance: Number(shiftedTargetFlat.carriedForwardAdvance) || 0,
 carriedForwardAmount: Number(shiftedTargetFlat.carriedForwardAmount) || 0,
 carriedForwardType: shiftedTargetFlat.carriedForwardType || "",
 driveFolderId: GOOGLE_DRIVE_FOLDER_ID,
@@ -19590,7 +19763,7 @@ return `
 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-sm">
 <div>
 <label for="kh-eu-userid" class="block text-xs font-bold mb-1 ${isLight ? "text-slate-700" : "text-slate-300"}">User ID</label>
-<input id="kh-eu-userid" data-testid="edit-user-userid" type="text" value="${esc(eu.userId || "")}" class="w-full h-10 rounded-xl border px-3 font-mono text-sm outline-none focus:border-[#007BFF] ${isLight ? "border-slate-300 bg-slate-50 text-slate-900" : "border-white/20 bg-slate-950 text-white"}" />
+<input id="kh-eu-userid" data-testid="edit-user-userid" type="text" readonly aria-readonly="true" value="${esc(eu.userId || "")}" class="w-full h-10 rounded-xl border px-3 font-mono text-sm outline-none cursor-not-allowed ${isLight ? "border-slate-300 bg-slate-100 text-slate-600" : "border-white/20 bg-slate-950/70 text-slate-400"}" />
 </div>
 <div>
 <label for="kh-eu-role" class="block text-xs font-bold mb-1 ${isLight ? "text-slate-700" : "text-slate-300"}">Role</label>
@@ -19609,10 +19782,6 @@ ${["admin", "renter", "manager", "viewer"].map((r) => `<option value="${r}" ${ro
 <div>
 <label for="kh-eu-email" class="block text-xs font-bold mb-1 ${isLight ? "text-slate-700" : "text-slate-300"}">Email</label>
 <input id="kh-eu-email" data-testid="edit-user-email" type="email" value="${esc(eu.email || "")}" placeholder="user@example.com" class="w-full h-10 rounded-xl border px-3 text-sm outline-none focus:border-[#007BFF] ${isLight ? "border-slate-300 bg-white text-slate-900" : "border-white/20 bg-slate-950 text-white"}" />
-</div>
-<div>
-<label for="kh-eu-pass" class="block text-xs font-bold mb-1 ${isLight ? "text-slate-700" : "text-slate-300"}">Password</label>
-<input id="kh-eu-pass" data-testid="edit-user-password" type="text" value="${esc(eu.password || "")}" placeholder="Password" class="w-full h-10 rounded-xl border px-3 font-mono text-sm outline-none focus:border-[#007BFF] ${isLight ? "border-slate-300 bg-white text-slate-900" : "border-white/20 bg-slate-950 text-white"}" />
 </div>
 </div>
 ${
@@ -24158,62 +24327,154 @@ const { shiftedTargetFlat, vacatedSourceFlat, archivedShiftedRecord, activeTarge
 state.profileShiftSubmitting = true;
 renderApp();
 try {
-// 1. Save transferred data to the new target flat (Firestore + Google Sheets)
-await syncShiftedFlatToFirestore({
-sourceFlat: src,
-shiftedTargetFlat,
-targetPropertyName: dstProp?.name || "",
-}).catch(() => {});
-await submitFormDataToAppsScript(buildFlatFormData(shiftedTargetFlat)).catch(() => {});
+// 1. Execute authoritative server-side Shift on Google Sheets first so Apps Script reads
+//    the old flat's ledger (without moving old bill rows), computes Net Balance =
+//    Total Advance + Total Paid - Total Billed, populates the new flat's Due / Advance column,
+//    and marks the old flat Vacant with zero active balance.
+const shiftApiRes = await callAppsScript("shift_flat", {
+sourceFlatId: src.id,
+targetFlatId: dst.id,
+sourceFlat: vacatedSourceFlat,
+targetFlat: shiftedTargetFlat,
+archivedRecord: archivedShiftedRecord || null,
+activeTargetHistoryRecord: activeTargetHistoryRecord || null,
+}).catch(() => null);
+
+let finalTargetFlat = shiftedTargetFlat;
+const finalSourceFlat = {
+...vacatedSourceFlat,
+renterStatus: "Vacant",
+carriedForwardDue: 0,
+carriedForwardAdvance: 0,
+carriedForwardAmount: 0,
+carriedForwardType: "",
+};
+let finalArchivedRecord = archivedShiftedRecord;
+let finalActiveTargetHistory = activeTargetHistoryRecord;
+let finalNextHistory = nextHistory;
+
+const shiftServerData =
+shiftApiRes && shiftApiRes.ok
+? shiftApiRes.data && typeof shiftApiRes.data === "object"
+? shiftApiRes.data
+: shiftApiRes.raw && typeof shiftApiRes.raw === "object"
+? shiftApiRes.raw
+: shiftApiRes
+: null;
+const hasSrvNet =
+shiftServerData !== null &&
+shiftServerData.netBalance !== undefined &&
+shiftServerData.netBalance !== null &&
+Number.isFinite(Number(shiftServerData.netBalance));
+const hasSrvDue =
+shiftServerData !== null &&
+shiftServerData.dueAmount !== undefined &&
+shiftServerData.dueAmount !== null &&
+Number.isFinite(Number(shiftServerData.dueAmount));
+const hasSrvAdv =
+shiftServerData !== null &&
+shiftServerData.advanceAmount !== undefined &&
+shiftServerData.advanceAmount !== null &&
+Number.isFinite(Number(shiftServerData.advanceAmount));
+
+if (shiftServerData && (hasSrvNet || hasSrvDue || hasSrvAdv)) {
+const srvDue = hasSrvDue
+? Math.max(0, roundMoney(Number(shiftServerData.dueAmount)))
+: hasSrvNet && Number(shiftServerData.netBalance) < 0
+? roundMoney(Math.abs(Number(shiftServerData.netBalance)))
+: 0;
+const srvAdv = hasSrvAdv
+? Math.max(0, roundMoney(Number(shiftServerData.advanceAmount)))
+: hasSrvNet && Number(shiftServerData.netBalance) > 0
+? roundMoney(Number(shiftServerData.netBalance))
+: 0;
+const srvCfAmt = srvDue > 0 ? srvDue : srvAdv > 0 ? srvAdv : 0;
+const srvFlatCfType = srvDue > 0 ? "pending_due" : srvAdv > 0 ? "advance" : "";
+const srvHistCfType = srvDue > 0 ? "pending_due" : srvAdv > 0 ? "advance" : "settled";
+finalTargetFlat = {
+...shiftedTargetFlat,
+carriedForwardDue: srvDue,
+carriedForwardAdvance: srvAdv,
+carriedForwardAmount: srvCfAmt,
+carriedForwardType: srvFlatCfType,
+};
+if (archivedShiftedRecord) {
+finalArchivedRecord = {
+...archivedShiftedRecord,
+carriedForwardDue: srvDue,
+carriedForwardAdvance: srvAdv,
+carriedForwardAmount: srvCfAmt,
+carriedForwardType: srvHistCfType,
+};
+}
+if (activeTargetHistoryRecord) {
+finalActiveTargetHistory = {
+...activeTargetHistoryRecord,
+carriedForwardDue: srvDue,
+carriedForwardAdvance: srvAdv,
+carriedForwardAmount: srvCfAmt,
+carriedForwardType: srvHistCfType,
+};
+}
+if (Array.isArray(nextHistory)) {
+finalNextHistory = nextHistory.map((item) => {
+if (finalActiveTargetHistory && item.id === finalActiveTargetHistory.id) return finalActiveTargetHistory;
+if (finalArchivedRecord && item.id === finalArchivedRecord.id) return finalArchivedRecord;
+return item;
+});
+}
+} else {
+// Fallback persistence when shift_flat endpoint is unreachable
+await submitFormDataToAppsScript(buildFlatFormData(finalTargetFlat)).catch(() => {});
 await submitFormDataToAppsScript(
 buildRenterFormData({
-flat: shiftedTargetFlat,
+flat: finalTargetFlat,
 prop: dstProp,
 isNewAssignment: false,
-recordId: activeTargetHistoryRecord?.id || "",
+recordId: finalActiveTargetHistory?.id || "",
 })
 ).catch(() => {});
-
-// 2. Archive old flat's shifted record in Renter History and auto-clear the old flat in Google Sheets
-if (archivedShiftedRecord) {
+if (finalArchivedRecord) {
 await submitFormDataToAppsScript(
 buildRenterFormData({
 flat: {
 ...src,
-...archivedShiftedRecord,
+...finalArchivedRecord,
 id: src.id,
 renterStatus: "Left",
 },
 prop: srcProp,
 isNewAssignment: false,
 historyOnly: true,
-recordId: archivedShiftedRecord.id,
+recordId: finalArchivedRecord.id,
 })
 ).catch(() => {});
 }
-await submitFormDataToAppsScript(buildFlatFormData(vacatedSourceFlat)).catch(() => {});
-callAppsScript("shift_flat", {
-sourceFlat: vacatedSourceFlat,
-targetFlat: shiftedTargetFlat,
-archivedRecord: archivedShiftedRecord || null,
-activeTargetHistoryRecord: activeTargetHistoryRecord || null,
+await submitFormDataToAppsScript(buildFlatFormData(finalSourceFlat)).catch(() => {});
+}
+
+// 2. Sync shifted renter metadata & balance carry-forward to Firestore
+await syncShiftedFlatToFirestore({
+sourceFlat: src,
+shiftedTargetFlat: finalTargetFlat,
+targetPropertyName: dstProp?.name || "",
 }).catch(() => {});
 
 // 3. Persist local utility rates & rent schedules for target flat and reset for old flat
 saveFlatUtilityRates(
-shiftedTargetFlat,
+finalTargetFlat,
 {
-elec: shiftedTargetFlat.electricityFixedRate,
-png: shiftedTargetFlat.pngFixedRate,
-water: shiftedTargetFlat.waterFixedRate,
+elec: finalTargetFlat.electricityFixedRate,
+png: finalTargetFlat.pngFixedRate,
+water: finalTargetFlat.waterFixedRate,
 },
 true
 );
-saveFlatRentSchedule(shiftedTargetFlat, shiftedTargetFlat.rentHistory || []);
+saveFlatRentSchedule(finalTargetFlat, finalTargetFlat.rentHistory || []);
 saveFlatUtilityRates(src, { elec: 0, png: 0, water: 0 }, true);
-saveFlatUtilityRates(vacatedSourceFlat, { elec: 0, png: 0, water: 0 }, true);
+saveFlatUtilityRates(finalSourceFlat, { elec: 0, png: 0, water: 0 }, true);
 saveFlatRentSchedule(src, []);
-saveFlatRentSchedule(vacatedSourceFlat, []);
+saveFlatRentSchedule(finalSourceFlat, []);
 if (state.monthCalcOverrides) {
 Object.keys(state.monthCalcOverrides).forEach((k) => {
 if (k.startsWith(`${src.id}__`) || k.startsWith(`${dst.id}__`)) {
@@ -24224,17 +24485,17 @@ delete state.monthCalcOverrides[k];
 
 // 4. Sync lifetime Firebase renter account with shift-safe activeFlats update (add destination first, remove old, never auto-block)
 const shiftAccSync = await syncRenterShiftToFirebaseAccount({
-uniqueId: shiftedTargetFlat.uniqueId || shiftedTargetFlat.renterId || "",
-renterName: shiftedTargetFlat.renterName || "",
+uniqueId: finalTargetFlat.uniqueId || finalTargetFlat.renterId || "",
+renterName: finalTargetFlat.renterName || "",
 sourcePropertyName: srcProp?.name || "",
 sourceFlatName: src.flatName || "",
 targetPropertyName: dstProp?.name || "",
-targetFlatName: shiftedTargetFlat.flatName || "",
+targetFlatName: finalTargetFlat.flatName || "",
 }).catch(() => ({ status: "none" }));
 if (!shiftAccSync || shiftAccSync.status === "none") {
-const shiftedUidLower = String(shiftedTargetFlat.uniqueId || shiftedTargetFlat.renterId || "").trim().toLowerCase();
+const shiftedUidLower = String(finalTargetFlat.uniqueId || finalTargetFlat.renterId || "").trim().toLowerCase();
 const srcFlatNameLower = String(src.flatName || "").trim().toLowerCase();
-const shiftedNameLower = String(shiftedTargetFlat.renterName || "").trim().toLowerCase();
+const shiftedNameLower = String(finalTargetFlat.renterName || "").trim().toLowerCase();
 let usersChanged = false;
 const nextUsers = (state.users || []).map((u) => {
 const uUid = String(u.uniqueId || u.renterId || u.userId || "").trim().toLowerCase();
@@ -24246,12 +24507,12 @@ const matches =
 if (!matches) return u;
 usersChanged = true;
 const seedFlats = normalizeActiveFlatsList(u.activeFlats, u.assignedProperty, u.assignedFlat, Boolean(u.isBlocked));
-const addedNew = addFlatToActiveFlats(seedFlats, dstProp?.name || u.assignedProperty || "", shiftedTargetFlat.flatName);
+const addedNew = addFlatToActiveFlats(seedFlats, dstProp?.name || u.assignedProperty || "", finalTargetFlat.flatName);
 const { nextActiveFlats: cleanedFlats } = removeFlatFromActiveFlats(addedNew, srcProp?.name || "", src.flatName || "");
 return {
 ...u,
 assignedProperty: dstProp?.name || u.assignedProperty || "",
-assignedFlat: shiftedTargetFlat.flatName,
+assignedFlat: finalTargetFlat.flatName,
 activeFlats: cleanedFlats.length > 0 ? cleanedFlats : addedNew,
 isBlocked: false,
 blocked: false,
@@ -24264,12 +24525,13 @@ saveLocalFallback(STORAGE_KEYS.LOCAL_USERS, state.users);
 }
 }
 
+// 5. Update workspace state (old bills remain untouched in state.workspace.bills on the old flat)
 state.workspace = {
 ...state.workspace,
 flats: state.workspace.flats.map((f) =>
-f.id === src.id ? vacatedSourceFlat : f.id === dst.id ? shiftedTargetFlat : f
+f.id === src.id ? finalSourceFlat : f.id === dst.id ? finalTargetFlat : f
 ),
-renterHistory: nextHistory || state.workspace.renterHistory,
+renterHistory: finalNextHistory || state.workspace.renterHistory,
 };
 state.profileShiftModalOpen = false;
 state.profileShiftPropertyFilter = "all";
@@ -24282,8 +24544,14 @@ state.profileDraft = null;
 state.calcDraft = null;
 state.lastSheetSyncMs = Date.now();
 renderApp();
+const balanceToastNote =
+finalTargetFlat.carriedForwardDue > 0
+? ` Carried forward Due ₹${formatINR(finalTargetFlat.carriedForwardDue)}.`
+: finalTargetFlat.carriedForwardAdvance > 0
+? ` Carried forward Advance ₹${formatINR(finalTargetFlat.carriedForwardAdvance)}.`
+: " Balance settled (₹0).";
 showToast(
-`Shifted ${shiftedTargetFlat.renterName} from ${src.flatName} to ${dstProp?.name ? `${dstProp.name} – ` : ""}${dst.flatName}. ${src.flatName} is now Vacant.`
+`Shifted ${finalTargetFlat.renterName} from ${src.flatName} to ${dstProp?.name ? `${dstProp.name} – ` : ""}${dst.flatName}.${balanceToastNote} ${src.flatName} is now Vacant.`
 );
 } catch (err) {
 state.profileShiftSubmitting = false;
@@ -25690,11 +25958,10 @@ const allOn = {};
 for (const m of SITE4_PERMISSION_MODULES) allOn[m.key] = true;
 state.editingUser = {
 ...state.editingUser,
-userId: document.getElementById("kh-eu-userid")?.value || state.editingUser.userId,
+userId: state.editingUser.userId,
 name: document.getElementById("kh-eu-name")?.value || state.editingUser.name,
 username: document.getElementById("kh-eu-username")?.value || state.editingUser.username,
 email: document.getElementById("kh-eu-email")?.value ?? state.editingUser.email,
-password: document.getElementById("kh-eu-pass")?.value || state.editingUser.password,
 role: document.getElementById("kh-eu-role")?.value || state.editingUser.role,
 permissions: allOn,
 };
@@ -25704,28 +25971,26 @@ const allOff = {};
 for (const m of SITE4_PERMISSION_MODULES) allOff[m.key] = false;
 state.editingUser = {
 ...state.editingUser,
-userId: document.getElementById("kh-eu-userid")?.value || state.editingUser.userId,
+userId: state.editingUser.userId,
 name: document.getElementById("kh-eu-name")?.value || state.editingUser.name,
 username: document.getElementById("kh-eu-username")?.value || state.editingUser.username,
 email: document.getElementById("kh-eu-email")?.value ?? state.editingUser.email,
-password: document.getElementById("kh-eu-pass")?.value || state.editingUser.password,
 role: document.getElementById("kh-eu-role")?.value || state.editingUser.role,
 permissions: allOff,
 };
 renderApp();
 } else if (action === "save-edit-user" && state.editingUser) {
-const userId = String(document.getElementById("kh-eu-userid")?.value || state.editingUser.userId || "").trim();
+const userId = String(state.editingUser.userId || "").trim();
 const name = String(document.getElementById("kh-eu-name")?.value || state.editingUser.name || "").trim();
 const username = String(document.getElementById("kh-eu-username")?.value || state.editingUser.username || "").trim().toLowerCase();
 const email = String(document.getElementById("kh-eu-email")?.value ?? state.editingUser.email ?? "").trim();
-const password = String(document.getElementById("kh-eu-pass")?.value || state.editingUser.password || "").trim();
 const role = String(document.getElementById("kh-eu-role")?.value || state.editingUser.role || "renter").trim().toLowerCase();
 if (!name || !username) {
 showToast("Name and Username are required.");
 return;
 }
 const id = state.editingUser.id;
-const updates = { userId, name, username, email, password, role };
+const updates = { userId, name, username, email, role };
 if (role === "viewer" || role === "manager") {
 const permMap = {};
 document.querySelectorAll("[data-edit-perm-module]").forEach((cb) => {
@@ -26806,11 +27071,10 @@ if (el.id === "kh-eu-role" && state.editingUser) {
 const nextRole = el.value || "renter";
 state.editingUser = {
 ...state.editingUser,
-userId: document.getElementById("kh-eu-userid")?.value || state.editingUser.userId,
+userId: state.editingUser.userId,
 name: document.getElementById("kh-eu-name")?.value || state.editingUser.name,
 username: document.getElementById("kh-eu-username")?.value || state.editingUser.username,
 email: document.getElementById("kh-eu-email")?.value ?? state.editingUser.email,
-password: document.getElementById("kh-eu-pass")?.value || state.editingUser.password,
 role: nextRole,
 permissions:
 nextRole === "viewer" || nextRole === "manager"
