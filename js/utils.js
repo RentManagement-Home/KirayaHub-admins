@@ -4329,3 +4329,10 @@ function initDynamicStateDefaults() {
 
 initDynamicStateDefaults();
 
+function getResolvedTheme(theme) {
+  const t = String(theme || state?.theme || "dark").toLowerCase();
+  if (t === "system" || t === "auto") {
+    return window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+  }
+  return t === "light" ? "light" : "dark";
+}
