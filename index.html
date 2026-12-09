@@ -6440,6 +6440,8 @@ view = "profile";
 view = "alerts";
 } else if (src.headerModal === "expenses" || src.headerModal === "landFd") {
 view = "land";
+} else if (["home", "flat", "profile", "alerts", "land"].includes(src.view)) {
+view = src.view === "flat" && !selectedFlatIdRaw ? "home" : src.view;
 }
 const rawSubPage = String(src.profileSubPage || "").trim();
 const profileSubPage = view === "profile" && VALID_PROFILE_SUBPAGES.has(rawSubPage) ? rawSubPage : null;
@@ -6626,10 +6628,21 @@ return targetState;
 targetState.profilePopoverOpen = false;
 targetState.plusMenuOpen = false;
 targetState.settingsOpen = false;
+targetState.searchOpen = false;
 targetState.profileFormError = null;
 targetState.profilePersonalDraft = null;
 targetState.calcDraft = null;
 targetState.profileDraft = null;
+targetState.editingUser = null;
+targetState.pendingRolePermissionsModal = null;
+targetState.globalSearchProfileKey = null;
+targetState.globalSearchProfileFallback = null;
+targetState.receiptBill = null;
+targetState.receiptWhatsAppMenuOpen = false;
+targetState.profileZoomPhoto = null;
+targetState.historyImagePreview = null;
+targetState.confirmDeleteBill = null;
+targetState.confirmDeleteAction = null;
 targetState.flatActiveTab = VALID_FLAT_TABS.has(restored.flatActiveTab) ? restored.flatActiveTab : "calculation";
 targetState.historyPage = Math.max(1, parseInt(restored.historyPage, 10) || 1);
 targetState.graphMode = VALID_GRAPH_MODES.has(restored.graphMode) ? restored.graphMode : "breakdown";
@@ -6696,6 +6709,64 @@ targetState.profileSubPage = null;
 targetState.headerModal = null;
 }
 return targetState;
+}
+
+function getNavHistoryKey(nav = {}) {
+const n = nav && typeof nav === "object" ? nav : {};
+const hash = buildNavHashFromState(n);
+return n.privateChatOpen ? `${hash}|chat` : hash;
+}
+
+function buildHistoryStateRecord(nav = {}) {
+const clean = serializeNavState(nav);
+const hash = buildNavHashFromState(clean);
+return {
+khNav: true,
+key: getNavHistoryKey(clean),
+hash,
+nav: clean,
+};
+}
+
+function buildInitialHistoryTrail(restoredNav = {}) {
+const target = serializeNavState(restoredNav);
+const trail = [];
+const pushUnique = (entry) => {
+const rec = buildHistoryStateRecord(entry);
+if (!trail.length || trail[trail.length - 1].key !== rec.key) {
+trail.push(rec);
+}
+};
+const baseHome = {
+...target,
+view: "home",
+selectedPropertyId: null,
+selectedFlatId: null,
+profileSubPage: null,
+privateChatOpen: false,
+};
+pushUnique(baseHome);
+if (target.view === "home") {
+if (target.selectedPropertyId) {
+pushUnique({ ...baseHome, selectedPropertyId: target.selectedPropertyId });
+}
+} else if (target.view === "profile") {
+pushUnique({ ...target, view: "profile", profileSubPage: null, selectedFlatId: null, privateChatOpen: false });
+if (target.profileSubPage) {
+pushUnique({ ...target, view: "profile", selectedFlatId: null, privateChatOpen: false });
+}
+} else if (target.view === "flat" && target.selectedFlatId) {
+if (target.selectedPropertyId) {
+pushUnique({ ...baseHome, selectedPropertyId: target.selectedPropertyId });
+}
+pushUnique({ ...target, view: "flat", privateChatOpen: false });
+} else if (target.view === "alerts" || target.view === "land") {
+pushUnique({ ...target, selectedFlatId: null, profileSubPage: null, privateChatOpen: false });
+}
+if (target.privateChatOpen) {
+pushUnique(target);
+}
+return trail;
 }
 /* ============================================================================
 * AUTH, SESSION & THEME RULES
@@ -13584,24 +13655,73 @@ window.sessionStorage.removeItem(STORAGE_KEYS.SESSION_BACKUP);
 }
 } catch {}
 }
-function persistCurrentNavState(st = state) {
+const navHistoryRuntime = {
+initialized: false,
+lastKey: "",
+isRestoring: false,
+skipNextHashChange: false,
+};
+function buildNavUrlWithHash(hash) {
+const base = `${window.location.pathname || "/"}${window.location.search || ""}`;
+return hash ? `${base}${hash}` : base;
+}
+function seedInitialHistoryTrail(restoredNav) {
+try {
+const targetRec = buildHistoryStateRecord(restoredNav);
+const curState = window.history.state;
+if (curState && curState.khNav && window.history.length > 1) {
+window.history.replaceState(targetRec, "", buildNavUrlWithHash(targetRec.hash));
+navHistoryRuntime.initialized = true;
+navHistoryRuntime.lastKey = targetRec.key;
+return;
+}
+const trail = buildInitialHistoryTrail(restoredNav);
+if (!trail.length) return;
+window.history.replaceState(trail[0], "", buildNavUrlWithHash(trail[0].hash));
+for (let i = 1; i < trail.length; i += 1) {
+window.history.pushState(trail[i], "", buildNavUrlWithHash(trail[i].hash));
+}
+navHistoryRuntime.initialized = true;
+navHistoryRuntime.lastKey = trail[trail.length - 1].key;
+} catch {}
+}
+function persistCurrentNavState(st = state, opts = {}) {
 if (!st || !st.session || st.loginVerifying) return;
 try {
 const nav = serializeNavState(st);
 window.localStorage.setItem(STORAGE_KEYS.NAV_STATE, JSON.stringify(nav));
-const nextHash = buildNavHashFromState(nav);
-if (window.location.hash !== nextHash) {
-window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}${nextHash}`);
+const record = buildHistoryStateRecord(nav);
+const nextUrl = buildNavUrlWithHash(record.hash);
+if (navHistoryRuntime.isRestoring) {
+navHistoryRuntime.initialized = true;
+navHistoryRuntime.lastKey = record.key;
+return;
+}
+if (!navHistoryRuntime.initialized || opts.replace) {
+window.history.replaceState(record, "", nextUrl);
+navHistoryRuntime.initialized = true;
+navHistoryRuntime.lastKey = record.key;
+return;
+}
+if (record.key !== navHistoryRuntime.lastKey) {
+window.history.pushState(record, "", nextUrl);
+navHistoryRuntime.lastKey = record.key;
+} else {
+window.history.replaceState(record, "", nextUrl);
 }
 } catch {}
 }
 function clearPersistedNavState() {
+navHistoryRuntime.initialized = false;
+navHistoryRuntime.lastKey = "";
+navHistoryRuntime.isRestoring = false;
+navHistoryRuntime.skipNextHashChange = false;
 try {
 window.localStorage.removeItem(STORAGE_KEYS.NAV_STATE);
 } catch {}
 try {
-if (window.location.hash) {
-window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
+if (window.location.hash || (window.history.state && window.history.state.khNav)) {
+window.history.replaceState(null, "", `${window.location.pathname || "/"}${window.location.search || ""}`);
 }
 } catch {}
 }
@@ -13623,6 +13743,9 @@ syncAddRenterFirebaseUsersBackground();
 function restorePersistedNavStateFromBrowser(opts = {}) {
 if (!state.session) return;
 let stored = null;
+if (opts.storedOverride !== undefined) {
+stored = opts.storedOverride;
+} else {
 try {
 const raw = window.localStorage.getItem(STORAGE_KEYS.NAV_STATE);
 if (raw) {
@@ -13630,6 +13753,7 @@ const parsed = JSON.parse(raw);
 if (parsed && typeof parsed === "object") stored = parsed;
 }
 } catch {}
+}
 const rawHash = opts.hashOverride !== undefined ? opts.hashOverride : (window.location.hash || "");
 const resolved = resolveRestoredNavState({
 hash: rawHash,
@@ -13637,7 +13761,37 @@ stored,
 workspace: state.workspace,
 });
 applyRestoredNavState(state, resolved);
+if (opts.seedHistory) {
+seedInitialHistoryTrail(resolved);
+} else {
+navHistoryRuntime.initialized = true;
+navHistoryRuntime.lastKey = getNavHistoryKey(resolved);
+}
+try {
+window.localStorage.setItem(STORAGE_KEYS.NAV_STATE, JSON.stringify(serializeNavState(state)));
+} catch {}
 triggerViewSideEffectsAfterNavRestore();
+}
+function handleBrowserPopState(ev) {
+if (!state.session || state.loginVerifying) return;
+navHistoryRuntime.isRestoring = true;
+navHistoryRuntime.skipNextHashChange = true;
+setTimeout(() => {
+navHistoryRuntime.skipNextHashChange = false;
+}, 0);
+try {
+const popState = ev && ev.state && ev.state.khNav && ev.state.nav ? ev.state : null;
+const targetHash = popState ? (popState.hash || buildNavHashFromState(popState.nav)) : (window.location.hash || "#home");
+const targetStored = popState ? popState.nav : null;
+restorePersistedNavStateFromBrowser({
+hashOverride: targetHash,
+storedOverride: targetStored,
+seedHistory: false,
+});
+renderApp();
+} finally {
+navHistoryRuntime.isRestoring = false;
+}
 }
 function wipeAllBrowserSessionAndCache() {
 persistSession(null);
@@ -15468,14 +15622,14 @@ else if (state.flatActiveTab === "graph") panelHtml = renderTabGraph(flatBills);
 return `
 <div class="kh-flat-fullscreen-page w-full min-h-screen max-w-none bg-white text-slate-900 flex flex-col" data-testid="inside-flat-view">
 <div class="kh-flat-sticky-header sticky top-0 z-30 w-full bg-white border-b border-slate-200 px-5 sm:px-8 pt-3.5 pb-2.5 sm:py-3 flex flex-wrap items-center justify-between gap-3" data-testid="flat-sticky-header">
-<div class="min-w-0">
-<h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight truncate">${esc(property.name)} – ${esc(flat.flatName)}</h2>
-<p class="text-xs sm:text-sm font-semibold mt-0.5 truncate text-amber-400">${esc(property.name)} - ${esc(flat.renterName || "Vacant Unit")}</p>
-</div>
 <button type="button" data-action="back-to-flats" data-testid="back-to-flats-btn" class="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-slate-100 hover:bg-slate-200 px-4 py-2 text-sm font-bold text-slate-900 transition cursor-pointer shrink-0">
 ${iconHtml("arrow-left", "h-4 w-4")}
 <span>Back to Flats</span>
 </button>
+<div class="min-w-0 text-right">
+<h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight truncate">${esc(property.name)} – ${esc(flat.flatName)}</h2>
+<p class="text-xs sm:text-sm font-semibold mt-0.5 truncate text-amber-400">${esc(property.name)} - ${esc(flat.renterName || "Vacant Unit")}</p>
+</div>
 </div>
 <div class="w-full flex-1 bg-white px-5 sm:px-8 pt-5 pb-12 space-y-5">
 <div role="tablist" aria-label="Flat Management Sections" class="flex items-center gap-2 overflow-x-auto pb-1">
@@ -29779,7 +29933,7 @@ state.loginError = "Your account is blocked.";
 state.session = bootSess;
 state.pendingBootSession = null;
 state.loginVerifying = false;
-restorePersistedNavStateFromBrowser();
+restorePersistedNavStateFromBrowser({ seedHistory: true });
 }
 }
 checkActiveSessionBlockedAgainstUsers(state.users);
@@ -29790,10 +29944,20 @@ syncPersistentBackground("login");
 renderApp();
 }
 }
+window.addEventListener("popstate", handleBrowserPopState);
 window.addEventListener("hashchange", () => {
 if (!state.session || state.loginVerifying) return;
-restorePersistedNavStateFromBrowser({ hashOverride: window.location.hash || "" });
+if (navHistoryRuntime.skipNextHashChange || navHistoryRuntime.isRestoring) return;
+navHistoryRuntime.isRestoring = true;
+try {
+restorePersistedNavStateFromBrowser({
+hashOverride: window.location.hash || "#home",
+seedHistory: false,
+});
 renderApp();
+} finally {
+navHistoryRuntime.isRestoring = false;
+}
 });
 document.addEventListener("keydown", (ev) => {
 if (state.accountBlockedModal) {
