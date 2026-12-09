@@ -4377,3 +4377,26 @@ function handleBrowserPopState() {
     try { renderApp(); } catch (e) {}
   }
 }
+function buildActiveRenterVerificationCards() {
+  const flats = Array.isArray(state?.workspace?.flats) ? state.workspace.flats : [];
+  const props = Array.isArray(state?.workspace?.properties) ? state.workspace.properties : [];
+  const propMap = new Map(props.map((p) => [p.id, p]));
+  const active = flats.filter((f) => f && f.renter && String(f.renter.name || "").trim());
+  if (!active.length) {
+    return `<div class="rounded-2xl border border-slate-800 bg-slate-900/60 p-4 text-xs text-slate-400">No active renters found for verification.</div>`;
+  }
+  return active.map((f) => {
+    const p = propMap.get(f.propertyId);
+    const propName = typeof esc === "function" ? esc(p?.name || "Property") : (p?.name || "Property");
+    const flatLabel = typeof esc === "function" ? esc(f.flatNo || f.id || "Flat") : (f.flatNo || f.id || "Flat");
+    const rName = typeof esc === "function" ? esc(f.renter?.name || "Renter") : (f.renter?.name || "Renter");
+    const rPhone = typeof esc === "function" ? esc(f.renter?.phone || "-") : (f.renter?.phone || "-");
+    return `<div class="rounded-2xl border border-slate-800 bg-slate-900/70 p-3.5 flex items-center justify-between gap-3">
+      <div>
+        <div class="text-sm font-semibold text-white">${rName}</div>
+        <div class="text-xs text-slate-400">${propName} • ${flatLabel} • ${rPhone}</div>
+      </div>
+      <span class="px-2.5 py-1 rounded-full text-[11px] font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">Active</span>
+    </div>`;
+  }).join("");
+}
