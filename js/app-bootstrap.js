@@ -3829,4 +3829,4 @@ bootstrap().catch((err) => {
 console.error("KirayaHub bootstrap error:", err);
 });
 }
-})();
+
