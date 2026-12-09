@@ -4336,3 +4336,15 @@ function getResolvedTheme(theme) {
   }
   return t === "light" ? "light" : "dark";
 }
+function restorePersistedNavStateFromBrowser() {
+  try {
+    const raw = sessionStorage.getItem("kh_nav_state") || localStorage.getItem("kh_nav_state");
+    if (!raw) return;
+    const saved = JSON.parse(raw);
+    if (saved && typeof saved === "object" && typeof state !== "undefined") {
+      if (saved.activeTab) state.activeTab = saved.activeTab;
+      if (saved.selectedPropertyId) state.selectedPropertyId = saved.selectedPropertyId;
+      if (saved.selectedFlatId) state.selectedFlatId = saved.selectedFlatId;
+    }
+  } catch (e) {}
+}
