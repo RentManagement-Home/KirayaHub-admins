@@ -1799,8 +1799,9 @@ function renderApp() {
       return;
     }
     if (state.loginVerifying || state.pendingBootSession) {
-      document.body.style.backgroundColor = isDark ? "#020617" : "#f8fafc";
-      root.innerHTML = `<div class="kh-app-shell min-h-screen w-full ${isDark ? "bg-slate-950 text-white" : "bg-slate-50 text-slate-900"}" data-theme="${resolvedTheme}">${renderInitialBootSkeleton(page, isDark)}<div id="kh-toast-host"></div></div>`;
+      const isHomeBoot = page === "home";
+      document.body.style.backgroundColor = isHomeBoot ? "#f6f8fb" : (isDark ? "#020617" : "#f8fafc");
+      root.innerHTML = `<div class="kh-app-shell ${isHomeBoot ? "kh-home-shell" : ""} relative min-h-screen w-full ${isDark ? "bg-slate-950 text-white" : "bg-slate-50 text-slate-900"}" data-theme="${resolvedTheme}">${isHomeBoot ? '<div class="kh-home-bg-layer" data-testid="home-bg-layer" aria-hidden="true"></div>' : ""}<div class="relative z-10">${renderInitialBootSkeleton(page, isDark)}</div><div id="kh-toast-host"></div></div>`;
       refreshIcons();
     }
     return;
@@ -1845,7 +1846,8 @@ function renderApp() {
       ? prevPanelBodyEl.scrollTop
       : 0;
 
-  document.body.style.backgroundColor = resolvedTheme === "light" ? "#ffffff" : "#020617";
+  const isHomePage = page === "home";
+  document.body.style.backgroundColor = isHomePage ? "#f6f8fb" : (resolvedTheme === "light" ? "#ffffff" : "#020617");
 
   const prevApTabsBar = document.getElementById("kh-admin-panel-tabs-bar");
   if (prevApTabsBar) state.adminPanelTabsScrollLeft = prevApTabsBar.scrollLeft;
@@ -1868,7 +1870,8 @@ function renderApp() {
   const extraPageModalsHtml = typeof window.renderPageExtraModals === "function" ? window.renderPageExtraModals() : "";
 
   root.innerHTML = `
-    <div class="kh-app-shell relative min-h-screen w-full ${inlineViewMode ? "kh-inline-view-shell" : ""} ${isFlatFullScreen ? "kh-flat-shell" : ""} overflow-x-clip ${resolvedTheme === "light" ? "theme-light bg-white text-slate-900" : "theme-dark bg-slate-950 text-white"}" data-theme="${resolvedTheme}" data-theme-preference="${state.activeTheme}"${isHardLocked ? ' data-hard-locked="true"' : ""}>
+    <div class="kh-app-shell relative min-h-screen w-full ${isHomePage ? "kh-home-shell" : ""} ${inlineViewMode ? "kh-inline-view-shell" : ""} ${isFlatFullScreen ? "kh-flat-shell" : ""} overflow-x-clip ${resolvedTheme === "light" ? "theme-light bg-white text-slate-900" : "theme-dark bg-slate-950 text-white"}" data-theme="${resolvedTheme}" data-theme-preference="${state.activeTheme}"${isHardLocked ? ' data-hard-locked="true"' : ""}>
+      ${isHomePage ? '<div class="kh-home-bg-layer" data-testid="home-bg-layer" aria-hidden="true"></div>' : ""}
       ${isFlatFullScreen ? "" : renderTopHeader(pnl)}
       <main id="kh-main-content" ${inlineViewMode ? `data-inline-view-mode="${inlineViewMode}" data-inline-view-key="${esc(inlineViewKey)}"` : ""} class="${isFlatFullScreen ? `w-full max-w-none min-h-screen p-0 m-0 ${resolvedTheme === "light" ? "bg-white text-slate-900" : "bg-slate-950 text-white"}` : inlineViewMode ? "kh-dashboard-main-pad kh-inline-bounded-main w-full max-w-none" : "kh-dashboard-main-pad mx-auto max-w-[1440px] px-4 sm:px-6 pt-5 pb-28"} ${isHardLocked ? "pointer-events-none select-none" : ""}">${mainHtml}</main>
       ${isFlatFullScreen ? "" : renderMobileBottomNav()}

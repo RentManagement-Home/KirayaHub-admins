@@ -3226,7 +3226,146 @@ COMPREHENSIVE WHITE MODE (LIGHT THEME) — Dynamic Contrast & Surface System
 .kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .text-orange-300 {
   color: #c2410c !important;
 }
-
-
-
-
+/* ============================================================================
+ * 23. HOME PAGE GLASS-RIBBON BACKGROUND & FROSTED SURFACE POLISH
+ * ========================================================================== */
+body[data-page="home"] {
+  background-color: #f6f8fb;
+}
+.kh-app-shell.kh-home-shell,
+.kh-app-shell[data-theme="light"].kh-home-shell,
+.kh-app-shell[data-theme="dark"].kh-home-shell {
+  position: relative;
+  isolation: isolate;
+  background-color: #f6f8fb !important;
+  background-image: none !important;
+}
+.kh-home-bg-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  background-color: #f6f8fb;
+  background-image:
+    radial-gradient(circle 92px at 96.8% 93.8%, #f3f6fa 0%, rgba(243, 246, 250, 0.96) 44%, rgba(243, 246, 250, 0) 100%),
+    url("../public/assets/aistudio/image_cefd508b_cf691375.jpg"),
+    radial-gradient(ellipse 60% 50% at 88% 12%, rgba(56, 130, 246, 0.14), transparent 68%),
+    radial-gradient(ellipse 55% 48% at 14% 88%, rgba(217, 170, 110, 0.14), transparent 68%);
+  background-size: 100% 100%, cover, 100% 100%, 100% 100%;
+  background-position: center, center center, center, center;
+  background-repeat: no-repeat;
+}
+.kh-home-shell > main#kh-main-content {
+  position: relative;
+  z-index: 10;
+}
+/* Frosted glass elevation for home page property & flat cards over glass-ribbon canvas */
+.kh-home-shell [data-testid^="property-card-"],
+.kh-home-shell .kh-flat-card {
+  backdrop-filter: blur(14px) saturate(145%) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(145%) !important;
+}
+.kh-home-shell[data-theme="light"] .kh-floating-topbar {
+  background: rgba(255, 255, 255, 0.80) !important;
+  border-color: rgba(15, 23, 42, 0.10) !important;
+  box-shadow: 0 12px 32px -12px rgba(15, 23, 42, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.92) !important;
+}
+.kh-home-shell[data-theme="light"] [data-testid^="property-card-"] {
+  background-color: rgba(255, 255, 255, 0.82) !important;
+  border-color: rgba(15, 23, 42, 0.10) !important;
+  box-shadow: 0 10px 26px -8px rgba(15, 23, 42, 0.09), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+.kh-home-shell[data-theme="light"] [data-testid^="property-card-"]:hover {
+  background-color: rgba(255, 255, 255, 0.92) !important;
+  border-color: rgba(0, 123, 255, 0.35) !important;
+}
+.kh-home-shell[data-theme="light"] [data-testid^="property-card-"][class*="ring-1"] {
+  background-color: rgba(239, 246, 255, 0.92) !important;
+  border-color: #007bff !important;
+  box-shadow: 0 12px 28px -6px rgba(0, 123, 255, 0.20) !important;
+}
+.kh-home-shell[data-theme="light"] .kh-flat-card[data-flat-status="vacant"] {
+  background-color: rgba(255, 255, 255, 0.84) !important;
+  border-color: rgba(148, 163, 184, 0.48) !important;
+  box-shadow: 0 10px 24px -8px rgba(15, 23, 42, 0.09) !important;
+}
+.kh-home-shell[data-theme="dark"] [data-testid^="property-card-"] {
+  background-color: rgba(15, 23, 42, 0.84) !important;
+  border-color: rgba(15, 23, 42, 0.16) !important;
+  box-shadow: 0 12px 28px -8px rgba(15, 23, 42, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+.kh-home-shell[data-theme="dark"] [data-testid^="property-card-"]:hover {
+  background-color: rgba(15, 23, 42, 0.92) !important;
+  border-color: rgba(56, 189, 248, 0.45) !important;
+}
+.kh-home-shell[data-theme="dark"] [data-testid^="property-card-"][class*="ring-1"] {
+  background-color: rgba(15, 23, 42, 0.92) !important;
+  border-color: #007bff !important;
+  box-shadow: 0 14px 32px -6px rgba(0, 123, 255, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
+}
+.kh-home-shell[data-theme="dark"] .kh-flat-card {
+  box-shadow: 0 12px 28px -8px rgba(15, 23, 42, 0.16) !important;
+}
+.kh-home-shell[data-theme="dark"] .kh-flat-card[data-flat-status="vacant"] {
+  background-color: rgba(255, 255, 255, 0.86) !important;
+  border-color: rgba(148, 163, 184, 0.52) !important;
+  color: #0f172a !important;
+}
+.kh-home-shell[data-theme="dark"] .kh-flat-card[data-flat-status="vacant"] .text-slate-900 {
+  color: #0f172a !important;
+}
+.kh-home-shell[data-theme="dark"] .kh-flat-card[data-flat-status="vacant"] .text-slate-700,
+.kh-home-shell[data-theme="dark"] .kh-flat-card[data-flat-status="vacant"] .text-slate-600 {
+  color: #334155 !important;
+}
+.kh-home-shell[data-theme="dark"] .kh-flat-card[data-flat-status="vacant"] .bg-slate-100\/90 {
+  background-color: rgba(241, 245, 249, 0.96) !important;
+  border-color: #cbd5e1 !important;
+  color: #1e293b !important;
+}
+.kh-home-shell[data-theme="dark"] .kh-flat-card[data-flat-status="paid"] .text-emerald-950,
+.kh-home-shell[data-theme="dark"] .kh-flat-card[data-flat-status="paid"] .text-emerald-950\/90 {
+  color: #052e16 !important;
+}
+.kh-home-shell[data-theme="dark"] .kh-flat-card[data-flat-status="paid"] .text-emerald-700 {
+  color: #15803d !important;
+}
+.kh-home-shell[data-theme="dark"] .kh-flat-card[data-flat-status="due"] .text-red-950,
+.kh-home-shell[data-theme="dark"] .kh-flat-card[data-flat-status="due"] .text-red-950\/90,
+.kh-home-shell[data-theme="dark"] .kh-flat-card[data-flat-status="due"] .text-red-900 {
+  color: #450a0a !important;
+}
+.kh-home-shell[data-theme="dark"] .kh-flat-card[data-flat-status="due"] .text-red-700 {
+  color: #b91c1c !important;
+}
+.kh-home-shell[data-theme="dark"] .kh-flat-card[data-flat-status="occupied_no_bill"] .text-amber-950,
+.kh-home-shell[data-theme="dark"] .kh-flat-card[data-flat-status="occupied_no_bill"] .text-amber-950\/90,
+.kh-home-shell[data-theme="dark"] .kh-flat-card[data-flat-status="overpaid"] .text-amber-950,
+.kh-home-shell[data-theme="dark"] .kh-flat-card[data-flat-status="overpaid"] .text-amber-950\/90 {
+  color: #422006 !important;
+}
+.kh-home-shell[data-theme="dark"] .kh-flat-card[data-flat-status="occupied_no_bill"] .text-amber-800,
+.kh-home-shell[data-theme="dark"] .kh-flat-card[data-flat-status="overpaid"] .text-amber-900 {
+  color: #78350f !important;
+}
+.kh-home-shell[data-theme="dark"] .kh-flat-card [data-testid^="flat-renter-avatar-wrap-"] {
+  background-color: rgba(255, 255, 255, 0.90) !important;
+  border-color: rgba(255, 255, 255, 0.95) !important;
+}
+.kh-home-shell[data-theme="dark"] .kh-floating-topbar {
+  box-shadow: 0 16px 36px -12px rgba(15, 23, 42, 0.32), 0 4px 12px -4px rgba(0, 123, 255, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
+}
+@media (max-width: 420px) {
+  .kh-home-shell .kh-floating-topbar {
+    gap: 6px !important;
+    padding-left: 10px !important;
+    padding-right: 10px !important;
+  }
+  .kh-home-shell .kh-topbar-pnl-box {
+    padding-left: 8px !important;
+    padding-right: 8px !important;
+    gap: 5px !important;
+    font-size: 9.5px !important;
+  }
+}
