@@ -40,6 +40,7 @@ function applyLiveWorkspace(ws) {
 async function refreshWorkspaceFromSheets(silent = true) {
   if (state.sheetsSyncInFlight) return false;
   state.sheetsSyncInFlight = true;
+  if (typeof window.syncTopbarLoadingBar === "function") window.syncTopbarLoadingBar();
   try {
     const res = await fetchAppsScriptWorkspace();
     if (res.ok) {
@@ -52,6 +53,7 @@ async function refreshWorkspaceFromSheets(silent = true) {
     return false;
   } finally {
     state.sheetsSyncInFlight = false;
+    if (typeof window.syncTopbarLoadingBar === "function") window.syncTopbarLoadingBar();
   }
 }
 
@@ -3627,11 +3629,15 @@ if (bootSess) {
     khSingleDeviceSession.fetchRemoteActiveSessionId(bootSess.username)
   );
 }
+state.bootRevalidating = true;
+if (typeof window.syncTopbarLoadingBar === "function") window.syncTopbarLoadingBar();
 
 Promise.all(revalidateTasks).then(async (results) => {
   const [users, logs, wsRes, authReloadRes, remoteActiveToken] = results;
   let shouldRerender = Boolean(state.initialWorkspaceLoading);
   state.initialWorkspaceLoading = false;
+  state.bootRevalidating = false;
+  if (typeof window.syncTopbarLoadingBar === "function") window.syncTopbarLoadingBar();
 
   if (Array.isArray(users) && users.length > 0) {
     const nextUsersJson = JSON.stringify(users);
@@ -3707,6 +3713,8 @@ Promise.all(revalidateTasks).then(async (results) => {
   }
 }).catch((err) => {
   state.initialWorkspaceLoading = false;
+  state.bootRevalidating = false;
+  if (typeof window.syncTopbarLoadingBar === "function") window.syncTopbarLoadingBar();
   console.error("KirayaHub background revalidation error:", err);
   if (state.session) renderApp();
 });

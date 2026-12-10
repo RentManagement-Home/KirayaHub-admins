@@ -126,6 +126,7 @@ function startButtonLoading(btn, customLabel) {
     origDisabled,
     labelText,
   });
+  syncTopbarLoadingBar();
   let stopped = false;
   return () => {
     if (stopped) return;
@@ -151,8 +152,31 @@ function startButtonLoading(btn, customLabel) {
     if (khActiveButtonLoaders.size === 0 && typeof refreshIcons === "function") {
       refreshIcons();
     }
+    syncTopbarLoadingBar();
   };
 }
+
+function isTopbarDataLoading() {
+  return Boolean(
+    (Number(state.networkLoadingCount) || 0) > 0 ||
+    state.bootRevalidating ||
+    state.initialWorkspaceLoading ||
+    state.sheetsSyncInFlight ||
+    state.adminPanel?.sheetLoading ||
+    state.landFd?.loading ||
+    state.landFd?.saving ||
+    khActiveButtonLoaders.size > 0
+  );
+}
+
+function syncTopbarLoadingBar() {
+  const el = document.getElementById("kh-topbar-loading-line");
+  if (!el) return;
+  const active = isTopbarDataLoading();
+  el.classList.toggle("is-loading", active);
+  el.setAttribute("data-loading", active ? "true" : "false");
+}
+window.syncTopbarLoadingBar = syncTopbarLoadingBar;
 
 function reapplyActiveButtonLoaders() {
   if (khActiveButtonLoaders.size === 0) return;
@@ -241,9 +265,13 @@ function renderTopHeader(pnl) {
   const unreadNotifs = (state.adminPanel?.notifications || []).filter((n) => n && n.active !== false && (typeof n.unread === "boolean" ? n.unread : !n.read)).length;
   const isFlatFullScreen = state.currentPage === "flat" && Boolean(state.selectedFlatId);
   const activeNav = resolveActiveNavKeyForPage();
+  const isDataLoading = isTopbarDataLoading();
   return `
     <header class="kh-floating-header-wrap">
       <div class="kh-floating-topbar ${isFlatFullScreen ? "w-full max-w-none px-3 sm:px-5" : "mx-auto max-w-[1440px] px-3 sm:px-4"} py-2 sm:py-2.5 flex flex-nowrap items-center justify-between gap-2 sm:gap-3">
+        <div id="kh-topbar-loading-line" data-testid="topbar-loading-line" data-loading="${isDataLoading ? "true" : "false"}" class="kh-topbar-loader ${isDataLoading ? "is-loading" : ""}" aria-hidden="true">
+          <span class="kh-topbar-loader-bar"></span>
+        </div>
         <div data-testid="topbar-brand" class="flex items-center gap-2 sm:gap-2.5 select-none shrink-0 cursor-pointer" data-nav="home">
           <span class="kh-topbar-brand-tile h-8 w-8 sm:h-9 sm:w-9 rounded-xl flex items-center justify-center text-white shrink-0">
             ${iconHtml("building-2", "h-4 w-4 sm:h-4.5 sm:w-4.5 text-white")}
@@ -1889,6 +1917,7 @@ function renderApp() {
     window.afterPageRender();
   }
   reapplyActiveButtonLoaders();
+  syncTopbarLoadingBar();
 }
 
 

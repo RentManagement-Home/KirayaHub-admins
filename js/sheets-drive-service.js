@@ -79,6 +79,8 @@ async function fileToBase64Payload(file, options = {}) {
 }
 
 async function callAppsScript(action, payload = {}) {
+  state.networkLoadingCount = (Number(state.networkLoadingCount) || 0) + 1;
+  if (typeof window.syncTopbarLoadingBar === "function") window.syncTopbarLoadingBar();
   try {
     const res = await fetch(GOOGLE_APPS_SCRIPT_URL, {
       method: "POST",
@@ -112,6 +114,9 @@ async function callAppsScript(action, payload = {}) {
       ok: false,
       error: err instanceof Error ? err.message : "Unable to reach Google Apps Script.",
     };
+  } finally {
+    state.networkLoadingCount = Math.max(0, (Number(state.networkLoadingCount) || 0) - 1);
+    if (typeof window.syncTopbarLoadingBar === "function") window.syncTopbarLoadingBar();
   }
 }
 
@@ -142,14 +147,9 @@ async function uploadPhotoToGoogleDrive({ file, category = "general", label = ""
   const fileId = String(data.fileId || "").trim();
   const fileUrl = String(data.fileUrl || (fileId ? `https://drive.google.com/file/d/${fileId}/view?usp=sharing` : "")).trim();
   const defaultDirect = fileId
-    ? isFullHdBg
-      ? `https://lh3.googleusercontent.com/d/${fileId}=s0`
-      : `https://lh3.googleusercontent.com/d/${fileId}`
+    ? `https://lh3.googleusercontent.com/d/${fileId}`
     : fileUrl;
-  const rawDirect = String(data.directUrl || defaultDirect).trim();
-  const directUrl = isFullHdBg && fileId && rawDirect.includes("lh3.googleusercontent.com/d/") && !rawDirect.includes("=s0")
-    ? `https://lh3.googleusercontent.com/d/${fileId}=s0`
-    : rawDirect;
+  const directUrl = String(data.directUrl || defaultDirect).trim();
   if (!directUrl && !fileUrl) {
     return { ok: false, error: "Google Apps Script did not return a Google Drive link." };
   }

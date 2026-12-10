@@ -652,6 +652,58 @@ COMPREHENSIVE WHITE MODE (LIGHT THEME) — Dynamic Contrast & Surface System
   box-shadow: 0 18px 44px -14px rgba(2, 6, 23, 0.72), 0 4px 14px -4px rgba(0, 123, 255, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.16);
   transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
 }
+.kh-topbar-loader {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 30;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+.kh-topbar-loader.is-loading {
+  opacity: 1;
+}
+.kh-topbar-loader::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2.5px;
+  background: rgba(56, 189, 248, 0.14);
+}
+.kh-topbar-loader-bar {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 2.5px;
+  width: 42%;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, rgba(0, 123, 255, 0) 0%, #007bff 35%, #38bdf8 72%, #ffc107 100%);
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.85);
+  transform: translateX(-110%);
+  will-change: transform;
+}
+.kh-topbar-loader.is-loading .kh-topbar-loader-bar {
+  animation: khTopbarLineSlide 1.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+.kh-app-shell[data-theme="light"] .kh-topbar-loader::before {
+  background: rgba(2, 132, 199, 0.12);
+}
+.kh-app-shell[data-theme="light"] .kh-topbar-loader-bar {
+  background: linear-gradient(90deg, rgba(0, 123, 255, 0) 0%, #007bff 35%, #0284c7 72%, #f59e0b 100%);
+  box-shadow: 0 0 10px rgba(0, 123, 255, 0.45);
+}
+@keyframes khTopbarLineSlide {
+  0% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(250%);
+  }
+}
 @media (min-width: 640px) {
   .kh-floating-topbar {
     border-radius: 22px;

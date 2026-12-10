@@ -526,6 +526,8 @@ const state = {
   workspace: initialWorkspaceCache ? { ...EMPTY_WORKSPACE, ...initialWorkspaceCache } : { ...EMPTY_WORKSPACE },
   lastSheetSyncMs: 0,
   sheetsSyncInFlight: false,
+  networkLoadingCount: 0,
+  bootRevalidating: false,
   activeTheme: "dark",
   systemDark:
     typeof window.matchMedia === "function"
