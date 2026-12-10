@@ -2142,8 +2142,12 @@ function renderTabRenterHistory(property, flat) {
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
                       <button type="button" data-rh-delete="${esc(prof.id)}" data-testid="rh-delete-profile-${esc(prof.id)}" title="Delete Renter Record" class="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 px-3.5 py-2 text-xs font-bold text-white cursor-pointer transition">${iconHtml("trash-2", "h-3.5 w-3.5")}<span>Delete</span></button>
-                      <button type="button" data-rh-view="${esc(prof.id)}" data-testid="rh-view-profile-${esc(prof.id)}" class="inline-flex items-center gap-1.5 rounded-xl bg-[#007BFF] hover:bg-blue-500 px-3.5 py-2 text-xs font-bold text-white cursor-pointer transition">${iconHtml("eye", "h-3.5 w-3.5")}<span>View Profile</span></button>
-                      <button type="button" data-rh-edit="${esc(prof.id)}" data-testid="rh-edit-profile-${esc(prof.id)}" class="inline-flex items-center gap-1.5 rounded-xl border border-white/20 bg-white/10 hover:bg-white/20 px-3.5 py-2 text-xs font-bold text-white cursor-pointer transition">${iconHtml("pencil", "h-3.5 w-3.5")}<span>Edit Profile</span></button>
+                      ${
+                        !isActive
+                          ? `<button type="button" data-rh-view="${esc(prof.id)}" data-testid="rh-view-profile-${esc(prof.id)}" class="inline-flex items-center gap-1.5 rounded-xl bg-[#007BFF] hover:bg-blue-500 px-3.5 py-2 text-xs font-bold text-white cursor-pointer transition">${iconHtml("eye", "h-3.5 w-3.5")}<span>View Profile</span></button>
+                      <button type="button" data-rh-edit="${esc(prof.id)}" data-testid="rh-edit-profile-${esc(prof.id)}" class="inline-flex items-center gap-1.5 rounded-xl border border-white/20 bg-white/10 hover:bg-white/20 px-3.5 py-2 text-xs font-bold text-white cursor-pointer transition">${iconHtml("pencil", "h-3.5 w-3.5")}<span>Edit Profile</span></button>`
+                          : ""
+                      }
                     </div>
                   </div>
                   <div class="kh-rh-summary-grid grid grid-flow-col auto-cols-[minmax(124px,1fr)] sm:grid-flow-row sm:grid-cols-5 overflow-x-auto rounded-xl border border-white/15 divide-x divide-white/15 font-mono tabular-nums" data-testid="rh-financial-summary-${esc(prof.id)}">
