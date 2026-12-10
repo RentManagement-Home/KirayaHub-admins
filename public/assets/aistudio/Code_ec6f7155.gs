@@ -113,6 +113,20 @@ var SHEET_HEADERS = {
     "Aadhaar_Front_URL",
     "Aadhaar_Back_URL",
     "Updated_At",
+    "Shift_Text",
+    "Opening_Due",
+    "Opening_Advance",
+    "Carried_Forward_Due",
+    "Carried_Forward_Advance",
+    "Carried_Forward_Amount",
+    "Carried_Forward_Type",
+    "Shifted_From_Flat_ID",
+    "Shifted_From_Flat_Name",
+    "Shifted_From_Property_Name",
+    "Shifted_Date",
+    "Shifted_To_Flat_ID",
+    "Shifted_To_Flat_Name",
+    "Shifted_To_Property_Name",
   ],
   Renter: [
     "ID",
@@ -146,6 +160,22 @@ var SHEET_HEADERS = {
     "Aadhaar_Back_URL",
     "Aadhaar_Back_Drive_Link",
     "Updated_At",
+    "Shift_Text",
+    "Opening_Due",
+    "Opening_Advance",
+    "Due",
+    "Advance",
+    "Carried_Forward_Due",
+    "Carried_Forward_Advance",
+    "Carried_Forward_Amount",
+    "Carried_Forward_Type",
+    "Shifted_From_Flat_ID",
+    "Shifted_From_Flat_Name",
+    "Shifted_From_Property_Name",
+    "Shifted_Date",
+    "Shifted_To_Flat_ID",
+    "Shifted_To_Flat_Name",
+    "Shifted_To_Property_Name",
   ],
   Bills: [
     "ID",
@@ -948,6 +978,50 @@ function handleFormDataSubmission_(fields, files) {
         aadhaarFrontUrl: String(fields.aadhaarFrontUrl || ""),
         aadhaarBackUrl: String(fields.aadhaarBackUrl || ""),
       });
+      var incomingFlatStatus = String(flatObj.renterStatus || "").trim();
+      if (incomingFlatStatus === "Left" || incomingFlatStatus === "Vacant" || !flatObj.renterName) {
+        flatObj.shiftText = "";
+        flatObj.openingDue = 0;
+        flatObj.openingAdvance = 0;
+        flatObj.carriedForwardDue = 0;
+        flatObj.carriedForwardAdvance = 0;
+        flatObj.carriedForwardAmount = 0;
+        flatObj.carriedForwardType = "";
+      } else {
+        if (fields.shiftText !== undefined && String(fields.shiftText).trim() !== "") {
+          flatObj.shiftText = String(fields.shiftText).trim();
+        }
+        if (fields.openingDue !== undefined && String(fields.openingDue).trim() !== "") {
+          flatObj.openingDue = asNumber_(fields.openingDue, 0);
+        }
+        if (fields.openingAdvance !== undefined && String(fields.openingAdvance).trim() !== "") {
+          flatObj.openingAdvance = asNumber_(fields.openingAdvance, 0);
+        }
+        if (fields.carriedForwardDue !== undefined && String(fields.carriedForwardDue).trim() !== "") {
+          flatObj.carriedForwardDue = asNumber_(fields.carriedForwardDue, 0);
+        }
+        if (fields.carriedForwardAdvance !== undefined && String(fields.carriedForwardAdvance).trim() !== "") {
+          flatObj.carriedForwardAdvance = asNumber_(fields.carriedForwardAdvance, 0);
+        }
+        if (fields.carriedForwardAmount !== undefined && String(fields.carriedForwardAmount).trim() !== "") {
+          flatObj.carriedForwardAmount = asNumber_(fields.carriedForwardAmount, 0);
+        }
+        if (fields.carriedForwardType !== undefined && String(fields.carriedForwardType).trim() !== "") {
+          flatObj.carriedForwardType = String(fields.carriedForwardType).trim();
+        }
+        if (fields.shiftedFromFlatId !== undefined && String(fields.shiftedFromFlatId).trim() !== "") {
+          flatObj.shiftedFromFlatId = String(fields.shiftedFromFlatId).trim();
+        }
+        if (fields.shiftedFromFlatName !== undefined && String(fields.shiftedFromFlatName).trim() !== "") {
+          flatObj.shiftedFromFlatName = String(fields.shiftedFromFlatName).trim();
+        }
+        if (fields.shiftedFromPropertyName !== undefined && String(fields.shiftedFromPropertyName).trim() !== "") {
+          flatObj.shiftedFromPropertyName = String(fields.shiftedFromPropertyName).trim();
+        }
+        if (fields.shiftedDate !== undefined && String(fields.shiftedDate).trim() !== "") {
+          flatObj.shiftedDate = String(fields.shiftedDate).trim();
+        }
+      }
       flatObj = preserveFlatMeterReadingsOnSave_(flatObj);
       var flatFields = flatToFields_(flatObj);
       applyUploadedDriveLinks_(flatFields, uploadedFiles);
@@ -1036,6 +1110,12 @@ function handleFormDataSubmission_(fields, files) {
             flatName: String(fields.flatName || ""),
             renterName: String(fields.archivedRenterName || ""),
             status: "Left",
+            shiftText: "",
+            openingDue: 0,
+            openingAdvance: 0,
+            due: 0,
+            advance: 0,
+            remainingBalance: 0,
             mobileNumber: String(fields.archivedMobileNumber || ""),
             altMobileNumber: String(fields.archivedAltMobileNumber || ""),
             aadhaarNumber: String(fields.archivedAadhaarNumber || ""),
@@ -1060,6 +1140,7 @@ function handleFormDataSubmission_(fields, files) {
             ? "hist_" + fields.flatId + "_" + candidateUid
             : "renter_" + Date.now()
       );
+      var incomingRenterStatus = String(fields.renterStatus || fields.status || "Active").trim() || "Active";
       var renterRecord = {
         id: renterRecId,
         uniqueId: candidateUid,
@@ -1069,7 +1150,7 @@ function handleFormDataSubmission_(fields, files) {
         flatId: String(fields.flatId || ""),
         flatName: String(fields.flatName || ""),
         renterName: String(fields.renterName || "").trim(),
-        status: String(fields.renterStatus || fields.status || "Active"),
+        status: incomingRenterStatus,
         mobileNumber: String(fields.mobileNumber || "").trim(),
         altMobileNumber: String(fields.altMobileNumber || "").trim(),
         aadhaarNumber: formattedIncomingAadhaar,
@@ -1089,6 +1170,72 @@ function handleFormDataSubmission_(fields, files) {
         aadhaarFrontUrl: String(fields.aadhaarFrontUrl || ""),
         aadhaarBackUrl: String(fields.aadhaarBackUrl || ""),
       };
+      if (incomingRenterStatus === "Left") {
+        renterRecord.shiftText = "";
+        renterRecord.openingDue = 0;
+        renterRecord.openingAdvance = 0;
+        renterRecord.due = 0;
+        renterRecord.advance = 0;
+        renterRecord.remainingBalance = 0;
+        renterRecord.carriedForwardDue = 0;
+        renterRecord.carriedForwardAdvance = 0;
+        renterRecord.carriedForwardAmount = 0;
+        renterRecord.carriedForwardType = "";
+      } else if (isNewRenterAssign) {
+        renterRecord.status = "Active";
+        renterRecord.shiftText = "";
+        renterRecord.openingDue = 0;
+        renterRecord.openingAdvance = 0;
+        renterRecord.due = 0;
+        renterRecord.advance = 0;
+        renterRecord.carriedForwardDue = 0;
+        renterRecord.carriedForwardAdvance = 0;
+        renterRecord.carriedForwardAmount = 0;
+        renterRecord.carriedForwardType = "";
+      } else {
+        if (fields.shiftText !== undefined && String(fields.shiftText).trim() !== "") {
+          renterRecord.shiftText = String(fields.shiftText).trim();
+        }
+        if (fields.openingDue !== undefined && String(fields.openingDue).trim() !== "") {
+          renterRecord.openingDue = asNumber_(fields.openingDue, 0);
+        }
+        if (fields.openingAdvance !== undefined && String(fields.openingAdvance).trim() !== "") {
+          renterRecord.openingAdvance = asNumber_(fields.openingAdvance, 0);
+        }
+        if (fields.carriedForwardDue !== undefined && String(fields.carriedForwardDue).trim() !== "") {
+          renterRecord.carriedForwardDue = asNumber_(fields.carriedForwardDue, 0);
+        }
+        if (fields.carriedForwardAdvance !== undefined && String(fields.carriedForwardAdvance).trim() !== "") {
+          renterRecord.carriedForwardAdvance = asNumber_(fields.carriedForwardAdvance, 0);
+        }
+        if (fields.carriedForwardAmount !== undefined && String(fields.carriedForwardAmount).trim() !== "") {
+          renterRecord.carriedForwardAmount = asNumber_(fields.carriedForwardAmount, 0);
+        }
+        if (fields.carriedForwardType !== undefined && String(fields.carriedForwardType).trim() !== "") {
+          renterRecord.carriedForwardType = String(fields.carriedForwardType).trim();
+        }
+        if (fields.shiftedFromFlatId !== undefined && String(fields.shiftedFromFlatId).trim() !== "") {
+          renterRecord.shiftedFromFlatId = String(fields.shiftedFromFlatId).trim();
+        }
+        if (fields.shiftedFromFlatName !== undefined && String(fields.shiftedFromFlatName).trim() !== "") {
+          renterRecord.shiftedFromFlatName = String(fields.shiftedFromFlatName).trim();
+        }
+        if (fields.shiftedFromPropertyName !== undefined && String(fields.shiftedFromPropertyName).trim() !== "") {
+          renterRecord.shiftedFromPropertyName = String(fields.shiftedFromPropertyName).trim();
+        }
+        if (fields.shiftedToFlatId !== undefined && String(fields.shiftedToFlatId).trim() !== "") {
+          renterRecord.shiftedToFlatId = String(fields.shiftedToFlatId).trim();
+        }
+        if (fields.shiftedToFlatName !== undefined && String(fields.shiftedToFlatName).trim() !== "") {
+          renterRecord.shiftedToFlatName = String(fields.shiftedToFlatName).trim();
+        }
+        if (fields.shiftedToPropertyName !== undefined && String(fields.shiftedToPropertyName).trim() !== "") {
+          renterRecord.shiftedToPropertyName = String(fields.shiftedToPropertyName).trim();
+        }
+        if (fields.shiftedDate !== undefined && String(fields.shiftedDate).trim() !== "") {
+          renterRecord.shiftedDate = String(fields.shiftedDate).trim();
+        }
+      }
 
       var renterFields = renterHistoryToFields_(renterRecord);
       applyUploadedDriveLinks_(renterFields, uploadedFiles);
@@ -1115,8 +1262,26 @@ function handleFormDataSubmission_(fields, files) {
         };
         if (isNewRenterAssign) {
           flatUpdateFields.Assigned_At_Ms = Date.now();
+          flatUpdateFields.Shift_Text = "";
+          flatUpdateFields.Opening_Due = 0;
+          flatUpdateFields.Opening_Advance = 0;
+          flatUpdateFields.Carried_Forward_Due = 0;
+          flatUpdateFields.Carried_Forward_Advance = 0;
+          flatUpdateFields.Carried_Forward_Amount = 0;
+          flatUpdateFields.Carried_Forward_Type = "";
         } else if (renterRecord.status === "Left") {
           flatUpdateFields.Balance_Reset_At_Ms = Date.now();
+          flatUpdateFields.Shift_Text = "";
+          flatUpdateFields.Opening_Due = 0;
+          flatUpdateFields.Opening_Advance = 0;
+          flatUpdateFields.Carried_Forward_Due = 0;
+          flatUpdateFields.Carried_Forward_Advance = 0;
+          flatUpdateFields.Carried_Forward_Amount = 0;
+          flatUpdateFields.Carried_Forward_Type = "";
+        } else {
+          if (renterRecord.shiftText !== undefined) flatUpdateFields.Shift_Text = renterRecord.shiftText;
+          if (renterRecord.openingDue !== undefined) flatUpdateFields.Opening_Due = renterRecord.openingDue;
+          if (renterRecord.openingAdvance !== undefined) flatUpdateFields.Opening_Advance = renterRecord.openingAdvance;
         }
         if (isNewRenterAssign || cleanedRentInput !== "") {
           flatUpdateFields.Rent_Amount = resolvedRentAmount;
@@ -1504,6 +1669,15 @@ function handleWriteActionLocked_(action, body) {
       if (body.archivedHistory && typeof body.archivedHistory === "object") {
         var arch = body.archivedHistory;
         if (!arch.id) arch.id = "hist_" + Date.now();
+        if (!arch.status) arch.status = "Left";
+        if (arch.status === "Left") {
+          arch.shiftText = "";
+          arch.openingDue = 0;
+          arch.openingAdvance = 0;
+          arch.due = 0;
+          arch.advance = 0;
+          arch.remainingBalance = 0;
+        }
         upsertRowDynamic_(SHEET_NAMES.RENTER, "ID", arch.id, renterHistoryToFields_(arch));
       }
       var renterFlat = prepareFlatObject_(body.flat);
@@ -1517,6 +1691,14 @@ function handleWriteActionLocked_(action, body) {
       renterFlat.uniqueId = candidateUniqueId;
       renterFlat.renterId = candidateUniqueId;
       renterFlat.aadhaarNumber = addRenterAadhaar;
+      renterFlat.renterStatus = "Active";
+      renterFlat.shiftText = "";
+      renterFlat.openingDue = 0;
+      renterFlat.openingAdvance = 0;
+      renterFlat.carriedForwardDue = 0;
+      renterFlat.carriedForwardAdvance = 0;
+      renterFlat.carriedForwardAmount = 0;
+      renterFlat.carriedForwardType = "";
       if (body.propertyName && !renterFlat.propertyName) {
         renterFlat.propertyName = String(body.propertyName);
       }
@@ -2244,15 +2426,48 @@ function updateExistingBillRowDirect_(billId, incomingFields, changedColumns, fa
   };
 }
 
+function ensureSheetColumnsByHeader_(sheet, requiredHeaders) {
+  var headers = readHeaders_(sheet);
+  if (!Array.isArray(requiredHeaders) || requiredHeaders.length === 0) return headers;
+  var missing = [];
+  for (var i = 0; i < requiredHeaders.length; i++) {
+    var h = String(requiredHeaders[i] || "").trim();
+    if (!h || isForbiddenColumnName_(h)) continue;
+    if (findHeaderIndex_(headers, h) === -1) {
+      missing.push(h);
+    }
+  }
+  if (missing.length === 0) return headers;
+
+  var startCol = headers.length + 1;
+  var neededTotal = headers.length + missing.length;
+  var maxCols = sheet.getMaxColumns();
+  if (maxCols < neededTotal) {
+    sheet.insertColumnsAfter(Math.max(1, maxCols), neededTotal - maxCols);
+  }
+  var newHeaderRange = sheet.getRange(1, startCol, 1, missing.length);
+  newHeaderRange.setValues([missing]);
+  styleHeaderCells_(newHeaderRange);
+  for (var m = 0; m < missing.length; m++) {
+    headers.push(missing[m]);
+  }
+  return headers;
+}
+
 /**
  * Fixed-schema row upsert:
- * NEVER adds or appends dynamic columns, NEVER writes snapshot_ columns, NEVER stores JSON strings.
- * When updating an existing row, updates ONLY cells whose values changed directly in their dedicated columns.
+ * Ensures schema-defined columns exist by header name for Flat/Renter (creating missing columns),
+ * NEVER writes snapshot_ columns or JSON strings, and skips undefined keys so existing non-empty
+ * transfer fields are never overwritten by missing/undefined values.
  */
 function upsertRowFixed_(sheetName, keyHeader, keyValue, rawFieldMap) {
   var sheet = getOrCreateSheet_(sheetName);
   var cleanKey = String(keyValue || "").trim();
   if (!cleanKey) return;
+
+  if (sheetName === SHEET_NAMES.FLAT || sheetName === SHEET_NAMES.RENTER) {
+    ensureSheetColumnsByHeader_(sheet, SHEET_HEADERS[sheetName] || []);
+  }
 
   var headers = getFixedWritableHeaders_(sheet, sheetName);
   var keyColIdx = findHeaderIndex_(headers, keyHeader);
@@ -2281,6 +2496,7 @@ function upsertRowFixed_(sheetName, keyHeader, keyValue, rawFieldMap) {
   if (existingRowIndex !== -1) {
     for (var f = 0; f < fieldKeys.length; f++) {
       var fk = fieldKeys[f];
+      if (fieldMap[fk] === undefined) continue;
       if (isForbiddenColumnName_(fk)) continue;
       var idx = findHeaderIndex_(headers, fk);
       if (idx === -1 || idx >= totalCols || isForbiddenColumnName_(headers[idx])) continue;
@@ -2301,6 +2517,7 @@ function upsertRowFixed_(sheetName, keyHeader, keyValue, rawFieldMap) {
   }
   for (var k = 0; k < fieldKeys.length; k++) {
     var colKey = fieldKeys[k];
+    if (fieldMap[colKey] === undefined) continue;
     if (isForbiddenColumnName_(colKey)) continue;
     var colIdx = findHeaderIndex_(headers, colKey);
     if (colIdx !== -1 && colIdx < totalCols && !isForbiddenColumnName_(headers[colIdx])) {
@@ -2588,6 +2805,8 @@ function flatToFields_(f) {
     : "";
   var hasRenter = Boolean(String(f.renterName || "").trim());
 
+  var statusVal = hasRenter ? String(f.renterStatus || f.status || "Active") : "Vacant";
+
   var fields = {
     ID: String(f.id || ""),
     Property_ID: String(f.propertyId || ""),
@@ -2601,7 +2820,7 @@ function flatToFields_(f) {
     Address: String(f.address || ""),
     Rent_Payment_Mode: normalizeRentPaymentMode_(f.rentPaymentMode || f.Rent_Payment_Mode),
     Total_Family_Members: hasRenter ? Number(f.totalFamilyMembers || 1) : 0,
-    Renter_Status: hasRenter ? String(f.renterStatus || "Active") : "Vacant",
+    Renter_Status: statusVal,
     Join_Date: String(f.joinDate || ""),
     End_Date: String(f.endDate || ""),
     Elec_Meter_No: String(f.electricityMeterNumber || ""),
@@ -2636,6 +2855,59 @@ function flatToFields_(f) {
     Aadhaar_Back_URL: String(f.aadhaarBackUrl || ""),
     Updated_At: now,
   };
+
+  if (!hasRenter || statusVal === "Vacant" || statusVal === "Left") {
+    fields.Shift_Text = "";
+    fields.Opening_Due = 0;
+    fields.Opening_Advance = 0;
+    fields.Carried_Forward_Due = 0;
+    fields.Carried_Forward_Advance = 0;
+    fields.Carried_Forward_Amount = 0;
+    fields.Carried_Forward_Type = "";
+    fields.Shifted_From_Flat_ID = "";
+    fields.Shifted_From_Flat_Name = "";
+    fields.Shifted_From_Property_Name = "";
+    fields.Shifted_Date = "";
+    if (f.shiftedToFlatId !== undefined) fields.Shifted_To_Flat_ID = String(f.shiftedToFlatId || "");
+    if (f.shiftedToFlatName !== undefined) fields.Shifted_To_Flat_Name = String(f.shiftedToFlatName || "");
+    if (f.shiftedToPropertyName !== undefined) fields.Shifted_To_Property_Name = String(f.shiftedToPropertyName || "");
+  } else {
+    if (f.shiftText !== undefined) fields.Shift_Text = String(f.shiftText || "");
+    if (f.openingDue !== undefined || f.carriedForwardDue !== undefined) {
+      var openDue = Math.max(0, roundShiftMoney_(f.openingDue !== undefined ? f.openingDue : f.carriedForwardDue));
+      fields.Opening_Due = openDue;
+      fields.Carried_Forward_Due = openDue;
+    }
+    if (f.openingAdvance !== undefined || f.carriedForwardAdvance !== undefined) {
+      var openAdv = Math.max(0, roundShiftMoney_(f.openingAdvance !== undefined ? f.openingAdvance : f.carriedForwardAdvance));
+      fields.Opening_Advance = openAdv;
+      fields.Carried_Forward_Advance = openAdv;
+    }
+    if (f.carriedForwardAmount !== undefined) {
+      fields.Carried_Forward_Amount = Math.max(0, roundShiftMoney_(f.carriedForwardAmount));
+    } else if (fields.Opening_Due !== undefined || fields.Opening_Advance !== undefined) {
+      var effDue = Number(fields.Opening_Due || 0);
+      var effAdv = Number(fields.Opening_Advance || 0);
+      fields.Carried_Forward_Amount = effDue > 0 ? effDue : effAdv;
+    }
+    if (f.carriedForwardType !== undefined) {
+      fields.Carried_Forward_Type = String(f.carriedForwardType || "");
+    } else if (fields.Opening_Due !== undefined || fields.Opening_Advance !== undefined) {
+      fields.Carried_Forward_Type =
+        Number(fields.Opening_Due || 0) > 0
+          ? "pending_due"
+          : Number(fields.Opening_Advance || 0) > 0
+          ? "advance"
+          : "";
+    }
+    if (f.shiftedFromFlatId !== undefined) fields.Shifted_From_Flat_ID = String(f.shiftedFromFlatId || "");
+    if (f.shiftedFromFlatName !== undefined) fields.Shifted_From_Flat_Name = String(f.shiftedFromFlatName || "");
+    if (f.shiftedFromPropertyName !== undefined) fields.Shifted_From_Property_Name = String(f.shiftedFromPropertyName || "");
+    if (f.shiftedDate !== undefined) fields.Shifted_Date = String(f.shiftedDate || "");
+    if (f.shiftedToFlatId !== undefined) fields.Shifted_To_Flat_ID = String(f.shiftedToFlatId || "");
+    if (f.shiftedToFlatName !== undefined) fields.Shifted_To_Flat_Name = String(f.shiftedToFlatName || "");
+    if (f.shiftedToPropertyName !== undefined) fields.Shifted_To_Property_Name = String(f.shiftedToPropertyName || "");
+  }
 
   return fields;
 }
@@ -2689,6 +2961,13 @@ function readFamilyMembersByFlat_() {
 function readFlats_() {
   var rows = readRawSheetMaps_(SHEET_NAMES.FLAT);
   var familyByFlat = readFamilyMembersByFlat_();
+  var props = readProperties_();
+  var propNameMap = {};
+  for (var p = 0; p < props.length; p++) {
+    if (props[p] && props[p].id) {
+      propNameMap[String(props[p].id)] = String(props[p].name || "");
+    }
+  }
   var list = [];
   for (var i = 0; i < rows.length; i++) {
     var n = rows[i].norm;
@@ -2697,11 +2976,91 @@ function readFlats_() {
     if (!id && !flatName) continue;
     var uid = asString_(pickVal_(n, ["Unique ID", "Unique_ID", "uniqueId", "renterId"]));
     var renterName = asString_(pickVal_(n, ["Renter_Name", "renterName"]));
-    var statusRaw = asString_(pickVal_(n, ["Renter_Status", "renterStatus"]));
+    var statusRaw = asString_(pickVal_(n, ["Renter_Status", "renterStatus", "Status", "status"]));
     var flatId = id || "flat_row_" + (i + 2);
+    var propertyId = asString_(pickVal_(n, ["Property_ID", "propertyId"]));
+    var effectiveStatus = statusRaw || (renterName ? "Active" : "Vacant");
+    var isVacantOrLeft = effectiveStatus === "Vacant" || effectiveStatus === "Left" || !renterName;
+
+    var openingDueVal = Math.max(
+      0,
+      asNumber_(
+        pickVal_(n, [
+          "Opening_Due",
+          "openingDue",
+          "Carried_Forward_Due",
+          "Rent_in_Arrears",
+          "Pending_Due",
+          "Due_Amount",
+          "Due",
+          "carriedForwardDue",
+        ]),
+        0
+      )
+    );
+    var openingAdvVal = Math.max(
+      0,
+      asNumber_(
+        pickVal_(n, [
+          "Opening_Advance",
+          "openingAdvance",
+          "Carried_Forward_Advance",
+          "Advance_Amount",
+          "Advance_Balance",
+          "Advance",
+          "carriedForwardAdvance",
+        ]),
+        0
+      )
+    );
+    var carriedAmountVal = Math.max(
+      0,
+      asNumber_(pickVal_(n, ["Carried_Forward_Amount", "carriedForwardAmount"]), 0)
+    );
+    var carriedTypeVal = asString_(pickVal_(n, ["Carried_Forward_Type", "carriedForwardType"]));
+
+    if (openingDueVal <= 0 && openingAdvVal <= 0 && carriedAmountVal > 0) {
+      if (String(carriedTypeVal).toLowerCase() === "advance") {
+        openingAdvVal = carriedAmountVal;
+      } else {
+        openingDueVal = carriedAmountVal;
+      }
+    }
+    if (carriedAmountVal <= 0) {
+      if (openingDueVal > 0) {
+        carriedAmountVal = openingDueVal;
+        carriedTypeVal = "pending_due";
+      } else if (openingAdvVal > 0) {
+        carriedAmountVal = openingAdvVal;
+        carriedTypeVal = "advance";
+      }
+    }
+
+    var shiftedFromFlatName = asString_(pickVal_(n, ["Shifted_From_Flat_Name", "shiftedFromFlatName"]));
+    var shiftedFromPropName = asString_(
+      pickVal_(n, ["Shifted_From_Property_Name", "shiftedFromPropertyName"])
+    );
+    var shiftTextVal = asString_(pickVal_(n, ["Shift_Text", "shiftText"]));
+
+    if (isVacantOrLeft) {
+      shiftTextVal = "";
+      openingDueVal = 0;
+      openingAdvVal = 0;
+      carriedAmountVal = 0;
+      carriedTypeVal = "";
+    } else if (!shiftTextVal && shiftedFromFlatName) {
+      var fromLabel =
+        shiftedFromPropName && shiftedFromFlatName.indexOf(" - ") === -1
+          ? shiftedFromPropName + " - " + shiftedFromFlatName
+          : shiftedFromFlatName;
+      var curPropName = propNameMap[propertyId] || "";
+      var presentLabel = curPropName ? curPropName + " - " + flatName : flatName;
+      shiftTextVal = "Shifted from " + fromLabel + " -> Present: " + presentLabel;
+    }
+
     var flat = {
       id: flatId,
-      propertyId: asString_(pickVal_(n, ["Property_ID", "propertyId"])),
+      propertyId: propertyId,
       flatName: flatName,
       rentAmount: asNumber_(pickVal_(n, ["Rent_Amount", "rentAmount"]), 0),
       renterName: renterName,
@@ -2714,7 +3073,8 @@ function readFlats_() {
       rentPaymentMode: normalizeRentPaymentMode_(pickVal_(n, ["Rent_Payment_Mode", "rentPaymentMode"])),
       totalFamilyMembers: asNumber_(pickVal_(n, ["Total_Family_Members", "totalFamilyMembers"]), 0),
       familyMembers: familyByFlat[flatId] || [],
-      renterStatus: statusRaw || (renterName ? "Active" : "Vacant"),
+      renterStatus: effectiveStatus,
+      status: effectiveStatus,
       joinDate: asDateString_(pickVal_(n, ["Join_Date", "joinDate"])),
       endDate: asDateString_(pickVal_(n, ["End_Date", "endDate"])),
       renterPhotoUrl: asString_(pickVal_(n, ["Renter_Photo_URL", "Renter_Photo_Drive_Link", "renterPhotoUrl"])),
@@ -2753,36 +3113,23 @@ function readFlats_() {
       lastReadingMonth: asString_(pickVal_(n, ["Last_Reading_Month", "lastReadingMonth"])),
       assignedAtMs: asNumber_(pickVal_(n, ["Assigned_At_Ms", "assignedAtMs"]), 0),
       balanceResetAtMs: asNumber_(pickVal_(n, ["Balance_Reset_At_Ms", "balanceResetAtMs"]), 0),
-      carriedForwardDue: asNumber_(
-        pickVal_(n, ["Carried_Forward_Due", "Rent_in_Arrears", "Pending_Due", "Due_Amount", "Due", "carriedForwardDue"]),
-        0
-      ),
-      carriedForwardAdvance: asNumber_(
-        pickVal_(n, ["Carried_Forward_Advance", "Advance_Amount", "Advance_Balance", "Advance", "carriedForwardAdvance"]),
-        0
-      ),
-      carriedForwardAmount: asNumber_(pickVal_(n, ["Carried_Forward_Amount", "carriedForwardAmount"]), 0),
-      carriedForwardType: asString_(pickVal_(n, ["Carried_Forward_Type", "carriedForwardType"])),
-      shiftedFromFlatId: asString_(pickVal_(n, ["Shifted_From_Flat_ID", "shiftedFromFlatId"])),
-      shiftedFromFlatName: asString_(pickVal_(n, ["Shifted_From_Flat_Name", "shiftedFromFlatName"])),
-      shiftedFromPropertyName: asString_(pickVal_(n, ["Shifted_From_Property_Name", "shiftedFromPropertyName"])),
+      shiftText: shiftTextVal,
+      openingDue: openingDueVal,
+      openingAdvance: openingAdvVal,
+      due: openingDueVal,
+      advance: openingAdvVal,
+      carriedForwardDue: openingDueVal,
+      carriedForwardAdvance: openingAdvVal,
+      carriedForwardAmount: carriedAmountVal,
+      carriedForwardType: carriedTypeVal,
+      shiftedFromFlatId: isVacantOrLeft ? "" : asString_(pickVal_(n, ["Shifted_From_Flat_ID", "shiftedFromFlatId"])),
+      shiftedFromFlatName: isVacantOrLeft ? "" : shiftedFromFlatName,
+      shiftedFromPropertyName: isVacantOrLeft ? "" : shiftedFromPropName,
       shiftedDate: asDateString_(pickVal_(n, ["Shifted_Date", "shiftedDate", "Shifted_From_Date", "shiftedFromDate"])),
+      shiftedToFlatId: asString_(pickVal_(n, ["Shifted_To_Flat_ID", "shiftedToFlatId"])),
+      shiftedToFlatName: asString_(pickVal_(n, ["Shifted_To_Flat_Name", "shiftedToFlatName"])),
+      shiftedToPropertyName: asString_(pickVal_(n, ["Shifted_To_Property_Name", "shiftedToPropertyName"])),
     };
-    if (flat.carriedForwardAmount <= 0) {
-      if (flat.carriedForwardDue > 0) {
-        flat.carriedForwardAmount = flat.carriedForwardDue;
-        flat.carriedForwardType = "pending_due";
-      } else if (flat.carriedForwardAdvance > 0) {
-        flat.carriedForwardAmount = flat.carriedForwardAdvance;
-        flat.carriedForwardType = "advance";
-      }
-    } else if (flat.carriedForwardDue <= 0 && flat.carriedForwardAdvance <= 0) {
-      if (flat.carriedForwardType === "advance") {
-        flat.carriedForwardAdvance = flat.carriedForwardAmount;
-      } else if (flat.carriedForwardAmount > 0) {
-        flat.carriedForwardDue = flat.carriedForwardAmount;
-      }
-    }
     attachUnmappedColumns_(flat, rows[i].raw, SHEET_HEADERS.Flat);
     list.push(flat);
   }
@@ -2998,8 +3345,32 @@ function readBills_() {
 function renterHistoryToFields_(r) {
   var now = istIsoTimestamp_();
   var uid = String(r.uniqueId || r.renterId || "");
-  var statusStr = String(r.status || "Active");
-  var remainingBalance = statusStr === "Left" ? 0 : Number(r.remainingBalance || 0);
+  var statusStr = String(r.status || "Active").trim() || "Active";
+  var isClosed = statusStr === "Left" || statusStr === "Shifted";
+  var openDueDefined = r.openingDue !== undefined || r.carriedForwardDue !== undefined;
+  var openAdvDefined = r.openingAdvance !== undefined || r.carriedForwardAdvance !== undefined;
+  var openDue = isClosed
+    ? 0
+    : openDueDefined
+    ? Math.max(0, roundShiftMoney_(r.openingDue !== undefined ? r.openingDue : r.carriedForwardDue))
+    : undefined;
+  var openAdv = isClosed
+    ? 0
+    : openAdvDefined
+    ? Math.max(0, roundShiftMoney_(r.openingAdvance !== undefined ? r.openingAdvance : r.carriedForwardAdvance))
+    : undefined;
+  var remainingBalance = isClosed
+    ? 0
+    : r.remainingBalance !== undefined
+    ? Number(r.remainingBalance || 0)
+    : openDue !== undefined || openAdv !== undefined
+    ? Number(openDue || 0) > 0
+      ? Number(openDue || 0)
+      : Number(openAdv || 0) > 0
+      ? -Number(openAdv || 0)
+      : 0
+    : undefined;
+
   var fields = {
     ID: String(r.id || ""),
     "Unique ID": uid,
@@ -3021,7 +3392,6 @@ function renterHistoryToFields_(r) {
     Elec_Rate: Number(r.electricityFixedRate || 0),
     PNG_Rate: Number(r.pngFixedRate || 0),
     Water_Rate: Number(r.waterFixedRate || 0),
-    Remaining_Balance: remainingBalance,
     Elec_Meter_No: String(r.electricityMeterNumber || ""),
     PNG_Meter_No: String(r.pngMeterNumber || ""),
     Water_Meter_No: String(r.waterMeterNumber || ""),
@@ -3030,6 +3400,87 @@ function renterHistoryToFields_(r) {
     Aadhaar_Back_URL: String(r.aadhaarBackUrl || ""),
     Updated_At: now,
   };
+
+  if (remainingBalance !== undefined) {
+    fields.Remaining_Balance = remainingBalance;
+  }
+
+  if (statusStr === "Left") {
+    fields.Shift_Text = "";
+    fields.Opening_Due = 0;
+    fields.Opening_Advance = 0;
+    fields.Due = 0;
+    fields.Advance = 0;
+    fields.Carried_Forward_Due = 0;
+    fields.Carried_Forward_Advance = 0;
+    fields.Carried_Forward_Amount = 0;
+    fields.Carried_Forward_Type = "";
+    fields.Shifted_From_Flat_ID = "";
+    fields.Shifted_From_Flat_Name = "";
+    fields.Shifted_From_Property_Name = "";
+    fields.Shifted_Date = "";
+    fields.Shifted_To_Flat_ID = "";
+    fields.Shifted_To_Flat_Name = "";
+    fields.Shifted_To_Property_Name = "";
+  } else if (statusStr === "Shifted") {
+    fields.Opening_Due = 0;
+    fields.Opening_Advance = 0;
+    fields.Due = 0;
+    fields.Advance = 0;
+    fields.Carried_Forward_Due = 0;
+    fields.Carried_Forward_Advance = 0;
+    fields.Carried_Forward_Amount = 0;
+    fields.Carried_Forward_Type = "";
+    var targetLabel = String(r.shiftedToFlatName || "").trim();
+    var targetProp = String(r.shiftedToPropertyName || "").trim();
+    if (targetProp && targetLabel && targetLabel.indexOf(" - ") === -1) {
+      targetLabel = targetProp + " - " + targetLabel;
+    }
+    if (r.shiftText !== undefined) {
+      fields.Shift_Text = String(r.shiftText || "");
+    } else if (targetLabel) {
+      fields.Shift_Text = "Shifted to " + targetLabel;
+    }
+    if (r.shiftedToFlatId !== undefined) fields.Shifted_To_Flat_ID = String(r.shiftedToFlatId || "");
+    if (r.shiftedToFlatName !== undefined) fields.Shifted_To_Flat_Name = String(r.shiftedToFlatName || "");
+    if (r.shiftedToPropertyName !== undefined) fields.Shifted_To_Property_Name = String(r.shiftedToPropertyName || "");
+    if (r.shiftedDate !== undefined) fields.Shifted_Date = String(r.shiftedDate || "");
+  } else {
+    if (r.shiftText !== undefined) fields.Shift_Text = String(r.shiftText || "");
+    if (openDue !== undefined) {
+      fields.Opening_Due = openDue;
+      fields.Carried_Forward_Due = openDue;
+      fields.Due = r.due !== undefined ? Math.max(0, roundShiftMoney_(r.due)) : openDue;
+    } else if (r.due !== undefined) {
+      fields.Due = Math.max(0, roundShiftMoney_(r.due));
+    }
+    if (openAdv !== undefined) {
+      fields.Opening_Advance = openAdv;
+      fields.Carried_Forward_Advance = openAdv;
+      fields.Advance = r.advance !== undefined ? Math.max(0, roundShiftMoney_(r.advance)) : openAdv;
+    } else if (r.advance !== undefined) {
+      fields.Advance = Math.max(0, roundShiftMoney_(r.advance));
+    }
+    if (r.carriedForwardAmount !== undefined) {
+      fields.Carried_Forward_Amount = Math.max(0, roundShiftMoney_(r.carriedForwardAmount));
+    } else if (openDue !== undefined || openAdv !== undefined) {
+      fields.Carried_Forward_Amount = Number(openDue || 0) > 0 ? Number(openDue || 0) : Number(openAdv || 0);
+    }
+    if (r.carriedForwardType !== undefined) {
+      fields.Carried_Forward_Type = String(r.carriedForwardType || "");
+    } else if (openDue !== undefined || openAdv !== undefined) {
+      fields.Carried_Forward_Type =
+        Number(openDue || 0) > 0 ? "pending_due" : Number(openAdv || 0) > 0 ? "advance" : "";
+    }
+    if (r.shiftedFromFlatId !== undefined) fields.Shifted_From_Flat_ID = String(r.shiftedFromFlatId || "");
+    if (r.shiftedFromFlatName !== undefined) fields.Shifted_From_Flat_Name = String(r.shiftedFromFlatName || "");
+    if (r.shiftedFromPropertyName !== undefined) fields.Shifted_From_Property_Name = String(r.shiftedFromPropertyName || "");
+    if (r.shiftedDate !== undefined) fields.Shifted_Date = String(r.shiftedDate || "");
+    if (r.shiftedToFlatId !== undefined) fields.Shifted_To_Flat_ID = String(r.shiftedToFlatId || "");
+    if (r.shiftedToFlatName !== undefined) fields.Shifted_To_Flat_Name = String(r.shiftedToFlatName || "");
+    if (r.shiftedToPropertyName !== undefined) fields.Shifted_To_Property_Name = String(r.shiftedToPropertyName || "");
+  }
+
   return fields;
 }
 
@@ -3042,16 +3493,129 @@ function readRenterHistory_() {
     var renterName = asString_(pickVal_(n, ["Renter_Name", "renterName"]));
     if (!id && !renterName) continue;
     var uid = asString_(pickVal_(n, ["Unique ID", "Unique_ID", "uniqueId", "renterId"]));
+    var statusVal = asString_(pickVal_(n, ["Status", "status"]), "Active");
+    var propName = asString_(pickVal_(n, ["Property_Name", "propertyName"]));
+    var flatName = asString_(pickVal_(n, ["Flat_Name", "flatName"]));
+
+    var shiftTextVal = asString_(pickVal_(n, ["Shift_Text", "shiftText"]));
+    var shiftedFromFlatId = asString_(pickVal_(n, ["Shifted_From_Flat_ID", "shiftedFromFlatId"]));
+    var shiftedFromFlatName = asString_(pickVal_(n, ["Shifted_From_Flat_Name", "shiftedFromFlatName"]));
+    var shiftedFromPropertyName = asString_(
+      pickVal_(n, ["Shifted_From_Property_Name", "shiftedFromPropertyName"])
+    );
+    var shiftedDate = asDateString_(pickVal_(n, ["Shifted_Date", "shiftedDate", "Shifted_From_Date"]));
+    var shiftedToFlatId = asString_(pickVal_(n, ["Shifted_To_Flat_ID", "shiftedToFlatId"]));
+    var shiftedToFlatName = asString_(pickVal_(n, ["Shifted_To_Flat_Name", "shiftedToFlatName"]));
+    var shiftedToPropertyName = asString_(
+      pickVal_(n, ["Shifted_To_Property_Name", "shiftedToPropertyName"])
+    );
+
+    var openingDueVal = Math.max(
+      0,
+      asNumber_(pickVal_(n, ["Opening_Due", "openingDue", "Carried_Forward_Due", "carriedForwardDue"]), 0)
+    );
+    var openingAdvVal = Math.max(
+      0,
+      asNumber_(
+        pickVal_(n, ["Opening_Advance", "openingAdvance", "Carried_Forward_Advance", "carriedForwardAdvance"]),
+        0
+      )
+    );
+    var dueVal = Math.max(0, asNumber_(pickVal_(n, ["Due", "due", "Opening_Due", "Carried_Forward_Due"]), 0));
+    var advVal = Math.max(
+      0,
+      asNumber_(pickVal_(n, ["Advance", "advance", "Opening_Advance", "Carried_Forward_Advance"]), 0)
+    );
+    var carriedAmtVal = Math.max(
+      0,
+      asNumber_(pickVal_(n, ["Carried_Forward_Amount", "carriedForwardAmount"]), 0)
+    );
+    var carriedTypeVal = asString_(pickVal_(n, ["Carried_Forward_Type", "carriedForwardType"]));
+    var remBalVal = asNumber_(pickVal_(n, ["Remaining_Balance", "remainingBalance"]), 0);
+
+    if (statusVal === "Left") {
+      shiftTextVal = "";
+      openingDueVal = 0;
+      openingAdvVal = 0;
+      dueVal = 0;
+      advVal = 0;
+      carriedAmtVal = 0;
+      carriedTypeVal = "";
+      remBalVal = 0;
+    } else if (statusVal === "Shifted") {
+      openingDueVal = 0;
+      openingAdvVal = 0;
+      dueVal = 0;
+      advVal = 0;
+      carriedAmtVal = 0;
+      carriedTypeVal = "";
+      remBalVal = 0;
+      if (!shiftTextVal && shiftedToFlatName) {
+        var toLabel =
+          shiftedToPropertyName && shiftedToFlatName.indexOf(" - ") === -1
+            ? shiftedToPropertyName + " - " + shiftedToFlatName
+            : shiftedToFlatName;
+        shiftTextVal = "Shifted to " + toLabel;
+      }
+    } else {
+      if (openingDueVal <= 0 && openingAdvVal <= 0 && carriedAmtVal > 0) {
+        if (String(carriedTypeVal).toLowerCase() === "advance") {
+          openingAdvVal = carriedAmtVal;
+        } else {
+          openingDueVal = carriedAmtVal;
+        }
+      }
+      if (carriedAmtVal <= 0) {
+        if (openingDueVal > 0) {
+          carriedAmtVal = openingDueVal;
+          carriedTypeVal = "pending_due";
+        } else if (openingAdvVal > 0) {
+          carriedAmtVal = openingAdvVal;
+          carriedTypeVal = "advance";
+        }
+      }
+      if (dueVal <= 0 && openingDueVal > 0 && remBalVal >= 0) dueVal = openingDueVal;
+      if (advVal <= 0 && openingAdvVal > 0 && remBalVal <= 0) advVal = openingAdvVal;
+      if (remBalVal === 0 && (openingDueVal > 0 || openingAdvVal > 0)) {
+        remBalVal = openingDueVal > 0 ? openingDueVal : -openingAdvVal;
+      }
+      if (!shiftTextVal && shiftedFromFlatName) {
+        var fromLbl =
+          shiftedFromPropertyName && shiftedFromFlatName.indexOf(" - ") === -1
+            ? shiftedFromPropertyName + " - " + shiftedFromFlatName
+            : shiftedFromFlatName;
+        var presLbl = propName ? propName + " - " + flatName : flatName;
+        shiftTextVal = "Shifted from " + fromLbl + " -> Present: " + presLbl;
+      }
+    }
+
     var rec = {
       id: id || "hist_row_" + (i + 2),
       uniqueId: uid,
       renterId: uid,
       propertyId: asString_(pickVal_(n, ["Property_ID", "propertyId"])),
-      propertyName: asString_(pickVal_(n, ["Property_Name", "propertyName"])),
+      propertyName: propName,
       flatId: asString_(pickVal_(n, ["Flat_ID", "flatId"])),
-      flatName: asString_(pickVal_(n, ["Flat_Name", "flatName"])),
+      flatName: flatName,
       renterName: renterName,
-      status: asString_(pickVal_(n, ["Status"]), "Active"),
+      status: statusVal,
+      shiftText: shiftTextVal,
+      openingDue: openingDueVal,
+      openingAdvance: openingAdvVal,
+      due: dueVal,
+      advance: advVal,
+      remainingBalance: remBalVal,
+      carriedForwardDue: openingDueVal,
+      carriedForwardAdvance: openingAdvVal,
+      carriedForwardAmount: carriedAmtVal,
+      carriedForwardType: carriedTypeVal,
+      shiftedFromFlatId: statusVal === "Left" ? "" : shiftedFromFlatId,
+      shiftedFromFlatName: statusVal === "Left" ? "" : shiftedFromFlatName,
+      shiftedFromPropertyName: statusVal === "Left" ? "" : shiftedFromPropertyName,
+      shiftedDate: statusVal === "Left" ? "" : shiftedDate,
+      shiftedToFlatId: statusVal === "Left" ? "" : shiftedToFlatId,
+      shiftedToFlatName: statusVal === "Left" ? "" : shiftedToFlatName,
+      shiftedToPropertyName: statusVal === "Left" ? "" : shiftedToPropertyName,
       mobileNumber: asString_(pickVal_(n, ["Mobile_Number", "mobileNumber"])),
       altMobileNumber: asString_(pickVal_(n, ["Alt_Mobile", "altMobileNumber"])),
       aadhaarNumber: asString_(pickVal_(n, ["Aadhaar_Number", "aadhaarNumber"])),
@@ -3532,6 +4096,7 @@ function syncRenterHistoryFromFlat_(flat) {
   var uid = String((flat && (flat.uniqueId || flat.renterId)) || "").trim();
   if (!flat || !uid || !String(flat.renterName || "").trim()) return;
   var histId = "hist_" + flat.id + "_" + uid;
+  var statusVal = String(flat.renterStatus || flat.status || "Active").trim() || "Active";
   var record = {
     id: histId,
     renterId: uid,
@@ -3541,7 +4106,7 @@ function syncRenterHistoryFromFlat_(flat) {
     flatName: flat.flatName || "",
     propertyName: flat.propertyName || "",
     renterName: flat.renterName,
-    status: flat.renterStatus || "Active",
+    status: statusVal,
     mobileNumber: flat.mobileNumber || "",
     altMobileNumber: flat.altMobileNumber || "",
     aadhaarNumber: flat.aadhaarNumber || "",
@@ -3554,10 +4119,33 @@ function syncRenterHistoryFromFlat_(flat) {
     aadhaarFrontUrl: flat.aadhaarFrontUrl || "",
     aadhaarBackUrl: flat.aadhaarBackUrl || "",
     rentAmount: flat.rentAmount || 0,
+    electricityFixedRate: flat.electricityFixedRate || 0,
+    pngFixedRate: flat.pngFixedRate || 0,
+    waterFixedRate: flat.waterFixedRate || 0,
     electricityMeterNumber: flat.electricityMeterNumber || "",
     pngMeterNumber: flat.pngMeterNumber || "",
     waterMeterNumber: flat.waterMeterNumber || "",
   };
+  if (statusVal === "Left") {
+    record.shiftText = "";
+    record.openingDue = 0;
+    record.openingAdvance = 0;
+    record.due = 0;
+    record.advance = 0;
+    record.remainingBalance = 0;
+  } else {
+    if (flat.shiftText !== undefined) record.shiftText = flat.shiftText;
+    if (flat.openingDue !== undefined) record.openingDue = flat.openingDue;
+    if (flat.openingAdvance !== undefined) record.openingAdvance = flat.openingAdvance;
+    if (flat.carriedForwardDue !== undefined) record.carriedForwardDue = flat.carriedForwardDue;
+    if (flat.carriedForwardAdvance !== undefined) record.carriedForwardAdvance = flat.carriedForwardAdvance;
+    if (flat.carriedForwardAmount !== undefined) record.carriedForwardAmount = flat.carriedForwardAmount;
+    if (flat.carriedForwardType !== undefined) record.carriedForwardType = flat.carriedForwardType;
+    if (flat.shiftedFromFlatId !== undefined) record.shiftedFromFlatId = flat.shiftedFromFlatId;
+    if (flat.shiftedFromFlatName !== undefined) record.shiftedFromFlatName = flat.shiftedFromFlatName;
+    if (flat.shiftedFromPropertyName !== undefined) record.shiftedFromPropertyName = flat.shiftedFromPropertyName;
+    if (flat.shiftedDate !== undefined) record.shiftedDate = flat.shiftedDate;
+  }
   upsertRowDynamic_(SHEET_NAMES.RENTER, "ID", histId, renterHistoryToFields_(record));
 }
 
@@ -3711,6 +4299,25 @@ function calculateOldFlatTenantNetBalanceFromSheet_(sourceFlat) {
   var totalPaid = 0;
   var totalBilled = 0;
 
+  var existingAdv = Math.max(
+    0,
+    roundShiftMoney_(sourceFlat.openingAdvance !== undefined ? sourceFlat.openingAdvance : sourceFlat.carriedForwardAdvance || 0)
+  );
+  var existingDue = Math.max(
+    0,
+    roundShiftMoney_(sourceFlat.openingDue !== undefined ? sourceFlat.openingDue : sourceFlat.carriedForwardDue || 0)
+  );
+  if (existingAdv === 0 && existingDue === 0) {
+    var fallbackCf = Math.abs(roundShiftMoney_(sourceFlat.carriedForwardAmount || 0));
+    if (fallbackCf > 0) {
+      if (String(sourceFlat.carriedForwardType || "").toLowerCase() === "advance") {
+        existingAdv = fallbackCf;
+      } else {
+        existingDue = fallbackCf;
+      }
+    }
+  }
+
   if (matchedBills.length > 0) {
     var firstBill = matchedBills[0];
     var firstCarryAmt = Math.abs(roundShiftMoney_(firstBill.carryForwardAmount || 0));
@@ -3720,6 +4327,9 @@ function calculateOldFlatTenantNetBalanceFromSheet_(sourceFlat) {
       } else {
         totalBilled = roundShiftMoney_(totalBilled + firstCarryAmt);
       }
+    } else if (existingAdv > 0 || existingDue > 0) {
+      totalAdvance = roundShiftMoney_(totalAdvance + existingAdv);
+      totalBilled = roundShiftMoney_(totalBilled + existingDue);
     }
 
     for (var j = 0; j < matchedBills.length; j++) {
@@ -3746,18 +4356,6 @@ function calculateOldFlatTenantNetBalanceFromSheet_(sourceFlat) {
       totalBilled = roundShiftMoney_(totalBilled + monthBilled);
     }
   } else {
-    var existingAdv = Math.max(0, roundShiftMoney_(sourceFlat.carriedForwardAdvance || 0));
-    var existingDue = Math.max(0, roundShiftMoney_(sourceFlat.carriedForwardDue || 0));
-    if (existingAdv === 0 && existingDue === 0) {
-      var fallbackCf = Math.abs(roundShiftMoney_(sourceFlat.carriedForwardAmount || 0));
-      if (fallbackCf > 0) {
-        if (String(sourceFlat.carriedForwardType || "").toLowerCase() === "advance") {
-          existingAdv = fallbackCf;
-        } else {
-          existingDue = fallbackCf;
-        }
-      }
-    }
     totalAdvance = existingAdv;
     totalBilled = existingDue;
   }
@@ -3782,14 +4380,15 @@ function calculateOldFlatTenantNetBalanceFromSheet_(sourceFlat) {
 }
 
 /**
- * Updates any existing Due / Advance / Carry-Forward / Shift metadata columns directly
- * on a Flat row by ID without creating or appending any dynamic columns.
+ * Ensures transfer columns exist by header name on Flat sheet and updates
+ * Shift_Text / Opening_Due / Opening_Advance / Carry-Forward / Shift metadata columns by header name.
  */
 function applyShiftFlatBalanceColumns_(flatId, shiftColumnValues) {
   var cleanId = String(flatId || "").trim();
   if (!cleanId || !shiftColumnValues) return;
 
   var sheet = getOrCreateSheet_(SHEET_NAMES.FLAT);
+  ensureSheetColumnsByHeader_(sheet, SHEET_HEADERS.Flat);
   var headers = getFixedWritableHeaders_(sheet, SHEET_NAMES.FLAT);
   var keyColIdx = findHeaderIndex_(headers, "ID");
   if (keyColIdx === -1 || headers.length === 0) return;
@@ -3811,6 +4410,21 @@ function applyShiftFlatBalanceColumns_(flatId, shiftColumnValues) {
   if (rowIndex === -1) return;
 
   var aliasGroups = [
+    {
+      aliases: ["Shift_Text", "shiftText"],
+      value: shiftColumnValues.shiftText,
+    },
+    {
+      aliases: ["Opening_Due", "openingDue"],
+      value: shiftColumnValues.openingDue !== undefined ? shiftColumnValues.openingDue : shiftColumnValues.dueAmount,
+    },
+    {
+      aliases: ["Opening_Advance", "openingAdvance"],
+      value:
+        shiftColumnValues.openingAdvance !== undefined
+          ? shiftColumnValues.openingAdvance
+          : shiftColumnValues.advanceAmount,
+    },
     {
       aliases: ["Carried_Forward_Due", "Rent_in_Arrears", "Pending_Due", "Due_Amount", "Due", "Arrears", "carriedForwardDue"],
       value: shiftColumnValues.dueAmount,
@@ -3855,6 +4469,10 @@ function applyShiftFlatBalanceColumns_(flatId, shiftColumnValues) {
       aliases: ["Shifted_To_Flat_Name", "shiftedToFlatName"],
       value: shiftColumnValues.shiftedToFlatName,
     },
+    {
+      aliases: ["Shifted_To_Property_Name", "shiftedToPropertyName"],
+      value: shiftColumnValues.shiftedToPropertyName,
+    },
   ];
 
   for (var g = 0; g < aliasGroups.length; g++) {
@@ -3884,9 +4502,11 @@ function shiftFlatTenantById_(sourceFlatId, targetFlatId, payload) {
     return { ok: false, error: "Source or target flat not found in Google Sheets." };
   }
 
-  // 1. Automatically read & compute exact Net Balance = Total Advance + Total Paid - Total Billed
-  //    from the Google Sheet Bills ledger for the old flat (old bill rows stay untouched).
+  // 1. Read & compute exact Net Balance = Total Advance + Total Paid - Total Billed
+  //    (including openingDue / openingAdvance if no bills exist or first bill had 0 carry-forward).
   var balance = calculateOldFlatTenantNetBalanceFromSheet_(source);
+  var oldDue = Math.max(0, roundShiftMoney_(balance.dueAmount || 0));
+  var oldAdvance = Math.max(0, roundShiftMoney_(balance.advanceAmount || 0));
   var nowShiftMs = Date.now();
   var shiftDate = istDateString_(nowShiftMs);
   var incomingTarget = payload && payload.targetFlat && typeof payload.targetFlat === "object" ? payload.targetFlat : null;
@@ -3899,11 +4519,13 @@ function shiftFlatTenantById_(sourceFlatId, targetFlatId, payload) {
   }
   var sourceDisplayName = srcPropName ? srcPropName + " - " + source.flatName : String(source.flatName || "");
   var targetDisplayName = dstPropName ? dstPropName + " - " + target.flatName : String(target.flatName || "");
+  var oldShiftText = "Shifted to " + targetDisplayName;
+  var newShiftText = "Shifted from " + sourceDisplayName + " -> Present: " + targetDisplayName;
 
-  // 2. Keep all existing tenant data transfer intact while preserving target flat's identity & meters
   var origSourceName = String(source.renterName || (incomingTarget && incomingTarget.renterName) || "").trim();
   var origSourceUid = String(source.uniqueId || source.renterId || (incomingTarget && (incomingTarget.uniqueId || incomingTarget.renterId)) || "").trim();
 
+  // 2. FIRST copy old due & advance into openingDue & openingAdvance on the NEW record (target flat + new active Renter row)
   target.renterName = origSourceName;
   target.renterId = origSourceUid;
   target.uniqueId = origSourceUid;
@@ -3928,63 +4550,194 @@ function shiftFlatTenantById_(sourceFlatId, targetFlatId, payload) {
   }
 
   target.renterStatus = "Active";
+  target.status = "Active";
+  target.shiftText = newShiftText;
   target.joinDate = String((incomingTarget && incomingTarget.joinDate) || source.joinDate || shiftDate);
   target.endDate = "";
   target.assignedAtMs = nowShiftMs;
   target.balanceResetAtMs = nowShiftMs;
+  target.openingDue = oldDue;
+  target.openingAdvance = oldAdvance;
+  target.due = oldDue;
+  target.advance = oldAdvance;
+  target.carriedForwardDue = oldDue;
+  target.carriedForwardAdvance = oldAdvance;
+  target.carriedForwardAmount = balance.carriedForwardAmount;
+  target.carriedForwardType = balance.carriedForwardType;
   target.shiftedFromFlatId = source.id;
   target.shiftedFromFlatName = sourceDisplayName;
   target.shiftedFromPropertyName = srcPropName;
   target.shiftedDate = shiftDate;
-  target.carriedForwardDue = balance.dueAmount;
-  target.carriedForwardAdvance = balance.advanceAmount;
-  target.carriedForwardAmount = balance.carriedForwardAmount;
-  target.carriedForwardType = balance.carriedForwardType;
-  var targetRemainingBalance =
-    balance.dueAmount > 0 ? balance.dueAmount : balance.advanceAmount > 0 ? -balance.advanceAmount : 0;
+  target.shiftedToFlatId = "";
+  target.shiftedToFlatName = "";
+  target.shiftedToPropertyName = "";
+  var targetRemainingBalance = oldDue > 0 ? oldDue : oldAdvance > 0 ? -oldAdvance : 0;
 
-  // 3. Archive old flat's Renter history row as Left with Remaining_Balance = 0 (no double-counting)
-  var archivedRec = payload && payload.archivedRecord && typeof payload.archivedRecord === "object" ? payload.archivedRecord : null;
-  var oldHistId = String((archivedRec && archivedRec.id) || ("hist_" + source.id + "_" + (origSourceUid || nowShiftMs)));
-  if (origSourceName || origSourceUid) {
-    upsertRowFixed_(
-      SHEET_NAMES.RENTER,
-      "ID",
-      oldHistId,
-      renterHistoryToFields_({
-        id: oldHistId,
-        uniqueId: origSourceUid,
-        renterId: origSourceUid,
-        propertyId: source.propertyId || "",
-        propertyName: srcPropName,
-        flatId: source.id,
-        flatName: source.flatName || "",
-        renterName: origSourceName,
-        status: "Left",
-        mobileNumber: source.mobileNumber || "",
-        altMobileNumber: source.altMobileNumber || "",
-        aadhaarNumber: source.aadhaarNumber || "",
-        address: source.address || "",
-        joinDate: source.joinDate || "",
-        endDate: shiftDate,
-        rentPaymentMode: source.rentPaymentMode || "Advance",
-        totalFamilyMembers: Number(source.totalFamilyMembers || 1),
-        rentAmount: Number(source.rentAmount || 0),
-        electricityFixedRate: Number(source.electricityFixedRate || 0),
-        pngFixedRate: Number(source.pngFixedRate || 0),
-        waterFixedRate: Number(source.waterFixedRate || 0),
-        remainingBalance: 0,
-        electricityMeterNumber: source.electricityMeterNumber || "",
-        pngMeterNumber: source.pngMeterNumber || "",
-        waterMeterNumber: source.waterMeterNumber || "",
-        renterPhotoUrl: source.renterPhotoUrl || "",
-        aadhaarFrontUrl: source.aadhaarFrontUrl || "",
-        aadhaarBackUrl: source.aadhaarBackUrl || "",
-      })
-    );
+  var safeTarget = preserveFlatMeterReadingsOnSave_(prepareFlatObject_(target));
+  safeTarget.status = "Active";
+  safeTarget.renterStatus = "Active";
+  safeTarget.shiftText = newShiftText;
+  safeTarget.openingDue = oldDue;
+  safeTarget.openingAdvance = oldAdvance;
+  safeTarget.due = oldDue;
+  safeTarget.advance = oldAdvance;
+  safeTarget.carriedForwardDue = oldDue;
+  safeTarget.carriedForwardAdvance = oldAdvance;
+  safeTarget.carriedForwardAmount = balance.carriedForwardAmount;
+  safeTarget.carriedForwardType = balance.carriedForwardType;
+  safeTarget.shiftedFromFlatId = source.id;
+  safeTarget.shiftedFromFlatName = sourceDisplayName;
+  safeTarget.shiftedFromPropertyName = srcPropName;
+  safeTarget.shiftedDate = shiftDate;
+  safeTarget.shiftedToFlatId = "";
+  safeTarget.shiftedToFlatName = "";
+  safeTarget.shiftedToPropertyName = "";
+
+  // Persist NEW flat and NEW active Renter record first
+  upsertRowFixed_(SHEET_NAMES.FLAT, "ID", safeTarget.id, flatToFields_(safeTarget));
+  if (Array.isArray(safeTarget.familyMembers)) {
+    syncFamilyMembers_(safeTarget.id, safeTarget.familyMembers);
   }
 
-  // 4. Mark old flat as Vacant and clear all tenant fields & active balances so it never double-counts
+  var activeRec = payload && payload.activeTargetHistoryRecord && typeof payload.activeTargetHistoryRecord === "object" ? payload.activeTargetHistoryRecord : null;
+  var newHistId = String((activeRec && activeRec.id) || ("hist_" + safeTarget.id + "_" + (origSourceUid || nowShiftMs)));
+  var newActiveRecord = {
+    id: newHistId,
+    uniqueId: origSourceUid,
+    renterId: origSourceUid,
+    propertyId: safeTarget.propertyId || "",
+    propertyName: dstPropName,
+    flatId: safeTarget.id,
+    flatName: safeTarget.flatName || "",
+    renterName: origSourceName,
+    status: "Active",
+    shiftText: newShiftText,
+    openingDue: oldDue,
+    openingAdvance: oldAdvance,
+    due: oldDue,
+    advance: oldAdvance,
+    remainingBalance: targetRemainingBalance,
+    carriedForwardDue: oldDue,
+    carriedForwardAdvance: oldAdvance,
+    carriedForwardAmount: balance.carriedForwardAmount,
+    carriedForwardType: balance.carriedForwardType,
+    shiftedFromFlatId: source.id,
+    shiftedFromFlatName: sourceDisplayName,
+    shiftedFromPropertyName: srcPropName,
+    shiftedDate: shiftDate,
+    shiftedToFlatId: "",
+    shiftedToFlatName: "",
+    shiftedToPropertyName: "",
+    mobileNumber: safeTarget.mobileNumber || "",
+    altMobileNumber: safeTarget.altMobileNumber || "",
+    aadhaarNumber: safeTarget.aadhaarNumber || "",
+    address: safeTarget.address || "",
+    joinDate: safeTarget.joinDate || shiftDate,
+    endDate: "",
+    rentPaymentMode: safeTarget.rentPaymentMode || "Advance",
+    totalFamilyMembers: Number(safeTarget.totalFamilyMembers || 1),
+    rentAmount: Number(safeTarget.rentAmount || 0),
+    electricityFixedRate: Number(safeTarget.electricityFixedRate || 0),
+    pngFixedRate: Number(safeTarget.pngFixedRate || 0),
+    waterFixedRate: Number(safeTarget.waterFixedRate || 0),
+    electricityMeterNumber: safeTarget.electricityMeterNumber || "",
+    pngMeterNumber: safeTarget.pngMeterNumber || "",
+    waterMeterNumber: safeTarget.waterMeterNumber || "",
+    renterPhotoUrl: safeTarget.renterPhotoUrl || "",
+    aadhaarFrontUrl: safeTarget.aadhaarFrontUrl || "",
+    aadhaarBackUrl: safeTarget.aadhaarBackUrl || "",
+  };
+  if (origSourceName || origSourceUid) {
+    upsertRowFixed_(SHEET_NAMES.RENTER, "ID", newHistId, renterHistoryToFields_(newActiveRecord));
+  }
+
+  applyShiftFlatBalanceColumns_(safeTarget.id, {
+    shiftText: newShiftText,
+    openingDue: oldDue,
+    openingAdvance: oldAdvance,
+    dueAmount: oldDue,
+    advanceAmount: oldAdvance,
+    carriedForwardAmount: balance.carriedForwardAmount,
+    carriedForwardType: balance.carriedForwardType,
+    remainingBalance: targetRemainingBalance,
+    shiftedFromFlatId: source.id,
+    shiftedFromFlatName: sourceDisplayName,
+    shiftedFromPropertyName: srcPropName,
+    shiftedDate: shiftDate,
+    shiftedToFlatId: "",
+    shiftedToFlatName: "",
+    shiftedToPropertyName: "",
+  });
+
+  // 3. THEN set old Renter history record to status = "Shifted", shiftText = "Shifted to <New Property> - <New Flat>",
+  //    and due = 0, advance = 0, openingDue = 0, openingAdvance = 0.
+  var archivedRec = payload && payload.archivedRecord && typeof payload.archivedRecord === "object" ? payload.archivedRecord : null;
+  var existingHistory = readRenterHistory_();
+  var existingOldActiveId = "";
+  for (var eh = existingHistory.length - 1; eh >= 0; eh--) {
+    var hr = existingHistory[eh];
+    if (
+      String(hr.flatId || "") === String(source.id) &&
+      String(hr.status || "") === "Active" &&
+      ((origSourceUid && String(hr.uniqueId || hr.renterId || "") === origSourceUid) ||
+        (origSourceName && String(hr.renterName || "").trim().toLowerCase() === origSourceName.toLowerCase()))
+    ) {
+      existingOldActiveId = String(hr.id || "");
+      break;
+    }
+  }
+  var oldHistId =
+    existingOldActiveId ||
+    String((archivedRec && archivedRec.id) || ("hist_" + source.id + "_" + (origSourceUid || nowShiftMs)));
+
+  var oldArchivedRecord = {
+    id: oldHistId,
+    uniqueId: origSourceUid,
+    renterId: origSourceUid,
+    propertyId: source.propertyId || "",
+    propertyName: srcPropName,
+    flatId: source.id,
+    flatName: source.flatName || "",
+    renterName: origSourceName,
+    status: "Shifted",
+    shiftText: oldShiftText,
+    openingDue: 0,
+    openingAdvance: 0,
+    due: 0,
+    advance: 0,
+    remainingBalance: 0,
+    carriedForwardDue: 0,
+    carriedForwardAdvance: 0,
+    carriedForwardAmount: 0,
+    carriedForwardType: "",
+    shiftedToFlatId: safeTarget.id,
+    shiftedToFlatName: targetDisplayName,
+    shiftedToPropertyName: dstPropName,
+    shiftedDate: shiftDate,
+    mobileNumber: source.mobileNumber || "",
+    altMobileNumber: source.altMobileNumber || "",
+    aadhaarNumber: source.aadhaarNumber || "",
+    address: source.address || "",
+    joinDate: source.joinDate || "",
+    endDate: shiftDate,
+    rentPaymentMode: source.rentPaymentMode || "Advance",
+    totalFamilyMembers: Number(source.totalFamilyMembers || 1),
+    rentAmount: Number(source.rentAmount || 0),
+    electricityFixedRate: Number(source.electricityFixedRate || 0),
+    pngFixedRate: Number(source.pngFixedRate || 0),
+    waterFixedRate: Number(source.waterFixedRate || 0),
+    electricityMeterNumber: source.electricityMeterNumber || "",
+    pngMeterNumber: source.pngMeterNumber || "",
+    waterMeterNumber: source.waterMeterNumber || "",
+    renterPhotoUrl: source.renterPhotoUrl || "",
+    aadhaarFrontUrl: source.aadhaarFrontUrl || "",
+    aadhaarBackUrl: source.aadhaarBackUrl || "",
+  };
+  if (origSourceName || origSourceUid) {
+    upsertRowFixed_(SHEET_NAMES.RENTER, "ID", oldHistId, renterHistoryToFields_(oldArchivedRecord));
+  }
+
+  // 4. Mark old flat as Vacant and set due = 0, advance = 0, openingDue = 0, openingAdvance = 0, shiftText = ""
   source.renterName = "";
   source.renterId = "";
   source.uniqueId = "";
@@ -3999,6 +4752,8 @@ function shiftFlatTenantById_(sourceFlatId, targetFlatId, payload) {
   source.aadhaarFrontUrl = "";
   source.aadhaarBackUrl = "";
   source.renterStatus = "Vacant";
+  source.status = "Vacant";
+  source.shiftText = "";
   source.joinDate = "";
   source.endDate = "";
   source.rentAmount = 0;
@@ -4006,78 +4761,41 @@ function shiftFlatTenantById_(sourceFlatId, targetFlatId, payload) {
   source.pngFixedRate = 0;
   source.waterFixedRate = 0;
   source.balanceResetAtMs = nowShiftMs;
+  source.openingDue = 0;
+  source.openingAdvance = 0;
+  source.due = 0;
+  source.advance = 0;
   source.shiftedFromFlatId = "";
   source.shiftedFromFlatName = "";
   source.shiftedFromPropertyName = "";
   source.shiftedDate = "";
+  source.shiftedToFlatId = "";
+  source.shiftedToFlatName = "";
+  source.shiftedToPropertyName = "";
   source.carriedForwardDue = 0;
   source.carriedForwardAdvance = 0;
   source.carriedForwardAmount = 0;
   source.carriedForwardType = "";
 
-  // 5. Persist target and source flat rows (preserving meter readings, never moving Bills rows)
-  var safeTarget = preserveFlatMeterReadingsOnSave_(prepareFlatObject_(target));
   var safeSource = preserveFlatMeterReadingsOnSave_(prepareFlatObject_(source));
-  saveFlatBundle_(safeTarget);
-  saveFlatBundle_(safeSource);
-
-  // Update active Renter row for target flat with the exact net remaining balance
-  var activeRec = payload && payload.activeTargetHistoryRecord && typeof payload.activeTargetHistoryRecord === "object" ? payload.activeTargetHistoryRecord : null;
-  var newHistId = String((activeRec && activeRec.id) || ("hist_" + safeTarget.id + "_" + (origSourceUid || nowShiftMs)));
-  if (origSourceName || origSourceUid) {
-    upsertRowFixed_(
-      SHEET_NAMES.RENTER,
-      "ID",
-      newHistId,
-      renterHistoryToFields_({
-        id: newHistId,
-        uniqueId: origSourceUid,
-        renterId: origSourceUid,
-        propertyId: safeTarget.propertyId || "",
-        propertyName: dstPropName,
-        flatId: safeTarget.id,
-        flatName: safeTarget.flatName || "",
-        renterName: origSourceName,
-        status: "Active",
-        mobileNumber: safeTarget.mobileNumber || "",
-        altMobileNumber: safeTarget.altMobileNumber || "",
-        aadhaarNumber: safeTarget.aadhaarNumber || "",
-        address: safeTarget.address || "",
-        joinDate: safeTarget.joinDate || shiftDate,
-        endDate: "",
-        rentPaymentMode: safeTarget.rentPaymentMode || "Advance",
-        totalFamilyMembers: Number(safeTarget.totalFamilyMembers || 1),
-        rentAmount: Number(safeTarget.rentAmount || 0),
-        electricityFixedRate: Number(safeTarget.electricityFixedRate || 0),
-        pngFixedRate: Number(safeTarget.pngFixedRate || 0),
-        waterFixedRate: Number(safeTarget.waterFixedRate || 0),
-        remainingBalance: targetRemainingBalance,
-        electricityMeterNumber: safeTarget.electricityMeterNumber || "",
-        pngMeterNumber: safeTarget.pngMeterNumber || "",
-        waterMeterNumber: safeTarget.waterMeterNumber || "",
-        renterPhotoUrl: safeTarget.renterPhotoUrl || "",
-        aadhaarFrontUrl: safeTarget.aadhaarFrontUrl || "",
-        aadhaarBackUrl: safeTarget.aadhaarBackUrl || "",
-      })
-    );
-  }
-
-  // 6. Populate Due / Advance / Carry-Forward columns on new flat row and clear them on old flat row
-  applyShiftFlatBalanceColumns_(safeTarget.id, {
-    dueAmount: balance.dueAmount,
-    advanceAmount: balance.advanceAmount,
-    carriedForwardAmount: balance.carriedForwardAmount,
-    carriedForwardType: balance.carriedForwardType,
-    remainingBalance: targetRemainingBalance,
-    shiftedFromFlatId: safeSource.id,
-    shiftedFromFlatName: sourceDisplayName,
-    shiftedFromPropertyName: srcPropName,
-    shiftedDate: shiftDate,
-    shiftedToFlatId: "",
-    shiftedToFlatName: "",
-  });
+  safeSource.status = "Vacant";
+  safeSource.renterStatus = "Vacant";
+  safeSource.shiftText = "";
+  safeSource.openingDue = 0;
+  safeSource.openingAdvance = 0;
+  safeSource.due = 0;
+  safeSource.advance = 0;
+  safeSource.carriedForwardDue = 0;
+  safeSource.carriedForwardAdvance = 0;
+  safeSource.carriedForwardAmount = 0;
+  safeSource.carriedForwardType = "";
+  upsertRowFixed_(SHEET_NAMES.FLAT, "ID", safeSource.id, flatToFields_(safeSource));
+  syncFamilyMembers_(safeSource.id, []);
 
   applyShiftFlatBalanceColumns_(safeSource.id, {
+    shiftText: "",
+    openingDue: 0,
+    openingAdvance: 0,
     dueAmount: 0,
     advanceAmount: 0,
     carriedForwardAmount: 0,
@@ -4087,27 +4805,38 @@ function shiftFlatTenantById_(sourceFlatId, targetFlatId, payload) {
     shiftedFromFlatName: "",
     shiftedFromPropertyName: "",
     shiftedDate: "",
-    shiftedToFlatId: safeTarget.id,
-    shiftedToFlatName: targetDisplayName,
+    shiftedToFlatId: "",
+    shiftedToFlatName: "",
+    shiftedToPropertyName: "",
   });
 
   return {
     ok: true,
     sourceFlatId: safeSource.id,
     targetFlatId: safeTarget.id,
+    status: "Active",
+    oldStatus: "Shifted",
+    shiftText: newShiftText,
+    oldShiftText: oldShiftText,
+    openingDue: oldDue,
+    openingAdvance: oldAdvance,
+    due: oldDue,
+    advance: oldAdvance,
     totalAdvance: balance.totalAdvance,
     totalPaid: balance.totalPaid,
     totalBilled: balance.totalBilled,
     netBalance: balance.netBalance,
-    dueAmount: balance.dueAmount,
-    advanceAmount: balance.advanceAmount,
-    carriedForwardDue: balance.dueAmount,
-    carriedForwardAdvance: balance.advanceAmount,
+    dueAmount: oldDue,
+    advanceAmount: oldAdvance,
+    carriedForwardDue: oldDue,
+    carriedForwardAdvance: oldAdvance,
     carriedForwardAmount: balance.carriedForwardAmount,
     carriedForwardType: balance.carriedForwardType,
     matchedBillCount: balance.matchedBillCount,
     sourceFlat: safeSource,
     targetFlat: safeTarget,
+    archivedRecord: oldArchivedRecord,
+    activeTargetHistoryRecord: newActiveRecord,
   };
 }
 

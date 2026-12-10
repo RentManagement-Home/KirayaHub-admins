@@ -391,6 +391,9 @@ function buildFlatFormData(flat, files = {}) {
   appendFormField(fd, "lastReadingMonth", flat.lastReadingMonth || "");
   appendFormField(fd, "assignedAtMs", Number(flat.assignedAtMs) || 0);
   appendFormField(fd, "balanceResetAtMs", Number(flat.balanceResetAtMs) || 0);
+  appendFormField(fd, "shiftText", flat.shiftText || "");
+  appendFormField(fd, "openingDue", Number(flat.openingDue ?? flat.carriedForwardDue) || 0);
+  appendFormField(fd, "openingAdvance", Number(flat.openingAdvance ?? flat.carriedForwardAdvance) || 0);
   appendFormField(fd, "shiftedFromFlatId", flat.shiftedFromFlatId || "");
   appendFormField(fd, "shiftedFromFlatName", flat.shiftedFromFlatName || "");
   appendFormField(fd, "shiftedFromPropertyName", flat.shiftedFromPropertyName || "");
@@ -399,8 +402,8 @@ function buildFlatFormData(flat, files = {}) {
   appendFormField(fd, "shiftedToPropertyName", flat.shiftedToPropertyName || "");
   appendFormField(fd, "shiftedDate", flat.shiftedDate || "");
   appendFormField(fd, "shiftedFromDate", flat.shiftedFromDate || "");
-  appendFormField(fd, "carriedForwardDue", Number(flat.carriedForwardDue) || 0);
-  appendFormField(fd, "carriedForwardAdvance", Number(flat.carriedForwardAdvance) || 0);
+  appendFormField(fd, "carriedForwardDue", Number(flat.openingDue ?? flat.carriedForwardDue) || 0);
+  appendFormField(fd, "carriedForwardAdvance", Number(flat.openingAdvance ?? flat.carriedForwardAdvance) || 0);
   appendFormField(fd, "carriedForwardAmount", Number(flat.carriedForwardAmount) || 0);
   appendFormField(fd, "carriedForwardType", flat.carriedForwardType || "");
   const bhk = flat.bhk || {};
@@ -465,6 +468,11 @@ function buildRenterFormData({ flat, prop, archived = null, isNewAssignment = fa
   appendFormField(fd, "address", flat.address || "");
   appendFormField(fd, "joinDate", flat.joinDate || "");
   appendFormField(fd, "endDate", flat.endDate || "");
+  appendFormField(fd, "shiftText", flat.shiftText || "");
+  appendFormField(fd, "openingDue", Number(flat.openingDue ?? flat.carriedForwardDue) || 0);
+  appendFormField(fd, "openingAdvance", Number(flat.openingAdvance ?? flat.carriedForwardAdvance) || 0);
+  appendFormField(fd, "due", Number(flat.due ?? flat.openingDue ?? flat.carriedForwardDue) || 0);
+  appendFormField(fd, "advance", Number(flat.advance ?? flat.openingAdvance ?? flat.carriedForwardAdvance) || 0);
   appendFormField(fd, "shiftedFromFlatId", flat.shiftedFromFlatId || "");
   appendFormField(fd, "shiftedFromFlatName", flat.shiftedFromFlatName || "");
   appendFormField(fd, "shiftedFromPropertyName", flat.shiftedFromPropertyName || "");
@@ -473,11 +481,14 @@ function buildRenterFormData({ flat, prop, archived = null, isNewAssignment = fa
   appendFormField(fd, "shiftedToPropertyName", flat.shiftedToPropertyName || "");
   appendFormField(fd, "shiftedDate", flat.shiftedDate || "");
   appendFormField(fd, "shiftedFromDate", flat.shiftedFromDate || "");
+  appendFormField(fd, "carriedForwardDue", Number(flat.openingDue ?? flat.carriedForwardDue) || 0);
+  appendFormField(fd, "carriedForwardAdvance", Number(flat.openingAdvance ?? flat.carriedForwardAdvance) || 0);
   appendFormField(fd, "carriedForwardAmount", Number(flat.carriedForwardAmount) || 0);
   appendFormField(fd, "carriedForwardType", flat.carriedForwardType || "");
   appendFormField(fd, "rentPaymentMode", flat.rentPaymentMode || "Advance");
   appendFormField(fd, "totalFamilyMembers", Number(flat.totalFamilyMembers) || 1);
-  appendFormField(fd, "renterStatus", flat.renterStatus || "Active");
+  appendFormField(fd, "renterStatus", flat.status || flat.renterStatus || "Active");
+  appendFormField(fd, "status", flat.status || flat.renterStatus || "Active");
   appendFormField(fd, "rentAmount", flat.rentAmount === "" || flat.rentAmount == null ? "" : (Number(flat.rentAmount) || 0));
   appendFormField(fd, "electricityFixedRate", flat.electricityFixedRate === "" || flat.electricityFixedRate == null ? "" : (Number(flat.electricityFixedRate) || 0));
   appendFormField(fd, "pngFixedRate", flat.pngFixedRate === "" || flat.pngFixedRate == null ? "" : (Number(flat.pngFixedRate) || 0));

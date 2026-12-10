@@ -1503,8 +1503,8 @@ function renderTabProfile(property, flat) {
               <label class="block text-[11px] text-slate-300 mb-1">Renter Name *</label>
               <input type="text" data-prof-field="renterName" value="${esc(p.renterName)}" class="w-full h-9 rounded-lg border border-white/20 bg-slate-900/80 px-3 text-white outline-none focus:border-[#007BFF]" />
               ${
-                flat.shiftedFromFlatName && p.renterStatus !== "Vacant" && p.renterStatus !== "Left"
-                  ? `<div data-testid="profile-shifted-from-tag" class="kh-shifted-from-tag mt-1.5 inline-flex items-center gap-1.5 rounded-lg border border-sky-400/35 bg-sky-500/15 px-2.5 py-1 text-[11px] font-semibold text-sky-200">${iconHtml("arrow-right-left", "h-3 w-3 shrink-0")}<span>Shifted from ${esc(flat.shiftedFromFlatName)} on ${esc(formatDisplayDateDDMMYYYY(flat.shiftedFromDate || flat.shiftedDate || p.joinDate))}</span></div>`
+                (flat.shiftText || flat.shiftedFromFlatName) && p.renterStatus !== "Vacant" && p.renterStatus !== "Left"
+                  ? `<div data-testid="profile-shifted-from-tag" class="kh-shifted-from-tag mt-1.5 inline-flex items-center gap-1.5 rounded-lg border border-sky-400/35 bg-sky-500/15 px-2.5 py-1 text-[11px] font-semibold text-sky-200">${iconHtml("arrow-right-left", "h-3 w-3 shrink-0")}<span>${esc(flat.shiftText || `Shifted from ${flat.shiftedFromFlatName} -> Present: ${formatShiftFlatLabel(prop?.name || "", flat.flatName || "")}`)}</span></div>`
                   : ""
               }
             </div>
@@ -1920,6 +1920,11 @@ function renderTabRenterHistory(property, flat) {
             electricityMeterNumber: flat.electricityMeterNumber,
             pngMeterNumber: flat.pngMeterNumber,
             waterMeterNumber: flat.waterMeterNumber,
+            shiftText: flat.shiftText || "",
+            openingDue: Number(flat.openingDue ?? flat.carriedForwardDue) || 0,
+            openingAdvance: Number(flat.openingAdvance ?? flat.carriedForwardAdvance) || 0,
+            due: Number(flat.due ?? flat.openingDue ?? flat.carriedForwardDue) || 0,
+            advance: Number(flat.advance ?? flat.openingAdvance ?? flat.carriedForwardAdvance) || 0,
             shiftedFromFlatId: flat.shiftedFromFlatId || "",
             shiftedFromFlatName: flat.shiftedFromFlatName || "",
             shiftedFromPropertyName: flat.shiftedFromPropertyName || "",
@@ -1928,6 +1933,8 @@ function renderTabRenterHistory(property, flat) {
             shiftedToFlatId: flat.shiftedToFlatId || "",
             shiftedToFlatName: flat.shiftedToFlatName || "",
             shiftedToPropertyName: flat.shiftedToPropertyName || "",
+            carriedForwardDue: Number(flat.openingDue ?? flat.carriedForwardDue) || 0,
+            carriedForwardAdvance: Number(flat.openingAdvance ?? flat.carriedForwardAdvance) || 0,
             carriedForwardAmount: Number(flat.carriedForwardAmount) || 0,
             carriedForwardType: flat.carriedForwardType || "",
           },
@@ -1943,7 +1950,7 @@ function renderTabRenterHistory(property, flat) {
         String(p.renterId || "").toLowerCase().includes(q)
   );
   const viewing = state.rhViewingProfile;
-  const viewingSummary = viewing ? buildRenterFinancialSummary(viewing.renterId, state.workspace.bills, viewing.status, viewing.flatId) : null;
+  const viewingSummary = viewing ? buildRenterFinancialSummary(viewing.renterId, state.workspace.bills, viewing.status, viewing.flatId, viewing) : null;
   const viewingEligibility = viewing ? checkRenterReactivationEligibility(viewing, state.workspace.flats) : null;
   const reactivateDraft = state.rhReactivateModal;
   const editing = state.rhEditingDraft;
@@ -1960,54 +1967,51 @@ function renderTabRenterHistory(property, flat) {
         ${
           filtered
             .map((prof) => {
-              const summary = buildRenterFinancialSummary(prof.renterId, state.workspace.bills, prof.status, prof.flatId);
+              const summary = buildRenterFinancialSummary(prof.renterId, state.workspace.bills, prof.status, prof.flatId, prof);
               const expanded = state.rhExpandedId === prof.id;
               const isActive = prof.status === "Active";
+              const isShiftedOut = prof.status === "Shifted";
               const shiftedToLabel = String(prof.shiftedToFlatName || "").trim();
               const shiftedFromLabel = String(prof.shiftedFromFlatName || "").trim();
-              const cfAmt = roundMoney(Math.abs(Number(prof.carriedForwardAmount) || 0));
-              const isShiftedOut = !isActive && Boolean(shiftedToLabel);
+              const presentFlatLabel = formatShiftFlatLabel(prof.propertyName || prop?.name || "", prof.flatName || flat.flatName || "");
+              const shiftTextDisplay =
+                prof.status === "Left"
+                  ? ""
+                  : String(prof.shiftText || "").trim() ||
+                    (isShiftedOut && shiftedToLabel
+                      ? `Shifted to ${shiftedToLabel}`
+                      : isActive && shiftedFromLabel
+                      ? `Shifted from ${shiftedFromLabel} -> Present: ${presentFlatLabel}`
+                      : "");
               const badgeClass = isActive
                 ? "bg-emerald-500/25 text-emerald-200 border border-emerald-400/40"
                 : isShiftedOut
                 ? "kh-rh-shifted-badge bg-gradient-to-r from-rose-500/25 to-orange-500/25 text-orange-200 border border-orange-400/50"
                 : "bg-slate-600/40 text-slate-200 border border-white/20";
               const badgeText = isActive
-                ? "Active Tenant"
+                ? "Active"
                 : isShiftedOut
-                ? `LEFT - Shifted to ${shiftedToLabel}`
+                ? "Shifted"
                 : "Left";
               const stayEndDisplay = isActive
                 ? "Present"
                 : formatDisplayDateDDMMYYYY(prof.endDate || prof.shiftedDate) || "Vacated";
               const balBoxCls = isShiftedOut
-                ? cfAmt > 0
-                  ? prof.carriedForwardType === "advance"
-                    ? "border-sky-400/35 bg-sky-500/15"
-                    : "border-orange-400/45 bg-orange-500/15"
-                  : "border-emerald-400/35 bg-emerald-500/15"
+                ? "border-emerald-400/35 bg-emerald-500/15"
                 : summary.balance > 0
                 ? "border-rose-400/35 bg-rose-500/15"
                 : summary.balance < 0
                 ? "border-sky-400/35 bg-sky-500/15"
                 : "border-emerald-400/35 bg-emerald-500/15";
               const balTextCls = isShiftedOut
-                ? cfAmt > 0
-                  ? prof.carriedForwardType === "advance"
-                    ? "text-sky-200"
-                    : "text-orange-200"
-                  : "text-emerald-200"
+                ? "text-emerald-200"
                 : summary.balance > 0
                 ? "text-rose-200"
                 : summary.balance < 0
                 ? "text-sky-200"
                 : "text-emerald-200";
               const balTextLabel = isShiftedOut
-                ? cfAmt > 0
-                  ? prof.carriedForwardType === "advance"
-                    ? `Advance ₹${formatINR(cfAmt)} Carried Forward to ${shiftedToLabel}`
-                    : `₹${formatINR(cfAmt)} Carried Forward to ${shiftedToLabel}`
-                  : "Settled"
+                ? "Settled (₹0)"
                 : !isActive
                 ? "Reset on Leave (₹0)"
                 : summary.balance > 0
@@ -2015,18 +2019,21 @@ function renderTabRenterHistory(property, flat) {
                 : summary.balance < 0
                 ? `Advance ₹${formatINR(Math.abs(summary.balance))}`
                 : "Fully Paid (₹0)";
+              const shiftTagCls = isShiftedOut
+                ? "border-orange-400/40 bg-orange-500/15 text-orange-200"
+                : "border-sky-400/35 bg-sky-500/15 text-sky-200";
               return `
                 <div class="rounded-2xl border border-white/20 bg-slate-950/65 backdrop-blur-xl p-5 space-y-4" data-testid="rh-card-${esc(prof.id)}">
                   <div class="flex flex-wrap items-start justify-between gap-3">
                     <div class="space-y-1">
                       <div class="flex flex-wrap items-center gap-2">
                         <h3 class="text-lg font-extrabold text-white">${esc(prof.renterName)}</h3>
-                        <span data-testid="rh-status-badge-${esc(prof.id)}" class="rounded-lg px-2.5 py-0.5 text-[11px] font-bold tracking-wider ${isActive || !isShiftedOut ? "uppercase " : ""}${badgeClass}">${esc(badgeText)}</span>
+                        <span data-testid="rh-status-badge-${esc(prof.id)}" class="rounded-lg px-2.5 py-0.5 text-[11px] font-bold tracking-wider uppercase ${badgeClass}">${esc(badgeText)}</span>
                         <span class="text-xs font-mono text-sky-300">Unique ID: ${esc(prof.uniqueId || prof.renterId)}</span>
                       </div>
                       ${
-                        shiftedFromLabel
-                          ? `<div data-testid="rh-shifted-from-tag-${esc(prof.id)}" class="kh-shifted-from-tag inline-flex items-center gap-1.5 rounded-lg border border-sky-400/35 bg-sky-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-sky-200">${iconHtml("arrow-right-left", "h-3 w-3 shrink-0")}<span>Shifted from ${esc(shiftedFromLabel)} on ${esc(formatDisplayDateDDMMYYYY(prof.shiftedFromDate || prof.shiftedDate || prof.joinDate))}</span></div>`
+                        shiftTextDisplay
+                          ? `<div data-testid="rh-shifted-from-tag-${esc(prof.id)}" class="kh-shifted-from-tag inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-0.5 text-[11px] font-semibold ${shiftTagCls}">${iconHtml("arrow-right-left", "h-3 w-3 shrink-0")}<span>${esc(shiftTextDisplay)}</span></div>`
                           : ""
                       }
                       <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-300 font-mono">
@@ -2132,8 +2139,9 @@ function renderTabRenterHistory(property, flat) {
                       <div>Water Meter: <span class="font-mono text-white">${esc(viewing.waterMeterNumber || "—")}</span></div>
                       <div>Join Date: <span class="font-mono text-white">${esc(formatDisplayDateDDMMYYYY(viewing.joinDate) || "—")}</span></div>
                       <div>End Date: <span class="font-mono text-white">${esc(viewing.status === "Active" ? "Active" : (formatDisplayDateDDMMYYYY(viewing.endDate || viewing.shiftedDate) || "Vacated"))}</span></div>
-                      ${viewing.shiftedFromFlatName ? `<div>Shifted From: <span class="font-mono text-sky-200">${esc(viewing.shiftedFromFlatName)} on ${esc(formatDisplayDateDDMMYYYY(viewing.shiftedFromDate || viewing.shiftedDate || viewing.joinDate))}</span></div>` : ""}
-                      ${viewing.shiftedToFlatName ? `<div>Shifted To: <span class="font-mono text-orange-200">${esc(viewing.shiftedToFlatName)} on ${esc(formatDisplayDateDDMMYYYY(viewing.shiftedDate || viewing.endDate))}</span></div>` : ""}
+                      ${viewing.status !== "Left" && viewing.shiftText ? `<div>Transfer Info: <span class="font-mono text-sky-200">${esc(viewing.shiftText)}</span></div>` : ""}
+                      ${viewing.status !== "Left" && !viewing.shiftText && viewing.shiftedFromFlatName ? `<div>Shifted From: <span class="font-mono text-sky-200">${esc(viewing.shiftedFromFlatName)}</span></div>` : ""}
+                      ${viewing.status !== "Left" && !viewing.shiftText && viewing.shiftedToFlatName ? `<div>Shifted To: <span class="font-mono text-orange-200">${esc(viewing.shiftedToFlatName)}</span></div>` : ""}
                     </div>
                   </div>
                   <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
