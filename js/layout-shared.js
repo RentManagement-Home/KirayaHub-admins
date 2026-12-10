@@ -1383,12 +1383,12 @@ async function openReceiptModal(rawBill) {
 function renderSessionConflictModal() {
   if (!state.sessionConflict) return "";
   return `
-    <div role="alertdialog" aria-modal="true" aria-labelledby="session-conflict-title" aria-describedby="session-conflict-desc" data-testid="session-conflict-modal" class="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/85 backdrop-blur-md p-4">
+    <div role="alertdialog" aria-modal="true" aria-labelledby="session-conflict-title" aria-describedby="session-conflict-desc" data-testid="session-conflict-modal" class="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/90 backdrop-blur-lg p-4 select-none">
       <div class="w-full max-w-md rounded-3xl border border-amber-400/40 bg-slate-900/98 text-white shadow-[0_28px_80px_rgba(0,0,0,0.85)] overflow-hidden">
         <div class="flex items-center gap-3 border-b border-white/15 bg-amber-500/15 px-6 py-4">
           <div class="h-10 w-10 rounded-2xl bg-amber-500/20 border border-amber-400/40 flex items-center justify-center shrink-0">${iconHtml("alert-triangle", "h-5 w-5 text-amber-300")}</div>
           <div>
-            <h2 id="session-conflict-title" class="text-base font-extrabold text-white">Session Ended</h2>
+            <h2 id="session-conflict-title" class="text-base font-extrabold text-white">Logged In Elsewhere</h2>
             <p class="text-[11px] font-mono text-amber-200">Single-Device Security Alert · @${esc(state.sessionConflict.username)}</p>
           </div>
         </div>
@@ -1882,14 +1882,15 @@ function renderApp() {
     ? window.renderPageMainContent()
     : "";
 
-  document.body.style.overflow = state.accountBlockedModal || inlineViewMode ? "hidden" : "";
+  const isHardLocked = Boolean(state.accountBlockedModal || state.sessionConflict);
+  document.body.style.overflow = isHardLocked || inlineViewMode ? "hidden" : "";
 
   const extraPageModalsHtml = typeof window.renderPageExtraModals === "function" ? window.renderPageExtraModals() : "";
 
   root.innerHTML = `
-    <div class="kh-app-shell relative min-h-screen w-full ${inlineViewMode ? "kh-inline-view-shell" : ""} ${isFlatFullScreen ? "kh-flat-shell" : ""} overflow-x-clip ${isFlatFullScreen || inlineViewMode ? (resolvedTheme === "light" ? "theme-light bg-white text-slate-900" : "theme-dark bg-slate-950 text-white") : (resolvedTheme === "light" ? "theme-light text-slate-900" : "theme-dark text-white")}" data-theme="${resolvedTheme}" data-theme-preference="${state.activeTheme}">
+    <div class="kh-app-shell relative min-h-screen w-full ${inlineViewMode ? "kh-inline-view-shell" : ""} ${isFlatFullScreen ? "kh-flat-shell" : ""} overflow-x-clip ${isFlatFullScreen || inlineViewMode ? (resolvedTheme === "light" ? "theme-light bg-white text-slate-900" : "theme-dark bg-slate-950 text-white") : (resolvedTheme === "light" ? "theme-light text-slate-900" : "theme-dark text-white")}" data-theme="${resolvedTheme}" data-theme-preference="${state.activeTheme}"${isHardLocked ? ' data-hard-locked="true"' : ""}>
       ${isFlatFullScreen ? "" : renderTopHeader(pnl)}
-      <main id="kh-main-content" ${inlineViewMode ? `data-inline-view-mode="${inlineViewMode}" data-inline-view-key="${esc(inlineViewKey)}"` : ""} class="${isFlatFullScreen ? `w-full max-w-none min-h-screen p-0 m-0 ${resolvedTheme === "light" ? "bg-white text-slate-900" : "bg-slate-950 text-white"}` : inlineViewMode ? "kh-dashboard-main-pad kh-inline-bounded-main w-full max-w-none" : "kh-dashboard-main-pad mx-auto max-w-[1440px] px-4 sm:px-6 pt-5 pb-28"} ${state.accountBlockedModal ? "pointer-events-none select-none" : ""}">${mainHtml}</main>
+      <main id="kh-main-content" ${inlineViewMode ? `data-inline-view-mode="${inlineViewMode}" data-inline-view-key="${esc(inlineViewKey)}"` : ""} class="${isFlatFullScreen ? `w-full max-w-none min-h-screen p-0 m-0 ${resolvedTheme === "light" ? "bg-white text-slate-900" : "bg-slate-950 text-white"}` : inlineViewMode ? "kh-dashboard-main-pad kh-inline-bounded-main w-full max-w-none" : "kh-dashboard-main-pad mx-auto max-w-[1440px] px-4 sm:px-6 pt-5 pb-28"} ${isHardLocked ? "pointer-events-none select-none" : ""}">${mainHtml}</main>
       ${isFlatFullScreen ? "" : renderMobileBottomNav()}
       ${extraPageModalsHtml}
       ${renderGlobalSearchProfileModal()}
@@ -1906,6 +1907,16 @@ function renderApp() {
       <div id="kh-private-chat-host"></div>
       <div id="kh-toast-host"></div>
     </div>`;
+
+  if (isHardLocked) {
+    const shell = root.firstElementChild;
+    if (shell) {
+      shell.querySelectorAll(":scope > header, :scope > main, :scope > .kh-mobile-bottom-nav, :scope > #kh-private-chat-host").forEach((el) => {
+        el.setAttribute("inert", "");
+        el.classList.add("pointer-events-none", "select-none");
+      });
+    }
+  }
 
   if (typeof window.restorePageFormSnapshot === "function") {
     window.restorePageFormSnapshot(pageContentSnap);

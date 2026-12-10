@@ -54,8 +54,9 @@ const FIREBASE_COLLECTIONS = {
 const STORAGE_KEYS = {
   SESSION: "kirayahub_site2_session_v2",
   SESSION_BACKUP: "kirayahub_site2_session_backup_v2",
+  SESSION_ID: "kh_active_session_id_v1",
+  KICKED_FLAG: "kh_session_kicked_v1",
   DEVICE_ID: "kirayahub_device_id_v1",
-  ACTIVE_SESSION_REGISTRY: "kirayahub_active_session_registry_v1",
   USER_THEME_MAP: "kirayahub_user_theme_map_v1",
   DRIVE_MONITOR_PREFS: "kirayahub_drive_monitor_prefs_v1",
   LOCAL_USERS: "kirayahub_part_a_users_cache_v3",
@@ -404,14 +405,6 @@ function saveLocalFallback(key, value) {
   }
 }
 
-function generateSessionToken() {
-  const randomPart =
-    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-      ? crypto.randomUUID()
-      : `${Math.random().toString(36).slice(2, 12)}_${Math.random().toString(36).slice(2, 12)}`;
-  return `kh_sess_${Date.now().toString(36)}_${randomPart}`;
-}
-
 function generateDeviceId() {
   const randomPart =
     typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
@@ -434,17 +427,19 @@ function getOrCreateDeviceId() {
 
 function loadSavedSession() {
   try {
+    if (window.localStorage.getItem(STORAGE_KEYS.KICKED_FLAG) === "1") {
+      return null;
+    }
     const raw =
       window.localStorage.getItem(STORAGE_KEYS.SESSION) ||
       window.sessionStorage.getItem(STORAGE_KEYS.SESSION_BACKUP);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed.username !== "string" || !parsed.username.trim()) return null;
-    if (!parsed.sessionToken) {
-      parsed.sessionToken = generateSessionToken();
-      parsed.deviceId = parsed.deviceId || getOrCreateDeviceId();
-      window.localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(parsed));
-    }
+    const storedSessionId = String(window.localStorage.getItem(STORAGE_KEYS.SESSION_ID) || "").trim();
+    const resolvedSessionId = storedSessionId || String(parsed.sessionToken || "").trim();
+    if (!resolvedSessionId) return null;
+    parsed.sessionToken = resolvedSessionId;
     return parsed;
   } catch {
     return null;
@@ -452,7 +447,12 @@ function loadSavedSession() {
 }
 
 function persistSession(sess, opts = {}) {
-  const remember = opts && typeof opts.remember === "boolean" ? opts.remember : true;
+  const remember =
+    opts && typeof opts.remember === "boolean"
+      ? opts.remember
+      : sess && typeof sess.rememberSession === "boolean"
+      ? sess.rememberSession
+      : true;
   try {
     if (sess) {
       const str = JSON.stringify(sess);
@@ -462,9 +462,13 @@ function persistSession(sess, opts = {}) {
         window.localStorage.removeItem(STORAGE_KEYS.SESSION);
       }
       window.sessionStorage.setItem(STORAGE_KEYS.SESSION_BACKUP, str);
+      if (sess.sessionToken && String(sess.sessionToken).trim()) {
+        window.localStorage.setItem(STORAGE_KEYS.SESSION_ID, String(sess.sessionToken).trim());
+      }
     } else {
       window.localStorage.removeItem(STORAGE_KEYS.SESSION);
       window.sessionStorage.removeItem(STORAGE_KEYS.SESSION_BACKUP);
+      window.localStorage.removeItem(STORAGE_KEYS.SESSION_ID);
     }
   } catch {}
 }

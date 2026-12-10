@@ -2453,11 +2453,9 @@ function verifySingleDeviceSessionOnLoad({
   if (matchedUser && isUserAccountBlocked(matchedUser)) {
     return { valid: false, reason: "blocked" };
   }
-  const userActiveToken = matchedUser && matchedUser.activeSessionToken ? String(matchedUser.activeSessionToken).trim() : "";
   const resolvedRemoteToken = remoteActiveSessionToken ?? remoteActiveToken ?? "";
-  const appConfigToken = resolvedRemoteToken ? String(resolvedRemoteToken).trim() : "";
-  const authoritativeToken = appConfigToken || userActiveToken;
-  if (authoritativeToken && authoritativeToken !== localToken) {
+  const remoteToken = resolvedRemoteToken ? String(resolvedRemoteToken).trim() : "";
+  if (remoteToken && localToken && remoteToken !== localToken) {
     return { valid: false, reason: "session_conflict" };
   }
   return { valid: true, reason: "ok" };
@@ -3851,34 +3849,6 @@ function normalizeSessionKey(username) {
   return String(username || "").trim().toLowerCase().replace(/[^a-z0-9._-]/g, "_");
 }
 
-function extractActiveSessionId(data) {
-  if (!data || typeof data !== "object") return null;
-  if ("activeSessionId" in data) {
-    if (data.activeSessionId === null || data.activeSessionId === undefined) return null;
-    if (typeof data.activeSessionId === "string") {
-      const trimmed = data.activeSessionId.trim();
-      return trimmed.length > 0 ? trimmed : null;
-    }
-    return null;
-  }
-  if (typeof data.activeSessionToken === "string") {
-    const trimmed = data.activeSessionToken.trim();
-    return trimmed.length > 0 ? trimmed : null;
-  }
-  return null;
-}
-
-function shouldTriggerSessionConflict(localSession, incomingUsername, incomingSessionId) {
-  if (!localSession || !localSession.sessionToken || !localSession.sessionToken.trim()) return false;
-  if (incomingSessionId === null || incomingSessionId === undefined) return false;
-  const cleanIncoming = String(incomingSessionId).trim();
-  if (!cleanIncoming) return false;
-  const localUser = String(localSession.username || "").trim().toLowerCase();
-  const remoteUser = String(incomingUsername || "").trim().toLowerCase();
-  if (!localUser || !remoteUser || localUser !== remoteUser) return false;
-  return cleanIncoming !== localSession.sessionToken.trim();
-}
-
 function normalizeThemePreference(value) {
   if (typeof value !== "string") return null;
   const cleaned = value.trim().toLowerCase();
@@ -4452,6 +4422,9 @@ function navigateToPage(target, params = null) {
 }
 
 function handleBrowserPopState() {
+  if (typeof state !== "undefined" && (state.sessionConflict || state.accountBlockedModal)) {
+    return;
+  }
   if (typeof restorePersistedNavStateFromBrowser === "function") {
     restorePersistedNavStateFromBrowser();
   }

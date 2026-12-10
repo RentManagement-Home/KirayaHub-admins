@@ -369,6 +369,11 @@ function renderApp() {
 
 async function handleLogin(rawUsername, rawPassword) {
   const trimmedUser = String(rawUsername || "").trim();
+  // 1. Unsubscribe any old session listener
+  khSingleDeviceSession.unsubscribe();
+  // 2. Clear any stale kickedFlag before verifying credentials
+  khSingleDeviceSession.clearKickedFlag();
+
   await configureFirebaseSessionPersistence();
   let liveUsers = state.users;
   try {
@@ -384,19 +389,26 @@ async function handleLogin(rawUsername, rawPassword) {
     liveUsers = Array.from(merged.values());
     state.users = liveUsers;
   } catch {}
+
+  // 3. Verify username and password
   const evalResult = evaluateAdminLogin(liveUsers, trimmedUser, rawPassword);
   if (!evalResult.allowed || !evalResult.account) {
     return { ok: false, error: evalResult.error || INVALID_CREDENTIALS_MESSAGE };
   }
+
   const auth = getFirebaseAuth();
   if (auth && auth.currentUser && typeof auth.currentUser.getIdToken === "function") {
     try {
-      await withFastFirestoreTimeout(auth.currentUser.getIdToken(true), 1500);
+      await withFastFirestoreTimeout(auth.currentUser.getIdToken(true), 5000);
     } catch {}
   }
+
+  // 4. Create new sessionId and save to localStorage before writing Firebase
   const acc = evalResult.account;
-  const sessionToken = generateSessionToken();
+  const sessionId = khSingleDeviceSession.createSessionId();
+  khSingleDeviceSession.saveLocalSessionId(sessionId);
   const deviceId = getOrCreateDeviceId();
+  const rememberSession = Boolean(state.loginRememberSession);
   const newSession = {
     id: acc.id,
     userId: acc.userId,
@@ -406,18 +418,26 @@ async function handleLogin(rawUsername, rawPassword) {
     mobile: acc.mobile || "",
     role: "admin",
     loggedInAtMs: Date.now(),
-    sessionToken,
+    sessionToken: sessionId,
     deviceId,
+    rememberSession,
   };
   state.session = newSession;
-  persistSession(newSession, { remember: Boolean(state.loginRememberSession) });
-  await registerFirebaseActiveSession(
-    acc.id,
+  persistSession(newSession, { remember: rememberSession });
+
+  // 5. Await Firebase activeSessionId write before attaching listener / entering app
+  await khSingleDeviceSession.writeRemoteActiveSession(
     acc.username,
-    sessionToken,
+    sessionId,
     deviceId,
     navigator.userAgent.slice(0, 90)
   );
+
+  // 6. Attach single-device listener only after Firebase write has completed
+  khSingleDeviceSession.attachListener(acc.username, sessionId, () => {
+    khSingleDeviceSession.cleanupLocalOnly();
+  });
+
   purgeFirebaseLoginLogs().catch(() => {});
   try {
     window.sessionStorage.setItem(STORAGE_KEYS.FLASH_TOAST, `Welcome back, ${acc.name}.`);
@@ -525,6 +545,14 @@ document.addEventListener("submit", async (e) => {
 });
 
 async function bootstrapLogin() {
+  // If this device was kicked, clear only local state/storage and remain cleanly on login
+  if (khSingleDeviceSession.isKicked()) {
+    khSingleDeviceSession.cleanupLocalOnly();
+    state.pendingBootSession = null;
+    state.session = null;
+    state.loginVerifying = false;
+  }
+
   try {
     const flashErr = window.sessionStorage.getItem("kirayahub_login_flash_error");
     if (flashErr) {
@@ -564,19 +592,19 @@ async function bootstrapLogin() {
     const bootSess = state.pendingBootSession;
     const [authReloadRes, remoteActiveToken] = await Promise.all([
       reloadFirebaseAuthAndVerifyToken(),
-      fetchRemoteActiveSessionToken(bootSess.id, bootSess.username),
+      khSingleDeviceSession.fetchRemoteActiveSessionId(bootSess.username),
     ]);
     const sessionCheck = verifySingleDeviceSessionOnLoad({
       localSession: bootSess,
-      remoteActiveToken,
+      remoteActiveSessionToken: remoteActiveToken,
       liveUsers: state.users,
     });
     if (!authReloadRes.valid || !sessionCheck.valid) {
       state.pendingBootSession = null;
       state.session = null;
       state.loginVerifying = false;
+      khSingleDeviceSession.cleanupLocalOnly();
       await signOutFirebaseAuth();
-      wipeAllBrowserSessionAndCacheOnLogin();
       if (sessionCheck.reason === "blocked") {
         state.loginError = ACCOUNT_BLOCKED_MESSAGE;
       }
@@ -587,8 +615,10 @@ async function bootstrapLogin() {
     return;
   }
 
-  state.loginVerifying = false;
-  renderApp();
+  if (state.loginVerifying) {
+    state.loginVerifying = false;
+    renderApp();
+  }
 }
 
 if (document.readyState === "loading") {

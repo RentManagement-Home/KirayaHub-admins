@@ -2597,6 +2597,20 @@ COMPREHENSIVE WHITE MODE (LIGHT THEME) — Dynamic Contrast & Surface System
   border-color: #334155 !important;
   color: #f8fafc !important;
 }
+.kh-app-shell[data-theme="dark"] .kh-admin-overlay-panel input:not([type="file"]):not([type="checkbox"]):not([type="radio"]),
+.kh-app-shell[data-theme="dark"] .kh-admin-overlay-panel select,
+.kh-app-shell[data-theme="dark"] .kh-admin-overlay-panel textarea,
+.kh-app-shell[data-theme="dark"] .kh-private-chat-widget .kh-chat-search-input,
+.kh-app-shell[data-theme="dark"] .kh-private-chat-widget .kh-chat-msg-input {
+  background-color: #020617 !important;
+  border: 1px solid #334155 !important;
+  color: #f8fafc !important;
+}
+.kh-app-shell[data-theme="dark"] .kh-private-chat-widget .kh-chat-search-input:focus,
+.kh-app-shell[data-theme="dark"] .kh-private-chat-widget .kh-chat-msg-input:focus {
+  border-color: #14b8a6 !important;
+  box-shadow: 0 0 0 3px rgba(20, 184, 166, 0.2) !important;
+}
 .kh-app-shell[data-theme="dark"] input[readonly],
 .kh-app-shell[data-theme="dark"] input:disabled,
 .kh-app-shell[data-theme="dark"] select:disabled,

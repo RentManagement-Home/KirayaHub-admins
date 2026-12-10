@@ -178,21 +178,30 @@ function query(ref, ...constraints) {
 }
 
 function wrapDocSnap(rawSnap) {
-  if (!rawSnap) return { id: "", exists: () => false, data: () => ({}) };
+  if (!rawSnap) {
+    return {
+      id: "",
+      exists: () => false,
+      data: () => ({}),
+      metadata: { fromCache: false, hasPendingWrites: false },
+    };
+  }
   const existsVal = typeof rawSnap.exists === "function" ? rawSnap.exists() : Boolean(rawSnap.exists);
   return {
     id: rawSnap.id,
     exists: () => existsVal,
     data: () => rawSnap.data(),
+    metadata: rawSnap.metadata || { fromCache: false, hasPendingWrites: false },
   };
 }
 
-function withFastFirestoreTimeout(promise, ms = 1400) {
+function withFastFirestoreTimeout(promise, ms = 6000) {
+  const effectiveMs = Math.max(Number(ms) || 6000, 5000);
   let timer = null;
   return Promise.race([
     Promise.resolve(promise),
     new Promise((_, reject) => {
-      timer = setTimeout(() => reject(new Error("Firestore request timed out")), ms);
+      timer = setTimeout(() => reject(new Error("Firestore request timed out")), effectiveMs);
     }),
   ]).finally(() => {
     if (timer) clearTimeout(timer);
@@ -200,28 +209,28 @@ function withFastFirestoreTimeout(promise, ms = 1400) {
 }
 
 async function getDocs(qOrCol) {
-  return withFastFirestoreTimeout(qOrCol.get(), 1800);
+  return withFastFirestoreTimeout(qOrCol.get(), 7000);
 }
 
 async function getDoc(docRef) {
-  const raw = await withFastFirestoreTimeout(docRef.get(), 1800);
+  const raw = await withFastFirestoreTimeout(docRef.get(), 7000);
   return wrapDocSnap(raw);
 }
 
 async function addDoc(colRef, data) {
-  return withFastFirestoreTimeout(colRef.add(data), 1800);
+  return withFastFirestoreTimeout(colRef.add(data), 7000);
 }
 
 async function updateDoc(docRef, data) {
-  return withFastFirestoreTimeout(docRef.update(data), 1800);
+  return withFastFirestoreTimeout(docRef.update(data), 7000);
 }
 
 async function deleteDoc(docRef) {
-  return withFastFirestoreTimeout(docRef.delete(), 1800);
+  return withFastFirestoreTimeout(docRef.delete(), 7000);
 }
 
 async function setDoc(docRef, data, options) {
-  return withFastFirestoreTimeout(options ? docRef.set(data, options) : docRef.set(data), 1800);
+  return withFastFirestoreTimeout(options ? docRef.set(data, options) : docRef.set(data), 7000);
 }
 
 function onSnapshot(ref, onNext, onError) {
@@ -335,17 +344,27 @@ async function reloadFirebaseAuthAndVerifyToken() {
   if (!auth || !auth.currentUser) return { hasAuthUser: false, valid: true };
   try {
     if (typeof auth.currentUser.reload === "function") {
-      await withFastFirestoreTimeout(auth.currentUser.reload(), 1400);
+      await withFastFirestoreTimeout(auth.currentUser.reload(), 5000);
     }
     if (!auth.currentUser) {
       return { hasAuthUser: true, valid: false, reason: "deleted" };
     }
     if (typeof auth.currentUser.getIdToken === "function") {
-      await withFastFirestoreTimeout(auth.currentUser.getIdToken(true), 1400);
+      await withFastFirestoreTimeout(auth.currentUser.getIdToken(true), 5000);
     }
     return { hasAuthUser: true, valid: true };
-  } catch {
-    return { hasAuthUser: true, valid: false, reason: "reload_failed" };
+  } catch (err) {
+    const code = String(err?.code || "").toLowerCase();
+    const isAuthRevoked =
+      code === "auth/user-not-found" ||
+      code === "auth/user-disabled" ||
+      code === "auth/invalid-user-token" ||
+      code === "auth/user-token-expired" ||
+      code === "auth/token-revoked";
+    if (isAuthRevoked) {
+      return { hasAuthUser: true, valid: false, reason: code };
+    }
+    return { hasAuthUser: true, valid: true, reason: "transient_timeout" };
   }
 }
 
@@ -458,7 +477,6 @@ function mapDocToManagedUser(id, data) {
       : undefined,
     accessLevel: typeof data.accessLevel === "string" ? data.accessLevel : undefined,
     portalScope: typeof data.portalScope === "string" ? data.portalScope : undefined,
-    activeSessionToken: extractActiveSessionId(data) || undefined,
     themePreference: normalizeThemePreference(data.themePreference) || undefined,
     createdAtMs,
   };
@@ -1044,34 +1062,265 @@ function subscribeFirebaseBackground(onUpdate) {
   }
 }
 
-async function fetchRemoteActiveSessionToken(userDocId, username) {
-  const rawUser = username !== undefined ? username : userDocId;
-  const key = normalizeSessionKey(rawUser);
-  let localRegistryToken = null;
-  try {
-    const registry = loadLocalFallback(STORAGE_KEYS.ACTIVE_SESSION_REGISTRY, {});
-    if (registry && registry[key] && typeof registry[key].sessionToken === "string" && registry[key].sessionToken.trim()) {
-      localRegistryToken = registry[key].sessionToken.trim();
+/* ============================================================================
+ * SINGLE-DEVICE SESSION MANAGER (SOLE AUTHORITATIVE MODULE)
+ * One localStorage key for sessionId, one for kickedFlag, one Firestore doc:
+ *   app_config / active_session_<normalizedUserKey> -> { activeSessionId }
+ * ========================================================================== */
+const khSingleDeviceSession = (() => {
+  let activeUnsub = null;
+  let activeUserKey = "";
+  let activeSessionId = "";
+
+  function getUserKey(username) {
+    return String(username || "").trim().toLowerCase().replace(/[^a-z0-9._-]/g, "_");
+  }
+
+  function getSessionDocRef(db, username) {
+    const key = getUserKey(username);
+    if (!db || !key) return null;
+    return doc(db, FIREBASE_COLLECTIONS.APP_CONFIG, `active_session_${key}`);
+  }
+
+  function extractSessionId(data) {
+    if (!data || typeof data !== "object") return null;
+    if ("activeSessionId" in data) {
+      if (typeof data.activeSessionId === "string") {
+        const trimmed = data.activeSessionId.trim();
+        return trimmed.length > 0 ? trimmed : null;
+      }
+      return null;
     }
-  } catch {}
-  const db = getFirebaseDb();
-  if (!db) return localRegistryToken;
-  const [appSnapRes, userSnapRes] = await Promise.allSettled([
-    withFastFirestoreTimeout(getDoc(doc(db, FIREBASE_COLLECTIONS.APP_CONFIG, `active_session_${key}`)), 900),
-    username !== undefined && userDocId
-      ? withFastFirestoreTimeout(getDoc(doc(db, FIREBASE_COLLECTIONS.PRIMARY_USERS, userDocId)), 900)
-      : Promise.resolve(null),
-  ]);
-  if (appSnapRes.status === "fulfilled" && appSnapRes.value && appSnapRes.value.exists()) {
-    const token = extractActiveSessionId(appSnapRes.value.data());
-    if (token) return token;
+    return null;
   }
-  if (userSnapRes.status === "fulfilled" && userSnapRes.value && userSnapRes.value.exists()) {
-    const token = extractActiveSessionId(userSnapRes.value.data());
-    if (token) return token;
+
+  function createSessionId() {
+    const randomPart =
+      typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+        ? crypto.randomUUID()
+        : `${Math.random().toString(36).slice(2, 12)}_${Math.random().toString(36).slice(2, 12)}`;
+    return `kh_sess_${Date.now().toString(36)}_${randomPart}`;
   }
-  return localRegistryToken;
-}
+
+  function readLocalSessionId() {
+    try {
+      const val = window.localStorage.getItem(STORAGE_KEYS.SESSION_ID);
+      return val && val.trim() ? val.trim() : "";
+    } catch {
+      return "";
+    }
+  }
+
+  function saveLocalSessionId(sessionId) {
+    const clean = String(sessionId || "").trim();
+    try {
+      if (clean) window.localStorage.setItem(STORAGE_KEYS.SESSION_ID, clean);
+      else window.localStorage.removeItem(STORAGE_KEYS.SESSION_ID);
+    } catch {}
+    return clean;
+  }
+
+  function clearLocalSessionId() {
+    try {
+      window.localStorage.removeItem(STORAGE_KEYS.SESSION_ID);
+    } catch {}
+  }
+
+  function isKicked() {
+    try {
+      return window.localStorage.getItem(STORAGE_KEYS.KICKED_FLAG) === "1";
+    } catch {
+      return false;
+    }
+  }
+
+  function setKickedFlag() {
+    try {
+      window.localStorage.setItem(STORAGE_KEYS.KICKED_FLAG, "1");
+    } catch {}
+  }
+
+  function clearKickedFlag() {
+    try {
+      window.localStorage.removeItem(STORAGE_KEYS.KICKED_FLAG);
+    } catch {}
+  }
+
+  function unsubscribe() {
+    if (typeof activeUnsub === "function") {
+      try { activeUnsub(); } catch {}
+    }
+    activeUnsub = null;
+    activeUserKey = "";
+    activeSessionId = "";
+  }
+
+  function evaluateConflict(localSessionId, remoteActiveSessionId) {
+    const localClean = String(localSessionId || "").trim();
+    const remoteClean = String(remoteActiveSessionId || "").trim();
+    if (!localClean || !remoteClean) return false;
+    return localClean !== remoteClean;
+  }
+
+  async function fetchRemoteActiveSessionId(username) {
+    const db = getFirebaseDb();
+    const ref = getSessionDocRef(db, username);
+    if (!ref) return null;
+    try {
+      const snap = await getDoc(ref);
+      if (snap && snap.exists()) {
+        return extractSessionId(snap.data());
+      }
+    } catch {}
+    return null;
+  }
+
+  async function writeRemoteActiveSession(username, sessionId, deviceId, deviceInfo) {
+    const cleanId = String(sessionId || "").trim();
+    const normalizedUser = String(username || "").trim().toLowerCase();
+    const db = getFirebaseDb();
+    const ref = getSessionDocRef(db, normalizedUser);
+    if (!ref || !cleanId) return { ok: false };
+    try {
+      await setDoc(
+        ref,
+        {
+          username: normalizedUser,
+          activeSessionId: cleanId,
+          deviceId: String(deviceId || ""),
+          deviceInfo: String(deviceInfo || ""),
+          updatedAtMs: Date.now(),
+          updatedAt: serverTimestamp(),
+        },
+        { merge: true }
+      );
+      return { ok: true };
+    } catch {
+      return { ok: false };
+    }
+  }
+
+  async function clearRemoteActiveSessionIfOwner(username, expectedSessionId) {
+    const expected = String(expectedSessionId || "").trim();
+    const normalizedUser = String(username || "").trim().toLowerCase();
+    const db = getFirebaseDb();
+    const ref = getSessionDocRef(db, normalizedUser);
+    if (!ref || !expected) return false;
+    try {
+      const snap = await getDoc(ref);
+      if (snap && snap.exists()) {
+        const remote = extractSessionId(snap.data());
+        if (remote && remote !== expected) return false;
+      }
+      await setDoc(
+        ref,
+        {
+          username: normalizedUser,
+          activeSessionId: null,
+          deviceId: null,
+          clearedAtMs: Date.now(),
+          updatedAt: serverTimestamp(),
+        },
+        { merge: true }
+      );
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function attachListener(username, sessionId, onKicked) {
+    const userKey = getUserKey(username);
+    const cleanId = String(sessionId || "").trim() || readLocalSessionId();
+    if (!userKey || !cleanId) return () => {};
+    if (activeUnsub && activeUserKey === userKey && activeSessionId === cleanId) {
+      return activeUnsub;
+    }
+    unsubscribe();
+    const db = getFirebaseDb();
+    const ref = getSessionDocRef(db, username);
+    if (!ref) return () => {};
+
+    activeUserKey = userKey;
+    activeSessionId = cleanId;
+    let kickedTriggered = false;
+
+    const unsub = onSnapshot(
+      ref,
+      (snap) => {
+        if (kickedTriggered) return;
+        if (!snap || !snap.exists()) return;
+        // Ignore stale offline cache snapshots so a newly logged-in device never sees an old cached token
+        if (snap.metadata && snap.metadata.fromCache && !snap.metadata.hasPendingWrites) return;
+        const remoteId = extractSessionId(snap.data());
+        if (!evaluateConflict(cleanId, remoteId)) return;
+        kickedTriggered = true;
+        unsubscribe();
+        setKickedFlag();
+        if (typeof onKicked === "function") {
+          onKicked({
+            username: String(username || "").trim(),
+            localSessionId: cleanId,
+            remoteSessionId: remoteId,
+          });
+        }
+      },
+      () => {}
+    );
+
+    activeUnsub = () => {
+      try { unsub(); } catch {}
+    };
+    return activeUnsub;
+  }
+
+  function cleanupLocalOnly() {
+    unsubscribe();
+    clearKickedFlag();
+    clearLocalSessionId();
+    if (typeof persistSession === "function") persistSession(null);
+    if (typeof khSessionCacheClearAll === "function") khSessionCacheClearAll();
+    try { window.localStorage.removeItem(STORAGE_KEYS.SESSION); } catch {}
+    try { window.sessionStorage.removeItem(STORAGE_KEYS.SESSION_BACKUP); } catch {}
+    try { window.sessionStorage.removeItem(STORAGE_KEYS.WORKSPACE_CACHE); } catch {}
+    try { window.sessionStorage.removeItem(STORAGE_KEYS.FLASH_TOAST); } catch {}
+  }
+
+  async function migrateUsernameKey(oldUsername, newUsername, sessionId, deviceId, deviceInfo, onKicked) {
+    const oldKey = getUserKey(oldUsername);
+    const newKey = getUserKey(newUsername);
+    const cleanId = String(sessionId || "").trim() || readLocalSessionId();
+    if (!cleanId || !newKey || oldKey === newKey) return;
+    unsubscribe();
+    await writeRemoteActiveSession(newUsername, cleanId, deviceId, deviceInfo);
+    if (oldKey) {
+      await clearRemoteActiveSessionIfOwner(oldUsername, cleanId);
+    }
+    if (typeof onKicked === "function") {
+      attachListener(newUsername, cleanId, onKicked);
+    }
+  }
+
+  return {
+    getUserKey,
+    extractSessionId,
+    createSessionId,
+    readLocalSessionId,
+    saveLocalSessionId,
+    clearLocalSessionId,
+    isKicked,
+    setKickedFlag,
+    clearKickedFlag,
+    unsubscribe,
+    evaluateConflict,
+    fetchRemoteActiveSessionId,
+    writeRemoteActiveSession,
+    clearRemoteActiveSessionIfOwner,
+    attachListener,
+    cleanupLocalOnly,
+    migrateUsernameKey,
+  };
+})();
 
 async function deleteFirestoreRenterCascade({ flatIds = [], uniqueIds = [], propertyId = "" }) {
   const db = getFirebaseDb();
@@ -1156,177 +1405,7 @@ function purgeLocalFlatCachesForIds(flatIds = []) {
   }
 }
 
-async function registerFirebaseActiveSession(userDocId, username, sessionId, deviceId, deviceInfo) {
-  const key = normalizeSessionKey(username);
-  const normalizedUser = String(username || "").trim().toLowerCase();
-  const updatedAtMs = Date.now();
-  try {
-    const registry = loadLocalFallback(STORAGE_KEYS.ACTIVE_SESSION_REGISTRY, {});
-    registry[key] = { username: normalizedUser, sessionToken: sessionId, deviceId, updatedAtMs };
-    saveLocalFallback(STORAGE_KEYS.ACTIVE_SESSION_REGISTRY, registry);
-  } catch {}
-  const db = getFirebaseDb();
-  if (!db) return { appConfigWritten: false, primaryDocWritten: false };
-  const appConfigPromise = withFastFirestoreTimeout(
-    setDoc(
-      doc(db, FIREBASE_COLLECTIONS.APP_CONFIG, `active_session_${key}`),
-      {
-        username: normalizedUser,
-        activeSessionId: sessionId,
-        activeSessionToken: sessionId,
-        deviceId,
-        deviceInfo,
-        updatedAtMs,
-        updatedAt: serverTimestamp(),
-      },
-      { merge: true }
-    ),
-    1200
-  );
-  const primaryDocPromise = userDocId
-    ? withFastFirestoreTimeout(
-        updateDoc(doc(db, FIREBASE_COLLECTIONS.PRIMARY_USERS, userDocId), {
-          activeSessionId: sessionId,
-          activeSessionToken: sessionId,
-          deviceId,
-          lastLoginDevice: deviceInfo,
-          updatedAt: serverTimestamp(),
-        }),
-        1200
-      )
-    : Promise.reject(new Error("No userDocId"));
-  const [a, b] = await Promise.allSettled([appConfigPromise, primaryDocPromise]);
-  return {
-    appConfigWritten: a.status === "fulfilled",
-    primaryDocWritten: b.status === "fulfilled",
-  };
-}
-
-async function clearFirebaseActiveSession(userDocId, username, expectedSessionId) {
-  const key = normalizeSessionKey(username);
-  const normalizedUser = String(username || "").trim().toLowerCase();
-  try {
-    const registry = loadLocalFallback(STORAGE_KEYS.ACTIVE_SESSION_REGISTRY, {});
-    const existing = registry[key];
-    if (existing && (!expectedSessionId || existing.sessionToken === expectedSessionId)) {
-      delete registry[key];
-      saveLocalFallback(STORAGE_KEYS.ACTIVE_SESSION_REGISTRY, registry);
-    }
-  } catch {}
-  const db = getFirebaseDb();
-  if (!db) return;
-  const writes = [
-    (async () => {
-      const ref = doc(db, FIREBASE_COLLECTIONS.APP_CONFIG, `active_session_${key}`);
-      if (expectedSessionId) {
-        try {
-          const snap = await withFastFirestoreTimeout(getDoc(ref), 1200);
-          if (snap.exists()) {
-            const remote = extractActiveSessionId(snap.data());
-            if (remote && remote !== expectedSessionId) return;
-          }
-        } catch {}
-      }
-      await withFastFirestoreTimeout(
-        setDoc(
-          ref,
-          {
-            username: normalizedUser,
-            activeSessionId: null,
-            activeSessionToken: null,
-            deviceId: null,
-            clearedAtMs: Date.now(),
-            updatedAt: serverTimestamp(),
-          },
-          { merge: true }
-        ),
-        1200
-      );
-    })(),
-  ];
-  if (userDocId) {
-    writes.push(
-      (async () => {
-        const ref = doc(db, FIREBASE_COLLECTIONS.PRIMARY_USERS, userDocId);
-        if (expectedSessionId) {
-          try {
-            const snap = await withFastFirestoreTimeout(getDoc(ref), 1200);
-            if (snap.exists()) {
-              const remote = extractActiveSessionId(snap.data());
-              if (remote && remote !== expectedSessionId) return;
-            }
-          } catch {}
-        }
-        await withFastFirestoreTimeout(
-          updateDoc(ref, {
-            activeSessionId: null,
-            activeSessionToken: null,
-            deviceId: null,
-            updatedAt: serverTimestamp(),
-          }),
-          1200
-        );
-      })()
-    );
-  }
-  await Promise.allSettled(writes);
-}
-
-function subscribeFirebaseActiveSession(userDocId, username, onRemoteToken, options = {}) {
-  const db = getFirebaseDb();
-  if (!db) return () => {};
-  const key = normalizeSessionKey(username);
-  const listenAppConfig = options.listenAppConfig ?? true;
-  const listenPrimaryDoc = options.listenPrimaryDoc ?? true;
-  const unsubs = [];
-  if (listenAppConfig) {
-    try {
-      unsubs.push(
-        onSnapshot(
-          doc(db, FIREBASE_COLLECTIONS.APP_CONFIG, `active_session_${key}`),
-          (snap) => {
-            if (!snap.exists()) return;
-            const data = snap.data();
-            const remoteSessionId = extractActiveSessionId(data);
-            if (!remoteSessionId) return;
-            const remoteUser =
-              typeof data.username === "string" && data.username.trim()
-                ? data.username.trim()
-                : username;
-            onRemoteToken(remoteUser, remoteSessionId);
-          },
-          () => {}
-        )
-      );
-    } catch {}
-  }
-  if (listenPrimaryDoc && userDocId) {
-    try {
-      unsubs.push(
-        onSnapshot(
-          doc(db, FIREBASE_COLLECTIONS.PRIMARY_USERS, userDocId),
-          (snap) => {
-            if (!snap.exists()) return;
-            const data = snap.data();
-            const remoteSessionId = extractActiveSessionId(data);
-            if (!remoteSessionId) return;
-            const remoteUser =
-              typeof data.username === "string" && data.username.trim()
-                ? data.username.trim()
-                : username;
-            onRemoteToken(remoteUser, remoteSessionId);
-          },
-          () => {}
-        )
-      );
-    } catch {}
-  }
-  return () => {
-    for (const unsub of unsubs) {
-      try { unsub(); } catch {}
-    }
-  };
-}
+// Legacy duplicate active-session helpers removed; all single-device session operations live in khSingleDeviceSession above.
 
 function shouldAutoLogoutDeletedSession(session, liveUsersList, hadSeenUserInList = false) {
   if (!session || !hadSeenUserInList || !Array.isArray(liveUsersList)) return false;

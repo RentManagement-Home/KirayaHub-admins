@@ -76,6 +76,7 @@ function commitWorkspace(updater, appsScriptAction, payload) {
 }
 
 function stopSessionMonitors() {
+  khSingleDeviceSession.unsubscribe();
   const unsubKeys = [
     "unsubSession", "unsubUserBlock", "unsubRenterDocs", "unsubAdminNotifs",
     "unsubAdminMedia", "unsubAdminApps", "unsubAdminUtr", "unsubAdminTickets", "unsubAdminMaintExpenses",
@@ -101,7 +102,8 @@ function stopSessionMonitors() {
 function triggerSessionConflictLockout(username) {
   if (state.sessionConflict) return;
   const conflictUser = String(username || state.session?.username || "Admin").trim();
-  persistSession(null);
+  khSingleDeviceSession.unsubscribe();
+  khSingleDeviceSession.setKickedFlag();
   stopSessionMonitors();
   state.sessionConflict = { username: conflictUser };
   state.confirmDeleteAction = null;
@@ -122,7 +124,7 @@ function triggerLiveAccountBlockedLockout() {
 }
 
 function checkActiveSessionBlockedAgainstUsers(usersList) {
-  if (!state.session) return false;
+  if (!state.session || state.sessionConflict) return false;
   const list = Array.isArray(usersList) ? usersList : [];
   const matched = list.find((u) => isSameUserAccount(state.session, u));
   if (matched) {
@@ -135,10 +137,6 @@ function checkActiveSessionBlockedAgainstUsers(usersList) {
     triggerLiveAccountBlockedLockout();
     return true;
   }
-  if (matched && matched.activeSessionToken && shouldTriggerSessionConflict(state.session, matched.username, matched.activeSessionToken)) {
-    triggerSessionConflictLockout(state.session.username);
-    return true;
-  }
   return false;
 }
 
@@ -147,30 +145,35 @@ const navHistoryRuntime = { skipNextHashChange: false, isRestoring: false };
 async function handleLogout() {
   const current = state.session;
   stopSessionMonitors();
-  if (current) await clearFirebaseActiveSession(current.id, current.username, current.sessionToken);
+  if (current) {
+    await khSingleDeviceSession.clearRemoteActiveSessionIfOwner(current.username, current.sessionToken);
+  }
   await signOutFirebaseAuth();
   state.session = null;
-  if (typeof khSessionCacheClearAll === "function") khSessionCacheClearAll();
+  state.sessionConflict = null;
+  khSingleDeviceSession.cleanupLocalOnly();
   wipeAllBrowserSessionAndCache();
   window.location.replace(PAGE_ROUTES.login);
 }
 
 async function handleConflictLogout() {
   stopSessionMonitors();
+  khSingleDeviceSession.cleanupLocalOnly();
   await signOutFirebaseAuth();
   state.session = null;
-  if (typeof khSessionCacheClearAll === "function") khSessionCacheClearAll();
-  wipeAllBrowserSessionAndCache();
+  state.sessionConflict = null;
   window.location.replace(PAGE_ROUTES.login);
 }
 
 async function handleBlockedAccountLogout() {
   const current = state.session;
   stopSessionMonitors();
-  if (current) await clearFirebaseActiveSession(current.id, current.username, current.sessionToken);
+  if (current) {
+    await khSingleDeviceSession.clearRemoteActiveSessionIfOwner(current.username, current.sessionToken);
+  }
   await signOutFirebaseAuth();
   state.session = null;
-  if (typeof khSessionCacheClearAll === "function") khSessionCacheClearAll();
+  khSingleDeviceSession.cleanupLocalOnly();
   wipeAllBrowserSessionAndCache();
   try { window.sessionStorage.setItem("kirayahub_login_flash_error", ACCOUNT_BLOCKED_MESSAGE); } catch {}
   window.location.replace(PAGE_ROUTES.login);
@@ -181,7 +184,7 @@ async function handleDeletedAccountAutoLogout(reasonMsg = "") {
   stopSessionMonitors();
   state.session = null;
   state.sessionSeenInLiveUsers = false;
-  if (typeof khSessionCacheClearAll === "function") khSessionCacheClearAll();
+  khSingleDeviceSession.cleanupLocalOnly();
   wipeAllBrowserSessionAndCache();
   try {
     window.sessionStorage.setItem("kirayahub_login_flash_error", String(reasonMsg || "Your account was deleted from Firebase. You have been signed out automatically."));
@@ -226,6 +229,7 @@ async function handleUpdateAdminProfile(updates) {
   await updateFirebaseUser(targetId, normalizedUpdates);
   state.users = state.users.map((u) => (u.id === targetId ? { ...u, ...normalizedUpdates } : u));
   saveLocalFallback(STORAGE_KEYS.LOCAL_USERS, state.users);
+  const prevUsername = state.session.username;
   state.session = {
     ...state.session,
     name: normalizedUpdates.name || state.session.name,
@@ -234,6 +238,16 @@ async function handleUpdateAdminProfile(updates) {
     mobile: normalizedUpdates.mobile !== undefined ? normalizedUpdates.mobile : state.session.mobile || "",
   };
   persistSession(state.session);
+  if (normalizedUpdates.username && normalizedUpdates.username !== prevUsername) {
+    await khSingleDeviceSession.migrateUsernameKey(
+      prevUsername,
+      normalizedUpdates.username,
+      state.session.sessionToken,
+      state.session.deviceId,
+      navigator.userAgent.slice(0, 90),
+      () => triggerSessionConflictLockout(state.session?.username)
+    );
+  }
   showToast("Admin profile updated in Firebase.");
   renderApp();
   return { ok: true };
@@ -242,15 +256,14 @@ async function handleUpdateAdminProfile(updates) {
 async function startSessionMonitors() {
   stopSessionMonitors();
   const sess = state.session;
-  if (!sess) return;
+  if (!sess || state.sessionConflict) return;
   state.sessionSeenInLiveUsers = (state.users || []).some((u) => isSameUserAccount(sess, u));
   if (checkActiveSessionBlockedAgainstUsers(state.users)) return;
-  const remoteToken = await fetchRemoteActiveSessionToken(sess.id, sess.username);
-  if (!state.session || state.session.sessionToken !== sess.sessionToken) return;
-  if (remoteToken && shouldTriggerSessionConflict(state.session, sess.username, remoteToken)) {
-    triggerSessionConflictLockout(sess.username);
-    return;
-  }
+  state.unsubSession = khSingleDeviceSession.attachListener(
+    sess.username,
+    sess.sessionToken,
+    () => triggerSessionConflictLockout(state.session?.username || sess.username)
+  );
   state.unsubUserBlock = subscribeFirebaseUserBlockStatus(
     sess.id,
     sess.username,
@@ -259,13 +272,7 @@ async function startSessionMonitors() {
   );
   const savedTheme = await fetchFirebaseUserTheme(sess.id, sess.username);
   if (savedTheme && savedTheme !== state.activeTheme) { state.activeTheme = savedTheme; renderApp(); }
-  if (!state.session || state.session.sessionToken !== sess.sessionToken) return;
-  state.unsubSession = subscribeFirebaseActiveSession(
-    sess.id,
-    sess.username,
-    (incomingUser, incomingToken) => { if (state.session && shouldTriggerSessionConflict(state.session, incomingUser, incomingToken)) triggerSessionConflictLockout(state.session.username); },
-    { listenAppConfig: true, listenPrimaryDoc: Boolean(sess.id) }
-  );
+  if (!state.session || state.session.sessionToken !== sess.sessionToken || state.sessionConflict) return;
   state.unsubRenterDocs = subscribeFirestoreRenterDocuments((docs) => {
     const { flats, changed } = mergeFirestoreRenterDocsIntoFlats(state.workspace.flats, docs);
     const histRes = mergeFirestoreRenterDocsIntoHistory(state.workspace.renterHistory, docs);
@@ -355,6 +362,10 @@ document.addEventListener("click", async (e) => {
   const target = asyncClickBtn || rawTarget;
   const stopClickLoading = asyncClickBtn ? startButtonLoading(asyncClickBtn) : () => {};
   try {
+    if (state.sessionConflict) {
+      if (target.closest('[data-action="conflict-ok"]')) await handleConflictLogout();
+      return;
+    }
     if (state.accountBlockedModal) {
       if (target.closest('[data-action="account-blocked-ok"]')) await handleBlockedAccountLogout();
       return;
@@ -3486,6 +3497,14 @@ stopSubmitLoading();
 * ========================================================================== */
 async function bootstrap() {
 const page = state.currentPage || getCurrentPageName();
+
+// 0. If this device was kicked on a previous session, auto-logout locally (never touch Firebase activeSessionId)
+if (page !== "login" && khSingleDeviceSession.isKicked()) {
+  khSingleDeviceSession.cleanupLocalOnly();
+  window.location.replace(PAGE_ROUTES.login);
+  return;
+}
+
 const cachedWorkspaceBeforeBoot = loadWorkspaceSessionCache();
 const hasCachedWorkspace = Boolean(
   cachedWorkspaceBeforeBoot &&
@@ -3547,7 +3566,7 @@ if (typeof window.matchMedia === "function") {
   });
 }
 
-// Cross-tab single-device detection & live cross-tab block enforcement
+// Cross-tab live block enforcement (single-device session is owned solely by khSingleDeviceSession)
 window.addEventListener("storage", (ev) => {
   if (!state.session) return;
   if (ev.key === STORAGE_KEYS.LOCAL_USERS && ev.newValue) {
@@ -3558,16 +3577,7 @@ window.addEventListener("storage", (ev) => {
         checkActiveSessionBlockedAgainstUsers(updatedUsers);
       }
     } catch {}
-    return;
   }
-  if (ev.key !== STORAGE_KEYS.ACTIVE_SESSION_REGISTRY || !ev.newValue) return;
-  try {
-    const registry = JSON.parse(ev.newValue);
-    const entry = registry[normalizeSessionKey(state.session.username)];
-    if (entry && shouldTriggerSessionConflict(state.session, entry.username, entry.sessionToken)) {
-      triggerSessionConflictLockout(state.session.username);
-    }
-  } catch {}
 });
 
 // Purge any legacy single-cell / localStorage workspace or background cache
@@ -3679,7 +3689,7 @@ const revalidateTasks = [
 if (bootSess) {
   revalidateTasks.push(
     reloadFirebaseAuthAndVerifyToken(),
-    fetchRemoteActiveSessionToken(bootSess.id, bootSess.username)
+    khSingleDeviceSession.fetchRemoteActiveSessionId(bootSess.username)
   );
 }
 
@@ -3749,9 +3759,8 @@ Promise.all(revalidateTasks).then(async (results) => {
         return;
       }
       state.session = null;
+      khSingleDeviceSession.cleanupLocalOnly();
       await signOutFirebaseAuth();
-      if (typeof khSessionCacheClearAll === "function") khSessionCacheClearAll();
-      wipeAllBrowserSessionAndCache();
       if (page !== "login") {
         window.location.replace(PAGE_ROUTES.login);
       } else {
@@ -3779,7 +3788,7 @@ Promise.all(revalidateTasks).then(async (results) => {
 });
 window.addEventListener("popstate", handleBrowserPopState);
 window.addEventListener("hashchange", () => {
-if (!state.session || state.loginVerifying) return;
+if (!state.session || state.loginVerifying || state.sessionConflict || state.accountBlockedModal) return;
 if (navHistoryRuntime.skipNextHashChange || navHistoryRuntime.isRestoring) return;
 navHistoryRuntime.isRestoring = true;
 try {
@@ -3793,9 +3802,12 @@ navHistoryRuntime.isRestoring = false;
 }
 });
 document.addEventListener("keydown", (ev) => {
-if (state.accountBlockedModal) {
+if (state.accountBlockedModal || state.sessionConflict) {
+const isOkBtn = ev.target instanceof Element && Boolean(ev.target.closest('[data-action="conflict-ok"], [data-action="account-blocked-ok"]'));
+if (!isOkBtn || (ev.key !== "Enter" && ev.key !== " ")) {
 ev.preventDefault();
 ev.stopPropagation();
+}
 return;
 }
 if (ev.key === "Escape") {
