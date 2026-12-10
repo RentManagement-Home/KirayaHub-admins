@@ -10,6 +10,22 @@ function wipeAllBrowserSessionAndCache() {
   try { window.sessionStorage.clear(); } catch {}
 }
 
+function clearCalcOverridesForFlat(flatId) {
+  const prefix = flatId ? `${flatId}__` : "";
+  if (prefix) {
+    for (const store of [state.monthPrevOverrides, state.monthCalcOverrides]) {
+      if (store && typeof store === "object") {
+        for (const k of Object.keys(store)) {
+          if (k.startsWith(prefix)) delete store[k];
+        }
+      }
+    }
+  }
+  state.calcElecPrevEditable = false;
+  state.calcPngPrevEditable = false;
+  state.calcWaterPrevEditable = false;
+}
+
 function applyLiveWorkspace(ws) {
   const sanitized = sanitizeWorkspaceRows(ws);
   const clean = mergeWorkspacePreservingTransferFields(state.workspace, sanitized);
@@ -1612,6 +1628,7 @@ document.addEventListener("click", async (e) => {
         state.workspace = { ...state.workspace, flats: state.workspace.flats.map((f) => f.id === src.id ? finalSourceFlat : f.id === dst.id ? finalTargetFlat : f), renterHistory: finalNextHistory || state.workspace.renterHistory };
         saveWorkspaceSessionCache(state.workspace);
         state.profileShiftModalOpen = false; state.profileShiftPropertyFilter = "all"; state.profileShiftTargetFlatId = ""; state.profileShiftSubmitting = false;
+        clearCalcOverridesForFlat(src.id); clearCalcOverridesForFlat(dst.id);
         state.selectedPropertyId = dst.propertyId; state.selectedFlatId = dst.id; state.flatActiveTab = "profile"; state.profileDraft = null; state.calcDraft = null; state.lastSheetSyncMs = Date.now();
         updateCurrentPageUrlParam("flatId", dst.id); updateCurrentPageUrlParam("tab", "profile");
         renderApp();
@@ -1653,6 +1670,7 @@ document.addEventListener("click", async (e) => {
             state.workspace = { ...state.workspace, flats: state.workspace.flats.map((f) => (f.id === flat.id ? resetFlat : f)), properties: updatedProp ? state.workspace.properties.map((p) => (p.id === updatedProp.id ? updatedProp : p)) : state.workspace.properties, renterHistory: nextHistory };
             saveWorkspaceSessionCache(state.workspace);
             await syncRenterLeaveToFirebaseAccount({ uniqueId: archivedRecord.uniqueId || archivedRecord.renterId || flat.uniqueId || flat.renterId || "", propertyName: (updatedProp || prop)?.name || "", flatName: archivedRecord.flatName || flat.flatName || "", excludeFlatId: flat.id }).catch(() => {});
+            clearCalcOverridesForFlat(flat.id);
             state.profileDraft = null; state.calcDraft = null; state.profileSaving = false; state.lastSheetSyncMs = Date.now(); renderApp();
             showToast("Renter archived to Renter History & Profile tab reset for next tenant.");
           } catch (err) { state.profileSaving = false; renderApp(); showToast(err instanceof Error ? err.message : "Failed to archive renter."); }
@@ -1667,6 +1685,7 @@ document.addEventListener("click", async (e) => {
           const updatedFlat = { ...(d.renterStatus === "Left" ? markTenantLeftPreservingMeters(baseUpdatedFlat, d.endDate || flat.endDate || getISTDateString(nowSaveMs), Number(baseUpdatedFlat.balanceResetAtMs) || nowSaveMs) : baseUpdatedFlat), rentHistory: nextRentSchedule };
           saveFlatRentSchedule(updatedFlat, nextRentSchedule);
           saveFlatUtilityRates(updatedFlat, { elec: updatedFlat.electricityFixedRate, png: updatedFlat.pngFixedRate, water: updatedFlat.waterFixedRate }, true);
+          if (isMarkingLeft || isReactivating) clearCalcOverridesForFlat(flat.id);
           state.calcDraft = null;
           if (action === "save-renter-profile") { state.profileSaving = true; renderApp(); }
           actionEl.disabled = true;
@@ -1905,6 +1924,7 @@ document.addEventListener("click", async (e) => {
             if (delRes.isActiveOccupantOnFlat && delRes.resetFlat) {
               saveFlatRentSchedule(delRes.resetFlat, []);
               saveFlatUtilityRates(delRes.resetFlat, { elec: 0, png: 0, water: 0 }, true);
+              clearCalcOverridesForFlat(delRes.resetFlat.id);
               state.profileDraft = null;
               state.calcDraft = null;
               submitFormDataToAppsScript(buildFlatFormData(delRes.resetFlat)).catch(() => {});
@@ -1968,6 +1988,7 @@ document.addEventListener("click", async (e) => {
         await syncRenterReturnOrRenewalToFirebaseAccount({ uniqueId: reactivatedFlat.uniqueId || reactivatedFlat.renterId || "", renterName: reactivatedFlat.renterName || "", mobileNumber: reactivatedFlat.mobileNumber || "", aadhaarNumber: reactivatedFlat.aadhaarNumber || "", propertyName: targetProp?.name || "", flatName: reactivatedFlat.flatName || "" }).catch(() => {});
         state.workspace = { ...state.workspace, flats: state.workspace.flats.map((f) => (f.id === reactivatedFlat.id ? reactivatedFlat : f)), renterHistory: nextHistory || state.workspace.renterHistory, usedUniqueIds: reactivatedFlat.uniqueId ? Array.from(new Set([...(state.workspace.usedUniqueIds || []), reactivatedFlat.uniqueId])) : state.workspace.usedUniqueIds };
         saveWorkspaceSessionCache(state.workspace);
+        clearCalcOverridesForFlat(reactivatedFlat.id);
         state.rhReactivateModal = null; state.rhViewingProfile = null; state.selectedPropertyId = reactivatedFlat.propertyId; state.selectedFlatId = reactivatedFlat.id; state.flatActiveTab = "profile"; state.profileDraft = null; state.calcDraft = null; state.lastSheetSyncMs = Date.now();
         updateCurrentPageUrlParam("flatId", reactivatedFlat.id); updateCurrentPageUrlParam("tab", "profile");
         renderApp();
@@ -3105,6 +3126,7 @@ aadhaarFrontUrl: updatedFlat.aadhaarFrontUrl || "",
 aadhaarBackUrl: updatedFlat.aadhaarBackUrl || "",
 };
 form.reset();
+clearCalcOverridesForFlat(flatId);
 if (state.selectedFlatId === flatId) {
 state.calcDraft = null;
 state.profileDraft = null;

@@ -19,16 +19,33 @@ const HISTORY_IMAGE_SLOT_FILE_TAGS = {
   paid: "Payment_Proof",
 };
 
+function getCalcFlatTenantSignature(flat) {
+  if (!flat || typeof flat !== "object") return "";
+  return [
+    String(flat.id || ""),
+    String(flat.uniqueId || flat.renterId || "").trim(),
+    String(flat.renterName || "").trim(),
+    String(flat.renterStatus || flat.status || "").trim(),
+    Number(flat.assignedAtMs) || 0,
+    Number(flat.balanceResetAtMs) || 0,
+  ].join("::");
+}
+
 function findSavedBillForMonth(flat, flatBills, targetMonthKey) {
   const mk = extractMonthKeyFromDate(targetMonthKey);
   if (!mk || !Array.isArray(flatBills) || flatBills.length === 0) return null;
-  return (
-    flatBills.find(
-      (b) =>
-        (resolveBillMonthKey(b) === mk || extractMonthKeyFromDate(b?.billingMonthKey) === mk) &&
-        (!flat?.id || !b?.flatId || b.flatId === flat.id)
-    ) || null
+  const hasActiveTenant =
+    Boolean(String(flat?.renterName || "").trim()) &&
+    flat?.renterStatus !== "Left" &&
+    flat?.renterStatus !== "Vacant";
+  const matches = flatBills.filter(
+    (b) =>
+      (resolveBillMonthKey(b) === mk || extractMonthKeyFromDate(b?.billingMonthKey) === mk) &&
+      (!flat?.id || !b?.flatId || b.flatId === flat.id) &&
+      (!hasActiveTenant || billBelongsToActiveTenant(flat, b))
   );
+  if (matches.length === 0) return null;
+  return [...matches].sort((a, b) => (Number(b.createdAtMs) || 0) - (Number(a.createdAtMs) || 0))[0];
 }
 
 function resolveCalcMonthState(flat, flatBills, targetMonthKey, editingBill) {
@@ -282,6 +299,7 @@ function buildCalcDraftFromSavedBill(flat, savedBill, fallbackMonthKey, unlocked
   const mk = resolveBillMonthKey(src) || extractMonthKeyFromDate(src.billingMonthKey) || extractMonthKeyFromDate(fallbackMonthKey) || fallbackMonthKey;
   return {
     flatId: flat?.id || src.flatId || "",
+    tenantSig: getCalcFlatTenantSignature(flat),
     editingBillId: unlockedForEdit ? src.id : null,
     savedBillId: src.id,
     billingMonthKey: mk,
@@ -364,13 +382,14 @@ function buildFreshCalcDraftForUnbilledMonth(flat, flatBills, targetMonthKey) {
   const isBlankVal = (v) => v === "" || v === null || v === undefined;
   const draft = {
     flatId: flat.id,
+    tenantSig: getCalcFlatTenantSignature(flat),
     editingBillId: null,
     savedBillId: null,
     billingMonthKey: targetMonthKey,
     billingMonth: formatMonthLabel(targetMonthKey),
     billingDate: istToday,
     baseRent: isFreshBlank || isBlankVal(flat.rentAmount) ? "" : resolvedRentInfo.amount,
-    elecPrev: isFreshBlank || isBlankVal(flat.lastElectricityReading) ? "" : resolvedPrevReadings.elec,
+    elecPrev: resolvedPrevReadings.elec,
     elecCurr: isFreshBlank ? "" : 0,
     elecRate: isFreshBlank || isBlankVal(flat.electricityFixedRate) ? "" : resolvedRates.elec,
     elecAdd: 0,
@@ -378,7 +397,7 @@ function buildFreshCalcDraftForUnbilledMonth(flat, flatBills, targetMonthKey) {
     elecPhotoDriveLink: "",
     elecPhotoFileId: "",
     elecPhotoFile: null,
-    pngPrev: isFreshBlank || isBlankVal(flat.lastPngReading) ? "" : resolvedPrevReadings.png,
+    pngPrev: resolvedPrevReadings.png,
     pngCurr: isFreshBlank ? "" : 0,
     pngRate: isFreshBlank || isBlankVal(flat.pngFixedRate) ? "" : resolvedRates.png,
     pngAdd: 0,
@@ -386,7 +405,7 @@ function buildFreshCalcDraftForUnbilledMonth(flat, flatBills, targetMonthKey) {
     pngPhotoDriveLink: "",
     pngPhotoFileId: "",
     pngPhotoFile: null,
-    waterPrev: isFreshBlank || isBlankVal(flat.lastWaterReading) ? "" : resolvedPrevReadings.water,
+    waterPrev: resolvedPrevReadings.water,
     waterCurr: isFreshBlank ? "" : 0,
     waterRate: isFreshBlank || isBlankVal(flat.waterFixedRate) ? "" : resolvedRates.water,
     waterAdd: 0,
@@ -415,9 +434,15 @@ function buildFreshCalcDraftForUnbilledMonth(flat, flatBills, targetMonthKey) {
   };
   const savedOverride = state.monthPrevOverrides[`${flat.id}__${targetMonthKey}`];
   if (savedOverride) {
-    if (savedOverride.elec !== undefined) draft.elecPrev = savedOverride.elec;
-    if (savedOverride.png !== undefined) draft.pngPrev = savedOverride.png;
-    if (savedOverride.water !== undefined) draft.waterPrev = savedOverride.water;
+    if (savedOverride.elec !== undefined && savedOverride.elec !== "" && Number.isFinite(Number(savedOverride.elec))) {
+      draft.elecPrev = Number(savedOverride.elec);
+    }
+    if (savedOverride.png !== undefined && savedOverride.png !== "" && Number.isFinite(Number(savedOverride.png))) {
+      draft.pngPrev = Number(savedOverride.png);
+    }
+    if (savedOverride.water !== undefined && savedOverride.water !== "" && Number.isFinite(Number(savedOverride.water))) {
+      draft.waterPrev = Number(savedOverride.water);
+    }
   }
   const savedCalcOverride = state.monthCalcOverrides[`${flat.id}__${targetMonthKey}`];
   if (savedCalcOverride) {
@@ -703,15 +728,27 @@ function renderInsideFlatView(property, flat) {
 }
 
 function renderTabCalculation(property, flat, flatBills) {
+  const currentTenantSig = getCalcFlatTenantSignature(flat);
   if (
     !state.calcDraft ||
     String(state.calcDraft.flatId) !== String(flat.id) ||
+    String(state.calcDraft.tenantSig || "") !== currentTenantSig ||
     (state.editingBill && String(state.calcDraft.editingBillId || "") !== String(state.editingBill.id))
   ) {
     initCalcDraft(flat, state.editingBill);
   }
   const d = state.calcDraft;
   const resolvedPrev = getResolvedFlatPrevReadings(flat, flatBills);
+  const resolvedMonthPrev = getResolvedFlatPrevReadingsForMonth(flat, flatBills, d.billingMonthKey);
+  const resolveDisplayPrev = (draftVal, monthFallback) => {
+    if (draftVal !== "" && draftVal !== null && draftVal !== undefined && Number.isFinite(Number(draftVal))) {
+      return Number(draftVal);
+    }
+    return Number(monthFallback) || 0;
+  };
+  d.elecPrev = resolveDisplayPrev(d.elecPrev, resolvedMonthPrev.elec);
+  d.pngPrev = resolveDisplayPrev(d.pngPrev, resolvedMonthPrev.png);
+  d.waterPrev = resolveDisplayPrev(d.waterPrev, resolvedMonthPrev.water);
   const carryInfo = getPreviousCarryForwardForFlat(flat, flatBills, d.billingMonthKey);
   const calcMonthState = resolveCalcMonthState(flat, flatBills, d.billingMonthKey, state.editingBill);
   const existingReceipt = calcMonthState.existingBill;
@@ -896,12 +933,16 @@ function renderTabCalculation(property, flat, flatBills) {
                     ${
                       isSavedReceiptLocked
                         ? `<span data-testid="prev-locked-badge-${m.key}" class="inline-flex items-center gap-0.5 text-[10px] font-semibold text-slate-400" title="Saved receipt is locked in view-only mode">${iconHtml("lock", "h-2.5 w-2.5")}</span>`
-                        : `<button type="button" data-toggle-prev="${m.key}" data-testid="edit-prev-btn-${m.key}" class="text-[11px] text-amber-300 hover:text-amber-200 inline-flex items-center gap-0.5 cursor-pointer" title="${m.editable ? "Cancel editing Previous Reading" : "Edit Previous Reading (Selected Month Only)"}">${iconHtml("pencil", "h-3 w-3")}</button>`
+                        : `<button type="button" data-toggle-prev="${m.key}" data-testid="edit-prev-btn-${m.key}" class="text-[11px] text-amber-300 hover:text-amber-200 inline-flex items-center gap-0.5 cursor-pointer" title="${m.editable ? "Cancel editing Previous Reading" : "Edit Previous Reading (Selected Month Only)"}">${iconHtml(m.editable ? "x" : "pencil", "h-3 w-3")}</button>`
                     }
                   </div>
                   <div class="relative flex items-center">
-                    <input type="number" data-prev-input="${m.key}" data-testid="prev-reading-input-${m.key}" value="${m.editable ? m.pendingPrev : m.prev}" ${m.editable ? "" : "disabled readonly"} class="w-full h-9 rounded-lg border pl-2.5 pr-14 text-sm font-mono tabular-nums outline-none transition ${m.editable ? "border-amber-500 bg-white text-slate-900 ring-1 ring-amber-400/50" : "border-white/15 bg-white/5 text-white/85 cursor-not-allowed"}" />
-                    <button type="button" data-save-prev="${m.key}" data-testid="save-prev-btn-${m.key}" ${m.editable ? "" : "disabled"} class="absolute right-1 top-1 bottom-1 inline-flex items-center justify-center rounded-md px-2 text-[11px] font-bold transition ${m.editable ? "bg-[#007BFF] hover:bg-blue-600 text-white cursor-pointer" : "bg-slate-200 text-slate-400 cursor-not-allowed"}">Save</button>
+                    <input type="number" data-prev-input="${m.key}" data-testid="prev-reading-input-${m.key}" value="${m.editable ? m.pendingPrev : m.prev}" ${m.editable ? "" : 'disabled readonly tabindex="-1" aria-readonly="true"'} class="w-full h-9 rounded-lg border pl-2.5 ${m.editable ? "pr-14 border-amber-500 bg-white text-slate-900 ring-1 ring-amber-400/50" : "pr-2.5 border-white/15 bg-white/5 text-white/85 cursor-not-allowed"} text-sm font-mono tabular-nums outline-none transition" />
+                    ${
+                      m.editable
+                        ? `<button type="button" data-save-prev="${m.key}" data-testid="save-prev-btn-${m.key}" class="absolute right-1 top-1 bottom-1 inline-flex items-center justify-center rounded-md px-2 text-[11px] font-bold transition bg-[#007BFF] hover:bg-blue-600 text-white cursor-pointer">Save</button>`
+                        : ""
+                    }
                   </div>
                 </div>
                 <div>
@@ -1676,7 +1717,7 @@ function renderTabProfile(property, flat) {
             <div><label class="block text-[11px] text-slate-300 mb-1">Water Fixed Rate (₹/Unit)</label><input type="number" placeholder="" data-prof-field="waterFixedRate" value="${p.waterFixedRate === "" ? "" : p.waterFixedRate}" class="w-full h-9 rounded-lg border border-white/20 bg-slate-900/80 px-2.5 font-mono text-white" /></div>
             <div><label class="block text-[11px] text-slate-300 mb-1">Electricity Meter Number</label><input type="text" data-prof-field="electricityMeterNumber" value="${esc(p.electricityMeterNumber)}" class="w-full h-9 rounded-lg border border-white/20 bg-slate-900/80 px-2.5 font-mono text-white" /></div>
             <div><label class="block text-[11px] text-slate-300 mb-1">Electricity Fixed Rate (₹)</label><input type="number" step="0.5" placeholder="" data-prof-field="electricityFixedRate" value="${p.electricityFixedRate === "" ? "" : p.electricityFixedRate}" class="w-full h-9 rounded-lg border border-white/20 bg-slate-900/80 px-2.5 font-mono text-white" /></div>
-            <div class="col-span-2"><label class="block text-[11px] text-slate-300 mb-1">Property Location Address</label><input type="text" data-prof-field="propAddress" value="${esc(p.propAddress)}" class="w-full h-9 rounded-lg border border-white/20 bg-slate-900/80 px-2.5 text-white" /></div>
+            <div class="col-span-2"><label class="block text-[11px] text-slate-300 mb-1">Property Location Address</label><input type="text" readonly tabindex="-1" aria-readonly="true" autocomplete="off" data-prof-field="propAddress" data-testid="profile-prop-address-input" value="${esc(p.propAddress)}" title="Property Location Address — read-only" class="w-full h-9 rounded-lg border border-white/15 bg-slate-900/50 px-2.5 text-white outline-none cursor-not-allowed select-none" /></div>
             <div><label class="block text-[11px] text-slate-300 mb-1">Property UPI ID / VPA</label><input type="text" readonly tabindex="-1" autocomplete="off" data-prof-field="propUpiId" data-testid="profile-prop-upi-id-input" value="${esc(p.propUpiId)}" class="w-full h-9 rounded-lg border border-white/15 bg-slate-900/50 px-2.5 font-mono text-amber-200 outline-none cursor-not-allowed select-none" /></div>
             <div><label class="block text-[11px] text-slate-300 mb-1">Property UPI Display Name</label><input type="text" readonly tabindex="-1" autocomplete="off" data-prof-field="propUpiName" data-testid="profile-prop-upi-name-input" value="${esc(normalizePropertyUpiDisplayName(p.propUpiName))}" class="w-full h-9 rounded-lg border border-white/15 bg-slate-900/50 px-2.5 text-white outline-none cursor-not-allowed select-none" /></div>
             <div class="col-span-2"><label class="block text-[11px] text-slate-300 mb-1">Owner Contact Phone (+91)</label><input type="tel" readonly tabindex="-1" autocomplete="off" data-prof-field="propPhone" data-testid="profile-owner-phone-input" value="${esc(formatIndianPhoneDisplay(p.propPhone))}" placeholder="+91 9876543210" class="w-full h-9 rounded-lg border border-white/15 bg-slate-900/50 px-2.5 font-mono text-white outline-none cursor-not-allowed select-none" /></div>

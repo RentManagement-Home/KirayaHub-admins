@@ -357,6 +357,8 @@ function buildAssignedFlatWithRent(targetFlat, input, nowMs = Date.now()) {
     lastElectricityReading: Number(targetFlat.lastElectricityReading) || 0,
     lastPngReading: Number(targetFlat.lastPngReading) || 0,
     lastWaterReading: Number(targetFlat.lastWaterReading) || 0,
+    lastReadingMonth: targetFlat.lastReadingMonth || "",
+    freshFinancialReset: false,
   };
 }
 
@@ -1578,10 +1580,10 @@ function executeRenterReactivation({
     electricityFixedRate: "",
     pngFixedRate: "",
     waterFixedRate: "",
-    lastElectricityReading: "",
-    lastPngReading: "",
-    lastWaterReading: "",
-    lastReadingMonth: "",
+    lastElectricityReading: Number(targetFlat.lastElectricityReading) || 0,
+    lastPngReading: Number(targetFlat.lastPngReading) || 0,
+    lastWaterReading: Number(targetFlat.lastWaterReading) || 0,
+    lastReadingMonth: targetFlat.lastReadingMonth || "",
     rentHistory: [],
     shiftText: "",
     openingDue: 0,
@@ -1688,9 +1690,16 @@ function getResolvedFlatPrevReadingsForMonth(flat, bills, targetBillingMonthKey)
   if (!flat?.id) return { elec: flatLastElec, png: flatLastPng, water: flatLastWater };
   const targetKey = String(targetBillingMonthKey || "").trim();
   const flatBills = (bills || []).filter((b) => b && b.flatId === flat.id);
+  const hasActiveTenant =
+    Boolean(String(flat?.renterName || "").trim()) &&
+    flat?.renterStatus !== "Left" &&
+    flat?.renterStatus !== "Vacant";
   if (targetKey) {
     const exactBill = flatBills
-      .filter((b) => String(b.billingMonthKey || "").trim() === targetKey)
+      .filter((b) => {
+        if (String(b.billingMonthKey || "").trim() !== targetKey) return false;
+        return !hasActiveTenant || billBelongsToActiveTenant(flat, b);
+      })
       .sort((a, b) => (Number(b.createdAtMs) || 0) - (Number(a.createdAtMs) || 0))[0];
     if (exactBill) {
       return {
@@ -1704,26 +1713,41 @@ function getResolvedFlatPrevReadingsForMonth(flat, bills, targetBillingMonthKey)
     .filter((b) => {
       const bKey = String(b.billingMonthKey || "").trim();
       if (!bKey) return false;
-      return !targetKey || bKey < targetKey;
+      if (!targetKey || bKey < targetKey) return true;
+      return bKey === targetKey && hasActiveTenant && !billBelongsToActiveTenant(flat, b);
     })
     .sort((a, b) => {
       const mDiff = String(b.billingMonthKey || "").localeCompare(String(a.billingMonthKey || ""));
       if (mDiff !== 0) return mDiff;
       return (Number(b.createdAtMs) || 0) - (Number(a.createdAtMs) || 0);
     });
-  const hasBillAtOrAfter =
+  const hasFutureBill =
     Boolean(targetKey) &&
-    flatBills.some((b) => String(b.billingMonthKey || "").trim() >= targetKey);
+    flatBills.some((b) => {
+      const bKey = String(b.billingMonthKey || "").trim();
+      if (!bKey) return false;
+      if (bKey > targetKey) return true;
+      return bKey === targetKey && (!hasActiveTenant || billBelongsToActiveTenant(flat, b));
+    });
   const pickUtilityPrev = (getter, flatFallback) => {
+    let fromPrior = 0;
     for (const b of priorBills) {
       const u = getter(b);
       const curr = Number(u?.currentReading);
-      if (Number.isFinite(curr) && curr > 0) return curr;
+      if (Number.isFinite(curr) && curr > 0) {
+        fromPrior = curr;
+        break;
+      }
       const prev = Number(u?.prevReading);
-      if (Number.isFinite(prev) && prev > 0) return prev;
+      if (Number.isFinite(prev) && prev > 0) {
+        fromPrior = prev;
+        break;
+      }
     }
-    if (flatBills.length === 0 || !hasBillAtOrAfter) return flatFallback;
-    return 0;
+    if (flatBills.length === 0 || !hasFutureBill) {
+      return Math.max(fromPrior, flatFallback);
+    }
+    return fromPrior;
   };
   return {
     elec: pickUtilityPrev((b) => b.electricity, flatLastElec),

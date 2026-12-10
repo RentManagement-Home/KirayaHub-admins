@@ -1702,6 +1702,7 @@ function handleWriteActionLocked_(action, body) {
       if (body.propertyName && !renterFlat.propertyName) {
         renterFlat.propertyName = String(body.propertyName);
       }
+      renterFlat = preserveFlatMeterReadingsOnSave_(renterFlat);
       saveFlatBundle_(renterFlat);
       recordUsedUniqueId_(candidateUniqueId, renterFlat, renterFlat.propertyName || "");
       if (addRenterAadhaar) {
