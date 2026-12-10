@@ -3039,58 +3039,209 @@ function getFlatStatusSummary(flat, bills) {
   };
 }
 
-function buildRenterFinancialSummary(renterId, bills, tenantStatus = "Active", flatId = "", openingOpts = null) {
-  const matched = (bills || [])
-    .filter((b) => b.renterId === renterId && (!flatId || b.flatId === flatId))
-    .sort((a, b) => String(b.billingMonthKey).localeCompare(String(a.billingMonthKey)) || (Number(b.createdAtMs) || 0) - (Number(a.createdAtMs) || 0));
-  const totalBilled = roundMoney(matched.reduce((s, b) => s + (Number(b.grandTotalBilled) || 0), 0));
-  const totalPaid = roundMoney(matched.reduce((s, b) => s + (Number(b.totalAmountPaid) || 0), 0));
-  const totalRent = roundMoney(matched.reduce((s, b) => s + (Number(b.baseRent) || 0), 0));
-  const totalUtility = roundMoney(
-    matched.reduce(
-      (s, b) =>
-        s +
-        (Number(b.electricity?.charge) || 0) +
-        (Number(b.pngGas?.charge) || 0) +
-        (Number(b.water?.charge) || 0),
-      0
-    )
+function computeBillActualCharges(b) {
+  if (!b || typeof b !== "object") {
+    return {
+      baseRent: 0,
+      elecCharge: 0,
+      pngCharge: 0,
+      waterCharge: 0,
+      totalUtility: 0,
+      netAdditional: 0,
+      monthCharges: 0,
+      paid: 0,
+    };
+  }
+  const baseRent = Math.max(0, roundMoney(Number(b.baseRent) || 0));
+  const resolveMeterCharge = (meterObj) => {
+    if (!meterObj || typeof meterObj !== "object") return 0;
+    const raw = meterObj.charge;
+    if (raw !== undefined && raw !== null && String(raw).trim() !== "" && Number.isFinite(Number(raw))) {
+      return Math.max(0, roundMoney(Number(raw)));
+    }
+    return Math.max(
+      0,
+      roundMoney(
+        computeMeterCharge(
+          meterObj.prevReading,
+          meterObj.currentReading,
+          meterObj.ratePerUnit,
+          meterObj.additionalCharge
+        ).charge
+      )
+    );
+  };
+  const elecCharge = resolveMeterCharge(b.electricity);
+  const pngCharge = resolveMeterCharge(b.pngGas);
+  const waterCharge = resolveMeterCharge(b.water);
+  const totalUtility = roundMoney(elecCharge + pngCharge + waterCharge);
+  const customSigned =
+    b.customChargeType === "discount" || b.customChargeType === "deduct"
+      ? -Math.abs(roundMoney(Number(b.customChargeAmount) || 0))
+      : Math.abs(roundMoney(Number(b.customChargeAmount) || 0));
+  const lateFee = Math.max(0, roundMoney(Number(b.lateFeeAmount) || 0));
+  const computedNetAdd = roundMoney(customSigned + lateFee);
+  const rawNetAdd = Number(b.netAdditional);
+  const hasExplicitNetAdd =
+    b.netAdditional !== undefined &&
+    b.netAdditional !== null &&
+    String(b.netAdditional).trim() !== "" &&
+    Number.isFinite(rawNetAdd) &&
+    (rawNetAdd !== 0 || computedNetAdd === 0);
+  const netAdditional = hasExplicitNetAdd ? roundMoney(rawNetAdd) : computedNetAdd;
+  const componentSum = roundMoney(baseRent + totalUtility + netAdditional);
+
+  let monthCharges = 0;
+  if (baseRent > 0 || totalUtility > 0 || netAdditional !== 0) {
+    monthCharges = Math.max(0, componentSum);
+  } else {
+    const gt = Math.max(0, roundMoney(Number(b.grandTotalBilled) || 0));
+    if (gt > 0) {
+      const carryAbs = Math.abs(roundMoney(Number(b.carryForwardAmount) || 0));
+      const signedCarry =
+        String(b.carryForwardType || "").toLowerCase() === "advance" ? -carryAbs : carryAbs;
+      monthCharges = Math.max(0, roundMoney(gt - signedCarry));
+    }
+  }
+  const paid = Math.max(0, roundMoney(Number(b.totalAmountPaid) || 0));
+  return {
+    baseRent,
+    elecCharge,
+    pngCharge,
+    waterCharge,
+    totalUtility,
+    netAdditional,
+    monthCharges,
+    paid,
+  };
+}
+
+function computeRenterLedgerBreakdown(matchedBillsDesc, tenantStatus = "Active", openingOpts = null) {
+  const uniqueBills = [];
+  const seenIds = new Set();
+  for (const b of matchedBillsDesc || []) {
+    if (!b) continue;
+    const bid = String(b.id || "").trim();
+    if (bid) {
+      if (seenIds.has(bid)) continue;
+      seenIds.add(bid);
+    }
+    uniqueBills.push(b);
+  }
+  const billsDesc = [...uniqueBills].sort(
+    (a, b) =>
+      String(b.billingMonthKey || "").localeCompare(String(a.billingMonthKey || "")) ||
+      (Number(b.createdAtMs) || 0) - (Number(a.createdAtMs) || 0)
   );
+  const billsAsc = [...billsDesc].reverse();
+
+  let totalRent = 0;
+  let totalUtility = 0;
+  let totalElectricity = 0;
+  let totalPng = 0;
+  let totalWater = 0;
+  let totalAdditional = 0;
+  let billsBilled = 0;
+  let totalPaid = 0;
+
+  for (const b of billsAsc) {
+    const c = computeBillActualCharges(b);
+    totalRent = roundMoney(totalRent + c.baseRent);
+    totalUtility = roundMoney(totalUtility + c.totalUtility);
+    totalElectricity = roundMoney(totalElectricity + c.elecCharge);
+    totalPng = roundMoney(totalPng + c.pngCharge);
+    totalWater = roundMoney(totalWater + c.waterCharge);
+    totalAdditional = roundMoney(totalAdditional + c.netAdditional);
+    billsBilled = roundMoney(billsBilled + c.monthCharges);
+    totalPaid = roundMoney(totalPaid + c.paid);
+  }
+
   const isClosed = tenantStatus === "Left" || tenantStatus === "Shifted";
-  let openDue = 0;
-  let openAdv = 0;
+  let optDue = 0;
+  let optAdv = 0;
   if (!isClosed && openingOpts && typeof openingOpts === "object") {
-    openDue = roundMoney(Math.max(0, Number(openingOpts.openingDue ?? openingOpts.carriedForwardDue) || 0));
-    openAdv = roundMoney(Math.max(0, Number(openingOpts.openingAdvance ?? openingOpts.carriedForwardAdvance) || 0));
-    if (openDue === 0 && openAdv === 0) {
+    optDue = roundMoney(Math.max(0, Number(openingOpts.openingDue ?? openingOpts.carriedForwardDue) || 0));
+    optAdv = roundMoney(Math.max(0, Number(openingOpts.openingAdvance ?? openingOpts.carriedForwardAdvance) || 0));
+    if (optDue === 0 && optAdv === 0) {
       const cfAmt = roundMoney(Math.abs(Number(openingOpts.carriedForwardAmount) || 0));
       if (cfAmt > 0) {
         if (String(openingOpts.carriedForwardType || "").toLowerCase() === "advance") {
-          openAdv = cfAmt;
+          optAdv = cfAmt;
         } else {
-          openDue = cfAmt;
+          optDue = cfAmt;
         }
       }
     }
   }
-  const latest = matched[0];
-  let rawBalance = 0;
-  if (latest) {
-    rawBalance = Number.isFinite(Number(latest.closingBalance))
-      ? roundMoney(Number(latest.closingBalance))
-      : roundMoney(totalBilled - totalPaid);
-    const earliest = matched[matched.length - 1];
-    const earliestCarry = Math.abs(roundMoney(Number(earliest?.carryForwardAmount) || 0));
-    if (earliestCarry === 0 && (openDue > 0 || openAdv > 0)) {
-      rawBalance = roundMoney(rawBalance + openDue - openAdv);
-    }
-  } else {
-    rawBalance = roundMoney(openDue - openAdv);
+
+  const earliest = billsAsc[0];
+  const firstCarryAmt = earliest ? Math.abs(roundMoney(Number(earliest.carryForwardAmount) || 0)) : 0;
+  const firstCarryIsAdv = earliest ? String(earliest.carryForwardType || "").toLowerCase() === "advance" : false;
+
+  let openDue = 0;
+  let openAdv = 0;
+  if (optDue > 0 || optAdv > 0) {
+    openDue = optDue;
+    openAdv = optAdv;
+  } else if (firstCarryAmt > 0) {
+    if (firstCarryIsAdv) openAdv = firstCarryAmt;
+    else openDue = firstCarryAmt;
   }
+
+  const totalBilled = roundMoney(billsBilled + openDue);
+  const rawBalance = roundMoney(totalBilled - totalPaid - openAdv);
   const balance = isClosed ? 0 : rawBalance;
   const due = balance > 0 ? balance : 0;
   const advance = balance < 0 ? roundMoney(Math.abs(balance)) : 0;
-  return { bills: matched, totalBilled, totalPaid, totalRent, totalUtility, balance, due, advance, openingDue: openDue, openingAdvance: openAdv };
+
+  return {
+    bills: billsDesc,
+    billCount: billsDesc.length,
+    totalBilled,
+    billsBilled,
+    totalPaid,
+    totalRent,
+    totalUtility,
+    totalElectricity,
+    totalPng,
+    totalWater,
+    totalAdditional,
+    balance,
+    due,
+    advance,
+    openingDue: openDue,
+    openingAdvance: openAdv,
+  };
+}
+
+function buildRenterFinancialSummary(renterId, bills, tenantStatus = "Active", flatId = "", openingOpts = null) {
+  const uidSet = new Set(
+    [renterId, openingOpts?.renterId, openingOpts?.uniqueId]
+      .map((x) => String(x || "").trim().toLowerCase())
+      .filter((x) => x && x !== "vacant")
+  );
+  const cleanName = String(openingOpts?.renterName || "").trim().toLowerCase();
+  const targetFlatId = String(flatId || openingOpts?.flatId || "").trim();
+
+  const matched = (bills || []).filter((b) => {
+    if (!b) return false;
+    const bFlatId = String(b.flatId || "").trim();
+    if (targetFlatId && bFlatId && bFlatId !== targetFlatId) return false;
+    const bRenterId = String(b.renterId || "").trim().toLowerCase();
+    const bUid = String(b.uniqueId || "").trim().toLowerCase();
+    if ((bRenterId && uidSet.has(bRenterId)) || (bUid && uidSet.has(bUid))) {
+      return true;
+    }
+    if (cleanName) {
+      const bName = String(b.renterName || "").trim().toLowerCase();
+      if (bName && bName === cleanName && (!bRenterId || bRenterId === "vacant" || uidSet.size === 0)) {
+        return true;
+      }
+    }
+    return false;
+  });
+
+  return computeRenterLedgerBreakdown(matched, tenantStatus, openingOpts);
 }
 
 function mergeWorkspacePreservingTransferFields(prevWs, nextWs) {
@@ -3472,34 +3623,11 @@ function buildGlobalSearchDirectory(params) {
       },
       bills
     );
-    const totalBilled = roundMoney(matchedBills.reduce((s, b) => s + (Number(b.grandTotalBilled) || 0), 0));
-    const totalPaid = roundMoney(matchedBills.reduce((s, b) => s + (Number(b.totalAmountPaid) || 0), 0));
-    const totalRent = roundMoney(matchedBills.reduce((s, b) => s + (Number(b.baseRent) || 0), 0));
-    const totalUtility = roundMoney(
-      matchedBills.reduce(
-        (s, b) =>
-          s +
-          (Number(b.electricity?.charge) || 0) +
-          (Number(b.pngGas?.charge) || 0) +
-          (Number(b.water?.charge) || 0),
-        0
-      )
+    const ledger = computeRenterLedgerBreakdown(
+      matchedBills,
+      isActive ? "Active" : raw.status === "Shifted" ? "Shifted" : "Left",
+      raw
     );
-    const latest = matchedBills[0];
-    const openDue = roundMoney(Math.max(0, Number(raw.openingDue ?? raw.carriedForwardDue) || 0));
-    const openAdv = roundMoney(Math.max(0, Number(raw.openingAdvance ?? raw.carriedForwardAdvance) || 0));
-    let rawBalance = 0;
-    if (latest) {
-      rawBalance = roundMoney(Number(latest.closingBalance) || 0);
-      const earliest = matchedBills[matchedBills.length - 1];
-      const earliestCarry = Math.abs(roundMoney(Number(earliest?.carryForwardAmount) || 0));
-      if (earliestCarry === 0 && (openDue > 0 || openAdv > 0)) {
-        rawBalance = roundMoney(rawBalance + openDue - openAdv);
-      }
-    } else {
-      rawBalance = roundMoney(openDue - openAdv);
-    }
-    const balance = !isActive ? 0 : rawBalance;
     const cleanProp = raw.propertyName || "Property";
     const cleanFlat = raw.flatName || "Flat";
     const flatLabel = /^flat\b/i.test(cleanFlat) ? cleanFlat : `Flat ${cleanFlat}`;
@@ -3510,13 +3638,16 @@ function buildGlobalSearchDirectory(params) {
       joinDateFormatted: formatSearchDateDDMMYYYY(raw.joinDate) || "—",
       endDateFormatted: formatSearchDateDDMMYYYY(raw.endDate) || (isActive ? "Present" : "—"),
       stayDurationLabel: formatSearchStayDuration(raw.joinDate, raw.endDate, isActive),
-      bills: matchedBills,
-      totalBilled,
-      totalPaid,
-      totalRent,
-      totalUtility,
-      balance,
-      balanceLabel: formatSearchBalanceLabel(balance),
+      bills: ledger.bills,
+      totalBilled: ledger.totalBilled,
+      totalPaid: ledger.totalPaid,
+      totalRent: ledger.totalRent,
+      totalUtility: ledger.totalUtility,
+      totalAdditional: ledger.totalAdditional,
+      openingDue: ledger.openingDue,
+      openingAdvance: ledger.openingAdvance,
+      balance: ledger.balance,
+      balanceLabel: formatSearchBalanceLabel(ledger.balance),
     };
   };
 

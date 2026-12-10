@@ -1509,8 +1509,14 @@ function renderTabProfile(property, flat) {
               }
             </div>
             <div>
-              <label class="block text-[11px] text-slate-300 mb-1">Unique ID (Lifetime Locked)</label>
-              <input type="text" readonly value="${esc(flat.uniqueId || flat.renterId || "—")}" class="w-full h-9 rounded-lg border border-white/15 bg-slate-900/50 px-3 font-mono text-sky-300 outline-none cursor-not-allowed" />
+              <label for="kh-profile-unique-id" class="kh-unique-id-readonly-label flex items-center justify-between gap-2 text-[11px] font-semibold text-sky-300 mb-1">
+                <span class="inline-flex items-center gap-1.5 min-w-0">
+                  ${iconHtml("lock", "h-3 w-3 shrink-0 text-sky-400")}
+                  <span class="truncate">Unique ID (Lifetime Locked)</span>
+                </span>
+                <span class="kh-unique-id-readonly-tag inline-flex items-center gap-1 rounded border border-sky-400/35 bg-sky-500/15 px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wider text-sky-200 shrink-0">Read-Only</span>
+              </label>
+              <input id="kh-profile-unique-id" type="text" readonly tabindex="-1" aria-readonly="true" autocomplete="off" data-testid="profile-unique-id-input" value="${esc(flat.uniqueId || flat.renterId || "—")}" title="Important Lifetime Unique ID — read-only and permanently locked" class="kh-unique-id-readonly-input w-full h-9 rounded-lg border border-sky-400/40 bg-sky-500/10 px-3 font-mono text-sm font-bold tracking-wide text-sky-300 outline-none cursor-not-allowed select-none" />
               <p class="mt-1 text-[10px] text-slate-400">${UNIQUE_ID_HELPER_NOTE}</p>
             </div>
             <div>
@@ -1973,7 +1979,7 @@ function renderTabRenterHistory(property, flat) {
               const isShiftedOut = prof.status === "Shifted";
               const shiftedToLabel = String(prof.shiftedToFlatName || "").trim();
               const shiftedFromLabel = String(prof.shiftedFromFlatName || "").trim();
-              const presentFlatLabel = formatShiftFlatLabel(prof.propertyName || prop?.name || "", prof.flatName || flat.flatName || "");
+              const presentFlatLabel = formatShiftFlatLabel(prof.propertyName || property?.name || "", prof.flatName || flat.flatName || "");
               const shiftTextDisplay =
                 prof.status === "Left"
                   ? ""
@@ -1996,20 +2002,34 @@ function renderTabRenterHistory(property, flat) {
               const stayEndDisplay = isActive
                 ? "Present"
                 : formatDisplayDateDDMMYYYY(prof.endDate || prof.shiftedDate) || "Vacated";
-              const balBoxCls = isShiftedOut
-                ? "border-emerald-400/35 bg-emerald-500/15"
+              const statusTone = isShiftedOut
+                ? "shifted"
+                : !isActive
+                ? "left"
                 : summary.balance > 0
-                ? "border-rose-400/35 bg-rose-500/15"
+                ? "due"
                 : summary.balance < 0
-                ? "border-sky-400/35 bg-sky-500/15"
-                : "border-emerald-400/35 bg-emerald-500/15";
-              const balTextCls = isShiftedOut
-                ? "text-emerald-200"
-                : summary.balance > 0
-                ? "text-rose-200"
-                : summary.balance < 0
-                ? "text-sky-200"
-                : "text-emerald-200";
+                ? "advance"
+                : "settled";
+              const balBoxCls =
+                statusTone === "due"
+                  ? "kh-rh-status-due border-rose-400/40 bg-rose-500/15"
+                  : statusTone === "advance"
+                  ? "kh-rh-status-adv border-sky-400/40 bg-sky-500/15"
+                  : statusTone === "shifted"
+                  ? "kh-rh-status-shifted border-emerald-400/40 bg-emerald-500/15"
+                  : statusTone === "left"
+                  ? "kh-rh-status-left border-slate-400/35 bg-slate-500/15"
+                  : "kh-rh-status-settled border-emerald-400/40 bg-emerald-500/15";
+              const balTextCls =
+                statusTone === "due"
+                  ? "text-rose-200"
+                  : statusTone === "advance"
+                  ? "text-sky-200"
+                  : statusTone === "left"
+                  ? "text-slate-200"
+                  : "text-emerald-200";
+              const ledgerDiff = roundMoney(summary.totalBilled - summary.totalPaid - summary.openingAdvance);
               const balTextLabel = isShiftedOut
                 ? "Settled (₹0)"
                 : !isActive
@@ -2017,13 +2037,53 @@ function renderTabRenterHistory(property, flat) {
                 : summary.balance > 0
                 ? `Due ₹${formatINR(summary.balance)}`
                 : summary.balance < 0
-                ? `Advance ₹${formatINR(Math.abs(summary.balance))}`
-                : "Fully Paid (₹0)";
+                ? `Overpaid ₹${formatINR(Math.abs(summary.balance))}`
+                : "Settled (₹0)";
+              const statusSubNote = isShiftedOut
+                ? ledgerDiff > 0
+                  ? `Shifted · Due ₹${formatINR(ledgerDiff)} carried`
+                  : ledgerDiff < 0
+                  ? `Shifted · Overpaid ₹${formatINR(Math.abs(ledgerDiff))} carried`
+                  : "Shifted · Balance ₹0"
+                : !isActive
+                ? ledgerDiff > 0
+                  ? `Closed · Prior due ₹${formatINR(ledgerDiff)}`
+                  : ledgerDiff < 0
+                  ? `Closed · Overpaid ₹${formatINR(Math.abs(ledgerDiff))}`
+                  : "Moved out · Settled ₹0"
+                : summary.balance > 0
+                ? "Due amount · Pending"
+                : summary.balance < 0
+                ? "Overpaid · Advance credit"
+                : "Due ₹0 · Overpaid ₹0";
+              const billedMetaParts = [];
+              if (summary.openingDue > 0) billedMetaParts.push(`+₹${formatINR(summary.openingDue)} opening due`);
+              if (summary.totalAdditional > 0) billedMetaParts.push(`+₹${formatINR(summary.totalAdditional)} extra`);
+              else if (summary.totalAdditional < 0) billedMetaParts.push(`-₹${formatINR(Math.abs(summary.totalAdditional))} discount`);
+              const billedSubNote =
+                billedMetaParts.length > 0
+                  ? billedMetaParts.join(" · ")
+                  : `${summary.billCount} ${summary.billCount === 1 ? "bill" : "bills"} (Rent + Util)`;
+              const paidSubNote =
+                summary.openingAdvance > 0
+                  ? `+ ₹${formatINR(summary.openingAdvance)} opening adv.`
+                  : summary.billCount > 0
+                  ? `${summary.billCount} ${summary.billCount === 1 ? "receipt" : "receipts"} recorded`
+                  : "No payments yet";
+              const rentSubNote =
+                summary.billCount > 0
+                  ? `${summary.billCount} ${summary.billCount === 1 ? "month" : "months"} rent`
+                  : "No rent billed";
+              const utilParts = [];
+              if (summary.totalElectricity > 0) utilParts.push(`E ₹${formatINR(summary.totalElectricity)}`);
+              if (summary.totalPng > 0) utilParts.push(`G ₹${formatINR(summary.totalPng)}`);
+              if (summary.totalWater > 0) utilParts.push(`W ₹${formatINR(summary.totalWater)}`);
+              const utilSubNote = utilParts.length > 0 ? utilParts.join(" · ") : "Elec · Gas · Water";
               const shiftTagCls = isShiftedOut
                 ? "border-orange-400/40 bg-orange-500/15 text-orange-200"
                 : "border-sky-400/35 bg-sky-500/15 text-sky-200";
               return `
-                <div class="rounded-2xl border border-white/20 bg-slate-950/65 backdrop-blur-xl p-5 space-y-4" data-testid="rh-card-${esc(prof.id)}">
+                <div class="rounded-2xl border border-white/20 bg-slate-950/65 backdrop-blur-xl p-4 sm:p-5 space-y-4" data-testid="rh-card-${esc(prof.id)}">
                   <div class="flex flex-wrap items-start justify-between gap-3">
                     <div class="space-y-1">
                       <div class="flex flex-wrap items-center gap-2">
@@ -2047,12 +2107,32 @@ function renderTabRenterHistory(property, flat) {
                       <button type="button" data-rh-edit="${esc(prof.id)}" data-testid="rh-edit-profile-${esc(prof.id)}" class="inline-flex items-center gap-1.5 rounded-xl border border-white/20 bg-white/10 hover:bg-white/20 px-3.5 py-2 text-xs font-bold text-white cursor-pointer transition">${iconHtml("pencil", "h-3.5 w-3.5")}<span>Edit Profile</span></button>
                     </div>
                   </div>
-                  <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 font-mono tabular-nums">
-                    <div class="rounded-xl border border-white/15 bg-white/5 p-3"><div class="font-sans text-[10px] font-bold uppercase tracking-wider text-slate-400">TOTAL BILLED</div><div class="mt-1 text-base font-bold text-white">₹${formatINR(summary.totalBilled)}</div></div>
-                    <div class="rounded-xl border border-emerald-400/25 bg-emerald-500/10 p-3"><div class="font-sans text-[10px] font-bold uppercase tracking-wider text-emerald-300">TOTAL PAID</div><div class="mt-1 text-base font-bold text-emerald-200">₹${formatINR(summary.totalPaid)}</div></div>
-                    <div class="rounded-xl border border-white/15 bg-white/5 p-3"><div class="font-sans text-[10px] font-bold uppercase tracking-wider text-slate-400">TOTAL RENT</div><div class="mt-1 text-base font-bold text-white">₹${formatINR(summary.totalRent)}</div></div>
-                    <div class="rounded-xl border border-white/15 bg-white/5 p-3"><div class="font-sans text-[10px] font-bold uppercase tracking-wider text-slate-400">TOTAL UTILITY</div><div class="mt-1 text-base font-bold text-amber-200">₹${formatINR(summary.totalUtility)}</div></div>
-                    <div class="rounded-xl border p-3 ${balBoxCls}" data-testid="renter-history-balance"><div class="font-sans text-[10px] font-bold uppercase tracking-wider text-slate-200">BALANCE STATUS</div><div class="mt-1 text-sm font-bold ${balTextCls}">${esc(balTextLabel)}</div></div>
+                  <div class="kh-rh-summary-grid grid grid-flow-col auto-cols-[minmax(124px,1fr)] sm:grid-flow-row sm:grid-cols-5 overflow-x-auto rounded-xl border border-white/15 divide-x divide-white/15 font-mono tabular-nums" data-testid="rh-financial-summary-${esc(prof.id)}">
+                    <div class="kh-rh-stat-card kh-rh-stat-billed min-w-0 px-2.5 md:px-3 py-2 flex flex-col justify-between gap-0.5 border-t-2 border-t-slate-400/50 bg-white/5" data-testid="rh-stat-billed">
+                      <div class="kh-rh-stat-label font-sans text-[9px] font-bold uppercase tracking-wider leading-none whitespace-nowrap text-slate-400">TOTAL BILLED</div>
+                      <div class="kh-rh-stat-val text-[12.5px] md:text-sm font-extrabold text-white break-words leading-tight">₹${formatINR(summary.totalBilled)}</div>
+                      <div class="kh-rh-stat-sub font-sans text-[10px] leading-tight break-words text-slate-400" title="${esc(billedSubNote)}">${esc(billedSubNote)}</div>
+                    </div>
+                    <div class="kh-rh-stat-card kh-rh-stat-paid min-w-0 px-2.5 md:px-3 py-2 flex flex-col justify-between gap-0.5 border-t-2 border-t-emerald-400/70 bg-emerald-500/10" data-testid="rh-stat-paid">
+                      <div class="kh-rh-stat-label font-sans text-[9px] font-bold uppercase tracking-wider leading-none whitespace-nowrap text-emerald-300">TOTAL AMOUNT PAID</div>
+                      <div class="kh-rh-stat-val text-[12.5px] md:text-sm font-extrabold text-emerald-200 break-words leading-tight">₹${formatINR(summary.totalPaid)}</div>
+                      <div class="kh-rh-stat-sub font-sans text-[10px] leading-tight break-words text-emerald-300/85" title="${esc(paidSubNote)}">${esc(paidSubNote)}</div>
+                    </div>
+                    <div class="kh-rh-stat-card kh-rh-stat-rent min-w-0 px-2.5 md:px-3 py-2 flex flex-col justify-between gap-0.5 border-t-2 border-t-sky-400/70 bg-sky-500/10" data-testid="rh-stat-rent">
+                      <div class="kh-rh-stat-label font-sans text-[9px] font-bold uppercase tracking-wider leading-none whitespace-nowrap text-sky-300">TOTAL RENT</div>
+                      <div class="kh-rh-stat-val text-[12.5px] md:text-sm font-extrabold text-sky-100 break-words leading-tight">₹${formatINR(summary.totalRent)}</div>
+                      <div class="kh-rh-stat-sub font-sans text-[10px] leading-tight break-words text-sky-300/80" title="${esc(rentSubNote)}">${esc(rentSubNote)}</div>
+                    </div>
+                    <div class="kh-rh-stat-card kh-rh-stat-utility min-w-0 px-2.5 md:px-3 py-2 flex flex-col justify-between gap-0.5 border-t-2 border-t-amber-400/70 bg-amber-500/10" data-testid="rh-stat-utility">
+                      <div class="kh-rh-stat-label font-sans text-[9px] font-bold uppercase tracking-wider leading-none whitespace-nowrap text-amber-300">TOTAL UTILITY</div>
+                      <div class="kh-rh-stat-val text-[12.5px] md:text-sm font-extrabold text-amber-200 break-words leading-tight">₹${formatINR(summary.totalUtility)}</div>
+                      <div class="kh-rh-stat-sub font-sans text-[10px] leading-tight break-words text-amber-300/85" title="${esc(utilSubNote)}">${esc(utilSubNote)}</div>
+                    </div>
+                    <div class="kh-rh-stat-card kh-rh-stat-status min-w-0 px-2.5 md:px-3 py-2 flex flex-col justify-between gap-0.5 border-t-2 ${balBoxCls}" data-testid="renter-history-balance" data-status-tone="${statusTone}">
+                      <div class="kh-rh-stat-label font-sans text-[9px] font-bold uppercase tracking-wider leading-none whitespace-nowrap text-slate-200">STATUS</div>
+                      <div class="kh-rh-stat-val text-[12.5px] md:text-sm font-extrabold ${balTextCls} break-words leading-tight">${esc(balTextLabel)}</div>
+                      <div class="kh-rh-stat-sub font-sans text-[10px] leading-tight break-words text-slate-300" title="${esc(statusSubNote)}">${esc(statusSubNote)}</div>
+                    </div>
                   </div>
                   <div class="rounded-xl border border-white/15 bg-slate-900/60 overflow-hidden">
                     <button type="button" data-rh-expand="${esc(prof.id)}" class="w-full flex items-center justify-between px-4 py-2.5 text-xs font-bold text-sky-200 hover:bg-white/5 cursor-pointer transition">
