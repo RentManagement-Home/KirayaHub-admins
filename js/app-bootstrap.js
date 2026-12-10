@@ -26,6 +26,27 @@ function applyLiveWorkspace(ws) {
   if (deletedRhIds && deletedRhIds.size > 0 && Array.isArray(clean.renterHistory)) {
     clean.renterHistory = clean.renterHistory.filter((h) => h && !deletedRhIds.has(String(h.id || "")));
   }
+  const deletedBillIds = state.deletedBillIds;
+  if (deletedBillIds && deletedBillIds.size > 0 && Array.isArray(clean.bills)) {
+    clean.bills = clean.bills.filter((b) => b && !deletedBillIds.has(String(b.id || "")));
+  }
+  const deletedUidSet = state.deletedUniqueIds;
+  if (deletedUidSet && deletedUidSet.size > 0) {
+    if (Array.isArray(clean.usedUniqueIds)) {
+      clean.usedUniqueIds = clean.usedUniqueIds.filter((uid) => {
+        const s = String(uid || "").trim().toLowerCase();
+        const d = normalizeUniqueId(uid);
+        return !deletedUidSet.has(s) && (!d || !deletedUidSet.has(d));
+      });
+    }
+    if (Array.isArray(clean.usedUniqueIdRecords)) {
+      clean.usedUniqueIdRecords = clean.usedUniqueIdRecords.filter((r) => {
+        const s = String(r?.uniqueId || "").trim().toLowerCase();
+        const d = normalizeUniqueId(r?.uniqueId || "");
+        return !deletedUidSet.has(s) && (!d || !deletedUidSet.has(d));
+      });
+    }
+  }
   state.workspace = clean;
   saveWorkspaceSessionCache({ ...clean, _cachedAt: Date.now() });
   if (!state.addRenterAadhaarMatched) {
@@ -1306,12 +1327,14 @@ document.addEventListener("click", async (e) => {
                   (!recUidNorm && String(rec.renterName || "").trim().toLowerCase() === String(flatMatch.renterName || "").trim().toLowerCase()))))
         );
         const unitLabel = [rec.propertyName || flatMatchProp?.name, rec.flatName || flatMatch?.flatName].filter(Boolean).join(" — ");
+        const previewDel = deleteRenterHistoryRecordFromWorkspace({ workspace: state.workspace, recordId: id, flatId: rec.flatId || flatMatch?.id || "" });
+        const delBillsCount = previewDel.deletedBillIds ? previewDel.deletedBillIds.length : 0;
         openDeleteConfirmModal({
           kind: "renter_history",
-          title: isActiveCard ? "Delete Active Renter Record?" : "Delete Renter History Record?",
+          title: isActiveCard ? "Delete Active Renter, Bills & Unique ID?" : "Delete Renter, Bills & Unique ID?",
           detail: isActiveCard
-            ? "This will permanently remove this active renter record from Renter History and reset the flat to Vacant."
-            : "This will permanently remove this renter record from Renter History and Google Sheets.",
+            ? `This will permanently delete this active renter, ${delBillsCount} bill(s), and their Unique ID from the flat, Renter History, Google Sheets, Firebase, and Google Drive, and reset the flat to Vacant.`
+            : `This will permanently delete this renter, ${delBillsCount} bill(s), and their Unique ID from Renter History, Google Sheets, Firebase, and Google Drive.`,
           cancelLabel: "No, Cancel",
           confirmLabel: "Yes, Delete",
           recordId: id,
@@ -1319,7 +1342,8 @@ document.addEventListener("click", async (e) => {
           summaryRows: [
             { label: "Renter Name", value: rec.renterName || "Tenant", highlight: true },
             { label: "Status", value: recStatus },
-            recUid ? { label: "Unique ID", value: recUid } : null,
+            recUid ? { label: "Unique ID", value: `${recUid}${previewDel.shouldDeleteFirebaseRenter ? " (Will be permanently deleted)" : " (Kept for other active flat)"}` } : null,
+            { label: "Renter Bills", value: `${delBillsCount} ${delBillsCount === 1 ? "bill" : "bills"} will be deleted`, highlight: delBillsCount > 0 },
             unitLabel ? { label: "Flat / Unit", value: unitLabel } : null,
           ].filter(Boolean),
         });
@@ -1862,6 +1886,17 @@ document.addEventListener("click", async (e) => {
             showToast(delRes.error || "Unable to delete renter history record.");
           } else {
             state.deletedRenterHistoryIds?.add(String(req.recordId));
+            for (const bid of delRes.deletedBillIds || []) {
+              state.deletedBillIds?.add(String(bid));
+              if (state.editingBill?.id === bid) { state.editingBill = null; state.calcDraft = null; }
+              if (state.receiptBill?.id === bid) state.receiptBill = null;
+            }
+            for (const duid of delRes.deletedUniqueIds || []) {
+              const s = String(duid || "").trim().toLowerCase();
+              const d = normalizeUniqueId(duid);
+              if (s) state.deletedUniqueIds?.add(s);
+              if (d) state.deletedUniqueIds?.add(d);
+            }
             state.workspace = delRes.nextWorkspace;
             saveWorkspaceSessionCache(state.workspace);
             if (state.rhExpandedId === req.recordId) state.rhExpandedId = null;
@@ -1874,11 +1909,27 @@ document.addEventListener("click", async (e) => {
               state.calcDraft = null;
               submitFormDataToAppsScript(buildFlatFormData(delRes.resetFlat)).catch(() => {});
             }
+            if (delRes.shouldDeleteFirebaseRenter && Array.isArray(delRes.deletedUniqueIds) && delRes.deletedUniqueIds.length > 0) {
+              const uidTokenSet = new Set(delRes.deletedUniqueIds.map((u) => String(u || "").trim().toLowerCase()).filter(Boolean));
+              state.users = (state.users || []).filter((u) => {
+                if (!u || resolveAccountRole(u.role) === "admin") return true;
+                const uUid = String(u.uniqueId || u.renterId || u.userId || "").trim().toLowerCase();
+                const uDigits = normalizeUniqueId(uUid);
+                return !uidTokenSet.has(uUid) && (!uDigits || !uidTokenSet.has(uDigits));
+              });
+              saveLocalFallback(STORAGE_KEYS.LOCAL_USERS, state.users);
+              deleteFirestoreRenterCascade({
+                flatIds: delRes.isActiveOccupantOnFlat && delRes.deletedRecord?.flatId ? [delRes.deletedRecord.flatId] : [],
+                uniqueIds: delRes.deletedUniqueIds,
+              }).catch(() => {});
+            }
             for (const dfid of delRes.safeDriveFileIds || []) deletePhotoFromGoogleDrive({ fileId: dfid }).catch(() => {});
             const gasRes = await callAppsScript("delete_renter_history", {
               recordId: req.recordId,
               flatId: delRes.deletedRecord?.flatId || req.flatId || "",
               uniqueId: delRes.deletedRecord?.uniqueId || delRes.deletedRecord?.renterId || "",
+              deletedBillIds: delRes.deletedBillIds || [],
+              deletedUniqueIds: delRes.deletedUniqueIds || [],
               orphanedUniqueId: delRes.orphanedUniqueId || "",
               driveFileIds: delRes.safeDriveFileIds || [],
               resetActiveFlat: Boolean(delRes.isActiveOccupantOnFlat),
@@ -1888,7 +1939,9 @@ document.addEventListener("click", async (e) => {
             } else if (gasRes.error && !/unsupported action/i.test(String(gasRes.error))) {
               showToast(`Sync warning: ${gasRes.error}`);
             }
-            showToast(`Deleted ${delRes.deletedRecord?.renterName || "renter"} from Renter History.`);
+            const bCnt = (delRes.deletedBillIds || []).length;
+            const uidMsg = delRes.shouldDeleteFirebaseRenter && delRes.orphanedUniqueId ? ` & Unique ID ${delRes.orphanedUniqueId}` : "";
+            showToast(`Permanently deleted ${delRes.deletedRecord?.renterName || "renter"}, ${bCnt} bill(s)${uidMsg}.`);
           }
         }
       } finally { state.confirmDeleteBill = null; state.confirmDeleteAction = null; renderApp(); }

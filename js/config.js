@@ -605,6 +605,8 @@ const state = {
   rhDocUploadingSlot: "",
   rhZoomImage: null,
   deletedRenterHistoryIds: new Set(),
+  deletedBillIds: new Set(),
+  deletedUniqueIds: new Set(),
   graphMode: "breakdown",
   graphSelectedId: null,
   addRenterUniqueId: "",

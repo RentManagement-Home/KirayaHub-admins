@@ -6093,8 +6093,10 @@ function deleteRenterHistoryRecordFromWorkspace({ workspace, recordId, flatId = 
   const ws = workspace && typeof workspace === "object" ? workspace : { ...EMPTY_WORKSPACE };
   const targetId = String(recordId || "").trim();
   const flats = Array.isArray(ws.flats) ? ws.flats : [];
+  const bills = Array.isArray(ws.bills) ? ws.bills : [];
   const history = Array.isArray(ws.renterHistory) ? ws.renterHistory : [];
   const usedUniqueIds = Array.isArray(ws.usedUniqueIds) ? ws.usedUniqueIds : [];
+  const usedUniqueIdRecords = Array.isArray(ws.usedUniqueIdRecords) ? ws.usedUniqueIdRecords : [];
 
   if (!targetId) {
     return {
@@ -6104,6 +6106,9 @@ function deleteRenterHistoryRecordFromWorkspace({ workspace, recordId, flatId = 
       isActiveOccupantOnFlat: false,
       resetFlat: null,
       nextWorkspace: ws,
+      deletedBillIds: [],
+      deletedUniqueIds: [],
+      shouldDeleteFirebaseRenter: false,
       safeDriveFileIds: [],
       orphanedUniqueId: "",
     };
@@ -6123,6 +6128,9 @@ function deleteRenterHistoryRecordFromWorkspace({ workspace, recordId, flatId = 
       isActiveOccupantOnFlat: false,
       resetFlat: null,
       nextWorkspace: ws,
+      deletedBillIds: [],
+      deletedUniqueIds: [],
+      shouldDeleteFirebaseRenter: false,
       safeDriveFileIds: [],
       orphanedUniqueId: "",
     };
@@ -6148,7 +6156,8 @@ function deleteRenterHistoryRecordFromWorkspace({ workspace, recordId, flatId = 
       matchedFlat.renterStatus !== "Vacant" &&
       matchedFlat.renterStatus !== "Left"
   );
-  const recUidNorm = normalizeUniqueId(deletedRecord.uniqueId || deletedRecord.renterId || "");
+  const recUidRaw = String(deletedRecord.uniqueId || deletedRecord.renterId || "").trim();
+  const recUidNorm = normalizeUniqueId(recUidRaw);
   const flatUidNorm = normalizeUniqueId(matchedFlat?.uniqueId || matchedFlat?.renterId || "");
   const recNameNorm = String(deletedRecord.renterName || "").trim().toLowerCase();
   const flatNameNorm = String(matchedFlat?.renterName || "").trim().toLowerCase();
@@ -6225,6 +6234,43 @@ function deleteRenterHistoryRecordFromWorkspace({ workspace, recordId, flatId = 
     return resetFlat;
   });
 
+  const uidTokens = new Set();
+  for (const rawUid of [deletedRecord.uniqueId, deletedRecord.renterId]) {
+    const clean = String(rawUid || "").trim();
+    if (!clean || clean.toUpperCase() === "VACANT") continue;
+    uidTokens.add(clean.toLowerCase());
+    const digits = normalizeUniqueId(clean);
+    if (digits) uidTokens.add(digits);
+  }
+
+  const deletedBills = bills.filter((b) => {
+    if (!b) return false;
+    const bFlatId = String(b.flatId || "").trim();
+    if (resolvedFlatId && bFlatId && bFlatId !== resolvedFlatId) return false;
+    const bRenterId = String(b.renterId || "").trim().toLowerCase();
+    const bUid = String(b.uniqueId || "").trim().toLowerCase();
+    const bRenterDigits = normalizeUniqueId(b.renterId || "");
+    const bUidDigits = normalizeUniqueId(b.uniqueId || "");
+    if (
+      (bRenterId && uidTokens.has(bRenterId)) ||
+      (bUid && uidTokens.has(bUid)) ||
+      (bRenterDigits && uidTokens.has(bRenterDigits)) ||
+      (bUidDigits && uidTokens.has(bUidDigits))
+    ) {
+      return true;
+    }
+    if (recNameNorm) {
+      const bName = String(b.renterName || "").trim().toLowerCase();
+      if (bName && bName === recNameNorm && (!bRenterId || bRenterId === "vacant" || uidTokens.size === 0)) {
+        return true;
+      }
+    }
+    return false;
+  });
+  const deletedBillIdSet = new Set(deletedBills.map((b) => String(b.id || "")).filter(Boolean));
+  const deletedBillIds = Array.from(deletedBillIdSet);
+  const nextBills = bills.filter((b) => !deletedBillIdSet.has(String(b?.id || "")));
+
   const remainingFileIds = new Set();
   const collectDocIds = (obj) => {
     if (!obj) return;
@@ -6233,28 +6279,71 @@ function deleteRenterHistoryRecordFromWorkspace({ workspace, recordId, flatId = 
       if (fid) remainingFileIds.add(fid);
     }
   };
+  const collectBillFileIds = (b, intoSet) => {
+    if (!b) return;
+    for (const u of [
+      b.electricity?.photoUrl,
+      b.electricity?.driveLink,
+      b.pngGas?.photoUrl,
+      b.pngGas?.driveLink,
+      b.water?.photoUrl,
+      b.water?.driveLink,
+      b.paymentProofUrl,
+      b.paymentProofDriveLink,
+    ]) {
+      const fid = extractGoogleDriveFileId(u);
+      if (fid) intoSet.add(fid);
+    }
+  };
   for (const f of nextFlats) collectDocIds(f);
   for (const h of nextHistory) collectDocIds(h);
+  for (const b of nextBills) collectBillFileIds(b, remainingFileIds);
 
-  const safeDriveFileIds = [];
+  const candidateDriveIds = new Set();
   for (const u of [deletedRecord.renterPhotoUrl, deletedRecord.aadhaarFrontUrl, deletedRecord.aadhaarBackUrl]) {
     const fid = extractGoogleDriveFileId(u);
-    if (fid && !remainingFileIds.has(fid) && !safeDriveFileIds.includes(fid)) {
-      safeDriveFileIds.push(fid);
+    if (fid) candidateDriveIds.add(fid);
+  }
+  for (const b of deletedBills) collectBillFileIds(b, candidateDriveIds);
+  const safeDriveFileIds = Array.from(candidateDriveIds).filter((fid) => !remainingFileIds.has(fid));
+
+  const uidMatchesTokens = (rawVal) => {
+    const clean = String(rawVal || "").trim().toLowerCase();
+    const digits = normalizeUniqueId(rawVal);
+    return (clean && uidTokens.has(clean)) || (digits && uidTokens.has(digits));
+  };
+
+  const uidUsedOnAnotherActiveFlat =
+    uidTokens.size > 0 &&
+    nextFlats.some(
+      (f) =>
+        f &&
+        String(f.renterName || "").trim() &&
+        f.renterStatus !== "Vacant" &&
+        f.renterStatus !== "Left" &&
+        (uidMatchesTokens(f.uniqueId) || uidMatchesTokens(f.renterId))
+    );
+
+  const deletedUniqueIdSet = new Set();
+  if (!uidUsedOnAnotherActiveFlat && uidTokens.size > 0) {
+    for (const rawUid of [deletedRecord.uniqueId, deletedRecord.renterId]) {
+      const clean = String(rawUid || "").trim();
+      if (!clean || clean.toUpperCase() === "VACANT") continue;
+      deletedUniqueIdSet.add(clean);
+      const digits = normalizeUniqueId(clean);
+      if (digits) deletedUniqueIdSet.add(digits);
     }
   }
+  const deletedUniqueIds = Array.from(deletedUniqueIdSet);
+  const shouldDeleteFirebaseRenter = !uidUsedOnAnotherActiveFlat && deletedUniqueIds.length > 0;
+  const orphanedUniqueId = shouldDeleteFirebaseRenter ? recUidRaw : "";
 
-  let uidStillUsed = false;
-  if (recUidNorm) {
-    uidStillUsed =
-      nextFlats.some((f) => f && normalizeUniqueId(f.uniqueId || f.renterId || "") === recUidNorm) ||
-      nextHistory.some((h) => h && normalizeUniqueId(h.uniqueId || h.renterId || "") === recUidNorm);
-  }
-  const orphanedUniqueId = recUidNorm && !uidStillUsed ? String(deletedRecord.uniqueId || deletedRecord.renterId || "").trim() : "";
-  const nextUsedUniqueIds =
-    orphanedUniqueId && recUidNorm
-      ? usedUniqueIds.filter((uid) => normalizeUniqueId(uid) !== recUidNorm)
-      : usedUniqueIds;
+  const nextUsedUniqueIds = shouldDeleteFirebaseRenter
+    ? usedUniqueIds.filter((uid) => !uidMatchesTokens(uid))
+    : usedUniqueIds;
+  const nextUsedUniqueIdRecords = shouldDeleteFirebaseRenter
+    ? usedUniqueIdRecords.filter((rec) => rec && !uidMatchesTokens(rec.uniqueId))
+    : usedUniqueIdRecords;
 
   return {
     ok: true,
@@ -6265,9 +6354,14 @@ function deleteRenterHistoryRecordFromWorkspace({ workspace, recordId, flatId = 
     nextWorkspace: {
       ...ws,
       flats: nextFlats,
+      bills: nextBills,
       renterHistory: nextHistory,
       usedUniqueIds: nextUsedUniqueIds,
+      usedUniqueIdRecords: nextUsedUniqueIdRecords,
     },
+    deletedBillIds,
+    deletedUniqueIds,
+    shouldDeleteFirebaseRenter,
     safeDriveFileIds,
     orphanedUniqueId,
   };

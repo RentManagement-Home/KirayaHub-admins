@@ -1861,8 +1861,10 @@ function handleWriteActionLocked_(action, body) {
     case "delete_renter_history": {
       var delRecId = String(body.recordId || body.id || "").trim();
       var delFlatId = String(body.flatId || "").trim();
-      var delUid = normalizeUniqueId_(body.uniqueId || body.renterId || "");
-      var orphanUid = normalizeUniqueId_(body.orphanedUniqueId || "");
+      var delUidRaw = String(body.uniqueId || body.renterId || "").trim();
+      var delUid = normalizeUniqueId_(delUidRaw);
+      var orphanUidRaw = String(body.orphanedUniqueId || "").trim();
+      var orphanUid = normalizeUniqueId_(orphanUidRaw);
       if (!delRecId) return { ok: false, error: "Missing recordId." };
       if (delRecId.indexOf("live_") === 0 || delRecId.indexOf("active_") === 0) {
         var rhRows = readRenterHistory_();
@@ -1876,28 +1878,65 @@ function handleWriteActionLocked_(action, body) {
       } else {
         deleteRowsByColumnValue_(SHEET_NAMES.RENTER, "ID", delRecId);
       }
-      if (orphanUid) {
-        var remainingFlats = readFlats_();
-        var remainingRenters = readRenterHistory_();
-        var uidInUse = false;
-        for (var fi = 0; fi < remainingFlats.length; fi++) {
-          if (normalizeUniqueId_(remainingFlats[fi].uniqueId || remainingFlats[fi].renterId) === orphanUid) {
-            uidInUse = true;
-            break;
+
+      var billIdsToDelete = Array.isArray(body.deletedBillIds) ? body.deletedBillIds : [];
+      for (var bi = 0; bi < billIdsToDelete.length; bi++) {
+        var bid = String(billIdsToDelete[bi] || "").trim();
+        if (!bid) continue;
+        deleteRowsByColumnValue_(SHEET_NAMES.BILLS, "ID", bid);
+        deleteRowsByColumnValue_(SHEET_NAMES.BILL_INSTALLMENTS, "Bill_ID", bid);
+      }
+      if (delFlatId && (delUid || delUidRaw)) {
+        var sheetBills = readBills_();
+        for (var sbi = 0; sbi < sheetBills.length; sbi++) {
+          var sb = sheetBills[sbi];
+          if (String(sb.flatId || "").trim() !== delFlatId) continue;
+          var sbUidRaw = String(sb.uniqueId || sb.renterId || "").trim();
+          var sbUidDigits = normalizeUniqueId_(sbUidRaw);
+          if ((delUid && sbUidDigits === delUid) || (delUidRaw && sbUidRaw.toLowerCase() === delUidRaw.toLowerCase())) {
+            deleteRowsByColumnValue_(SHEET_NAMES.BILLS, "ID", sb.id);
+            deleteRowsByColumnValue_(SHEET_NAMES.BILL_INSTALLMENTS, "Bill_ID", sb.id);
           }
         }
-        if (!uidInUse) {
-          for (var ri = 0; ri < remainingRenters.length; ri++) {
-            if (normalizeUniqueId_(remainingRenters[ri].uniqueId || remainingRenters[ri].renterId) === orphanUid) {
-              uidInUse = true;
+      }
+
+      var candidateDeletedUids = [];
+      if (Array.isArray(body.deletedUniqueIds)) {
+        for (var ui = 0; ui < body.deletedUniqueIds.length; ui++) {
+          var cuv = String(body.deletedUniqueIds[ui] || "").trim();
+          if (cuv && cuv.toUpperCase() !== "VACANT") candidateDeletedUids.push(cuv);
+        }
+      }
+      if (orphanUidRaw && orphanUidRaw.toUpperCase() !== "VACANT") candidateDeletedUids.push(orphanUidRaw);
+      if (orphanUid) candidateDeletedUids.push(orphanUid);
+
+      if (candidateDeletedUids.length > 0) {
+        var remainingFlats = readFlats_();
+        var activeUidInUse = false;
+        var checkUid = orphanUid || delUid;
+        if (checkUid) {
+          for (var fi = 0; fi < remainingFlats.length; fi++) {
+            var rf = remainingFlats[fi];
+            var rfStatus = String(rf.renterStatus || rf.status || "").trim();
+            if (!String(rf.renterName || "").trim() || rfStatus === "Vacant" || rfStatus === "Left") continue;
+            if (delFlatId && body.resetActiveFlat === true && rf.id === delFlatId) continue;
+            if (normalizeUniqueId_(rf.uniqueId || rf.renterId) === checkUid) {
+              activeUidInUse = true;
               break;
             }
           }
         }
-        if (!uidInUse) {
-          deleteRowsByColumnValue_(SHEET_NAMES.USED_UNIQUE_IDS, "Unique ID", orphanUid);
+        if (!activeUidInUse) {
+          var seenUidDel = {};
+          for (var du = 0; du < candidateDeletedUids.length; du++) {
+            var valToDel = String(candidateDeletedUids[du] || "").trim();
+            if (!valToDel || seenUidDel[valToDel]) continue;
+            seenUidDel[valToDel] = true;
+            deleteRowsByColumnValue_(SHEET_NAMES.USED_UNIQUE_IDS, "Unique ID", valToDel);
+          }
         }
       }
+
       if (Array.isArray(body.driveFileIds)) {
         for (var di = 0; di < body.driveFileIds.length; di++) {
           var safeFid = extractDriveFileIdFromInput_(body.driveFileIds[di]);
