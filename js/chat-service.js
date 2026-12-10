@@ -262,11 +262,16 @@ function buildPrivateChatDirectory(overrideSources = null) {
       if (flatMatch && String(flatMatch.renterName || "").trim()) {
         name = String(flatMatch.renterName).trim();
       }
+      const firstActiveFlatTag = Array.isArray(user.activeFlats) && user.activeFlats.length > 0 ? user.activeFlats[0] : "";
+      const parsedFromTag =
+        firstActiveFlatTag && typeof parseScopeFromFlatTag === "function"
+          ? parseScopeFromFlatTag(firstActiveFlatTag, user.assignedProperty || "", user.assignedFlat || "")
+          : { assignedProperty: user.assignedProperty || "", assignedFlat: user.assignedFlat || "" };
       flatId = flatMatch?.id || flatId;
-      flatName = String(flatMatch?.flatName || flatMatch?.name || user.assignedFlat || "").trim();
+      flatName = String(flatMatch?.flatName || flatMatch?.name || user.assignedFlat || parsedFromTag.assignedFlat || "").trim();
       propertyId = flatMatch?.propertyId || propertyId;
       const propObj = propertyId ? propById.get(propertyId) : null;
-      propertyName = String(propObj?.name || user.assignedProperty || "").trim();
+      propertyName = String(propObj?.name || flatMatch?.propertyName || user.assignedProperty || parsedFromTag.assignedProperty || "").trim();
       roomType = "admin_renter";
       roomId = buildAdminToRenterRoomId({
         renterUniqueId: officialUniqueId,
@@ -274,14 +279,36 @@ function buildPrivateChatDirectory(overrideSources = null) {
         renterId: user.id,
         renterName: name,
       });
+      const existingRenterRoom = roomsMap[roomId];
+      if (!propertyName && existingRenterRoom?.propertyName) {
+        propertyName = String(existingRenterRoom.propertyName).trim();
+      }
+      if (!flatName && existingRenterRoom?.flatName) {
+        flatName = String(existingRenterRoom.flatName).trim();
+      }
+      if (flatName && !propertyName && /[-–]/.test(flatName) && typeof parseScopeFromFlatTag === "function") {
+        const splitScope = parseScopeFromFlatTag(flatName, "", "");
+        if (splitScope.assignedProperty && splitScope.assignedFlat) {
+          propertyName = splitScope.assignedProperty;
+          flatName = splitScope.assignedFlat;
+        }
+      }
       participantKey = getRenterChatParticipantKey({
         renterUniqueId: officialUniqueId,
         flatId,
         renterId: user.id,
         renterName: name,
       });
-      scopeBadge = flatName ? `Renter • Flat ${flatName.replace(/^flat\s+/i, "")}` : "Renter • Site 3";
-      locationLine = [officialUniqueId, propertyName, flatName ? `Flat ${flatName.replace(/^flat\s+/i, "")}` : ""].filter(Boolean).join(" • ") || "Renter • Site 3 Portal";
+      scopeBadge = roleLabel;
+      let cleanFlatName = flatName ? flatName.replace(/^flat\s+/i, "").trim() : "";
+      if (propertyName && cleanFlatName) {
+        const pLower = propertyName.toLowerCase();
+        const fLower = cleanFlatName.toLowerCase();
+        if (fLower.startsWith(`${pLower} -`) || fLower.startsWith(`${pLower} –`) || fLower.startsWith(`${pLower} `)) {
+          cleanFlatName = cleanFlatName.slice(propertyName.length).replace(/^[\s\-–•]+/, "").replace(/^flat\s+/i, "").trim();
+        }
+      }
+      locationLine = [propertyName, cleanFlatName].filter(Boolean).join(" ").trim();
     } else {
       const propObj = propertyId ? propById.get(propertyId) : null;
       propertyName = String(propObj?.name || user.assignedProperty || "").trim();
@@ -292,9 +319,8 @@ function buildPrivateChatDirectory(overrideSources = null) {
         users
       );
       participantKey = getAdminChatParticipantKey({ ...user, userId: officialUniqueId }, users);
-      const portalTag = roleRaw === "admin" ? "Site 2" : "Site 4";
-      scopeBadge = propertyName ? `${roleLabel} • ${propertyName}` : `${roleLabel} • ${portalTag}`;
-      locationLine = [officialUniqueId, propertyName || portalTag].filter(Boolean).join(" • ");
+      scopeBadge = roleLabel;
+      locationLine = "";
     }
 
     if (!roomId || seenRoomIds.has(roomId)) continue;
@@ -1119,14 +1145,14 @@ function renderPrivateChatDirectoryListHtml(filteredContacts, totalCount, query)
             <div class="flex items-center justify-between gap-2">
               <div class="flex flex-wrap items-center gap-1.5 min-w-0">
                 <span class="text-sm font-bold text-slate-900 truncate">${esc(c.name)}</span>
-                <span data-testid="chat-scope-badge-${esc(c.id)}" class="inline-flex items-center rounded-md px-1.5 py-0.5 text-[10px] font-bold leading-none shrink-0 ${badgeCls}">${esc(c.scopeBadge || c.roleLabel)}</span>
+                <span data-testid="chat-scope-badge-${esc(c.id)}" class="inline-flex items-center rounded-md px-1.5 py-0.5 text-[10px] font-bold leading-none shrink-0 ${badgeCls}">${esc(c.roleLabel)}</span>
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
                 ${timeLabel ? `<span class="text-[10px] font-medium text-slate-400">${esc(timeLabel)}</span>` : ""}
                 ${c.unreadCount > 0 ? `<span data-testid="chat-unread-${esc(c.id)}" class="min-w-[18px] h-[18px] px-1 rounded-full bg-teal-600 text-[10px] font-bold text-white flex items-center justify-center">${c.unreadCount > 99 ? "99+" : c.unreadCount}</span>` : ""}
               </div>
             </div>
-            <div class="text-[11px] font-mono font-medium text-slate-500 truncate mt-0.5">${esc(c.locationLine)}</div>
+            ${isRenter && c.locationLine ? `<div data-testid="chat-location-${esc(c.id)}" class="text-[11px] font-mono font-medium text-slate-500 truncate mt-0.5">${esc(c.locationLine)}</div>` : ""}
             <div class="text-xs truncate mt-1 ${c.unreadCount > 0 ? "font-semibold text-slate-900" : c.hasHistory ? "text-slate-600" : "text-slate-400"}">${esc(c.previewText)}</div>
           </div>
           <span class="text-slate-400 group-hover:text-teal-600 transition shrink-0" aria-hidden="true">${iconHtml("chevron-right", "h-4 w-4")}</span>
@@ -1341,9 +1367,9 @@ function renderPrivateChatWidget(opts = {}) {
         <div class="min-w-0 flex-1 text-center px-1">
           <div class="flex flex-wrap items-center justify-center gap-1 min-w-0">
             <span class="text-xs sm:text-[13px] font-extrabold text-slate-900 truncate">${esc(activeContact.name)}</span>
-            <span data-testid="chat-header-scope" class="text-[10px] font-extrabold rounded px-1.5 py-0.5 shrink-0 ${isRenterChat ? "bg-teal-100 text-teal-800" : "bg-blue-100 text-blue-800"}">${esc(activeContact.scopeBadge || activeContact.roleLabel)}</span>
+            <span data-testid="chat-header-scope" class="text-[10px] font-extrabold rounded px-1.5 py-0.5 shrink-0 ${isRenterChat ? "bg-teal-100 text-teal-800" : "bg-blue-100 text-blue-800"}">${esc(activeContact.roleLabel)}</span>
           </div>
-          <div class="text-[10px] font-mono font-semibold text-slate-500 truncate">${esc(activeContact.locationLine)}</div>
+          ${isRenterChat && activeContact.locationLine ? `<div class="text-[10px] font-mono font-semibold text-slate-500 truncate">${esc(activeContact.locationLine)}</div>` : ""}
         </div>
         <button type="button" data-chat-action="prompt-clear-chat" data-testid="chat-clear-btn" aria-label="Clear chat history" class="kh-chat-clear-btn inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition cursor-pointer shrink-0">
           ${iconHtml("trash-2", "h-3.5 w-3.5")}

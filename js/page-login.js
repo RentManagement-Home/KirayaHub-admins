@@ -5,13 +5,6 @@
 
 let loginToastTimer = null;
 
-function syncLoginBackground() {
-  const bgEl = document.getElementById("kh-dashboard-bg");
-  if (!bgEl) return;
-  bgEl.style.display = "none";
-  bgEl.setAttribute("data-testid", "login-background-image");
-}
-
 function wipeAllBrowserSessionAndCacheOnLogin() {
   persistSession(null);
   try {
@@ -362,7 +355,6 @@ function renderApp() {
   const root = document.getElementById("root");
   if (!root) return;
   document.body.style.backgroundColor = window.innerWidth >= 640 ? "#F7F8F6" : "#FFFFFF";
-  syncLoginBackground();
   root.innerHTML = `${renderLoginScreen()}<div id="kh-toast-host"></div>`;
   refreshIcons();
 }
@@ -566,27 +558,8 @@ async function bootstrapLogin() {
   }
   renderApp();
 
-  subscribeFirebaseBackground((liveBg) => {
-    const prev = state.backgroundConfig || {};
-    if (
-      String(prev.imageUrl || "").trim() === String(liveBg.imageUrl || "").trim() &&
-      Number(prev.updatedAtMs || 0) === Number(liveBg.updatedAtMs || 0)
-    ) {
-      return;
-    }
-    state.backgroundConfig = liveBg;
-    syncLoginBackground();
-  });
-
-  const [users, bg] = await Promise.all([
-    fetchFirebaseUsers(state.users),
-    fetchFirebaseBackground(state.backgroundConfig),
-  ]);
+  const users = await fetchFirebaseUsers(state.users);
   state.users = users;
-  if (!state.backgroundConfig.updatedAtMs || (bg.updatedAtMs && bg.updatedAtMs >= state.backgroundConfig.updatedAtMs)) {
-    state.backgroundConfig = bg;
-    syncLoginBackground();
-  }
 
   if (state.pendingBootSession) {
     const bootSess = state.pendingBootSession;

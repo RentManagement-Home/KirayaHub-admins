@@ -60,7 +60,7 @@ COMPREHENSIVE WHITE MODE (LIGHT THEME) — Dynamic Contrast & Surface System
 ============================================================================ */
 .kh-app-shell[data-theme="light"] {
   color-scheme: light;
-  background-color: transparent;
+  background-color: #ffffff;
   color: #0f172a;
 }
 .kh-app-shell[data-theme="light"].kh-inline-view-shell,
@@ -132,25 +132,6 @@ COMPREHENSIVE WHITE MODE (LIGHT THEME) — Dynamic Contrast & Surface System
 }
 .kh-app-shell[data-theme="light"] .kh-topbar-pnl-divider {
   background-color: rgba(15, 23, 42, 0.14) !important;
-}
-/* Keep main background wallpaper 100% crisp, GPU-composited, and immune to Tailwind/innerHTML repaints */
-#kh-dashboard-bg {
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  background-size: cover;
-  background-position: center center;
-  background-repeat: no-repeat;
-  background-color: #020617;
-  pointer-events: none;
-  filter: none !important;
-  -webkit-filter: none !important;
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-  transform: translateZ(0);
-  -webkit-transform: translateZ(0);
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
 }
 #root {
   position: relative;
@@ -2322,7 +2303,7 @@ COMPREHENSIVE WHITE MODE (LIGHT THEME) — Dynamic Contrast & Surface System
 ============================================================================ */
 .kh-app-shell[data-theme="dark"] {
   color-scheme: dark;
-  background-color: transparent;
+  background-color: #020617;
   color: #f8fafc;
 }
 .kh-app-shell[data-theme="dark"].kh-inline-view-shell,

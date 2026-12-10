@@ -116,8 +116,8 @@ async function callAppsScript(action, payload = {}) {
 }
 
 async function uploadPhotoToGoogleDrive({ file, category = "general", label = "", skipCompression = false }) {
-  const isFullHdBg = Boolean(skipCompression || category === "home_background");
-  const encoded = await fileToBase64Payload(file, { skipCompression: isFullHdBg });
+  const skipResize = Boolean(skipCompression);
+  const encoded = await fileToBase64Payload(file, { skipCompression: skipResize });
   const safeLabel = String(label || category || "photo")
     .trim()
     .replace(/[^a-zA-Z0-9_-]+/g, "_")
@@ -133,7 +133,7 @@ async function uploadPhotoToGoogleDrive({ file, category = "general", label = ""
     mimeType: encoded.mimeType,
     category,
     label: label || stampedName,
-    fullResolution: isFullHdBg,
+    fullResolution: skipResize,
   });
   if (!res.ok) {
     return { ok: false, error: res.error || "Google Drive upload failed via Apps Script." };

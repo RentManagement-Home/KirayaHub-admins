@@ -1,6 +1,6 @@
 /* ============================================================================
  * KIRAYAHUB SITE 2 — PROFILE & SETTINGS PAGE (profile.html)
- * Admin Profile Hub, User Management, Role Permissions, Theme, BG, Property/Flat/Renter Forms
+ * Admin Profile Hub, User Management, Role Permissions, Theme, Property/Flat/Renter Forms
  * ========================================================================== */
 "use strict";
 
@@ -11,7 +11,6 @@ const PROFILE_MENU_COLUMNS = [
     items: [
       { key: "createUser", label: "Create User ID", icon: "user-plus", iconClass: "text-blue-400", bgClass: "bg-blue-500/15" },
       { key: "registerUser", label: "Register User", icon: "users", iconClass: "text-indigo-400", bgClass: "bg-indigo-500/15" },
-      { key: "backgroundPhoto", label: "Background Photo", icon: "image", iconClass: "text-emerald-400", bgClass: "bg-emerald-500/15" },
       { key: "deleteCenter", label: "Delete Center", icon: "trash-2", iconClass: "text-rose-400", bgClass: "bg-rose-500/15" },
     ],
   },
@@ -41,7 +40,6 @@ const PROFILE_ADD_PROPERTY_SECTION = {
 const PROFILE_SUBPAGE_TITLES = {
   createUser: "Create User ID",
   registerUser: "Register User",
-  backgroundPhoto: "Background Photo",
   deleteCenter: "Delete Center",
   personalDetails: "Change Personal Details",
   changeUsername: "Change Username",
@@ -134,10 +132,6 @@ function applyProfileSubPageOpen(targetState, subPage) {
   targetState.profileSubPage = key;
   targetState.profileFormError = null;
   targetState.profilePersonalDraft = null;
-  if (key === "backgroundPhoto" && targetState.backgroundConfig) {
-    targetState.draftBgUrl = targetState.backgroundConfig.imageUrl;
-    targetState.draftBgName = targetState.backgroundConfig.fileName;
-  }
   if (key === "createUser") {
     targetState.createUserError = null;
   }
@@ -746,24 +740,6 @@ function renderSettingsTabContent(tab, opts = {}) {
           }
         </div>
         ${fromProfile ? `<div class="flex justify-end pt-3 border-t border-white/10"><button type="button" data-profile-back="true" data-testid="profile-subpage-cancel-btn" class="kh-profile-cancel-btn h-11 sm:h-10 px-4 rounded-xl text-sm font-semibold cursor-pointer">Cancel</button></div>` : ""}
-      </div>`;
-  }
-  if (tab === "backgroundPhoto") {
-    const rawUrl = state.draftBgUrl || state.backgroundConfig.imageUrl || DEFAULT_LUXURY_BG_URL;
-    const url = buildCacheBustedBgUrl(rawUrl, state.backgroundConfig.updatedAtMs);
-    const name = state.draftBgName || state.backgroundConfig.fileName || "luxury_modern_house_hd.jpg";
-    return `
-      <div class="max-w-2xl mx-auto space-y-4">
-        <div class="flex items-center justify-between gap-2"><h3 class="text-base font-bold text-white">HD Home Background Manager (Global Firebase Sync)</h3><span class="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/40 bg-emerald-500/20 px-2.5 py-1 text-xs font-bold text-emerald-200">${iconHtml("lock", "h-3.5 w-3.5")}<span>Full HD Uncompressed Sync</span></span></div>
-        <div class="relative rounded-2xl overflow-hidden border border-white/20 h-56 bg-slate-950"><img src="${esc(url)}" alt="Active HD Home Background Preview" class="h-full w-full object-cover" data-testid="settings-bg-preview" /><div class="absolute bottom-3 left-3 rounded-lg bg-slate-950/75 backdrop-blur-md px-3 py-1 text-xs font-mono text-white">${esc(name)}</div></div>
-        <div class="flex flex-wrap items-center gap-3">
-          <label class="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 hover:bg-white/20 px-4 py-2.5 text-xs font-bold text-white cursor-pointer transition">${iconHtml("upload", "h-4 w-4")}<span>Upload Full HD Image</span><input id="kh-bg-upload" type="file" accept="image/*" class="hidden" /></label>
-          <button type="button" data-action="reset-bg" class="inline-flex items-center gap-1.5 rounded-xl border border-rose-400/40 bg-rose-500/20 hover:bg-rose-500/30 px-4 py-2.5 text-xs font-bold text-rose-200 cursor-pointer">${iconHtml("trash-2", "h-4 w-4")}<span>Delete</span></button>
-          <div class="ml-auto flex items-center gap-2">
-            ${fromProfile ? `<button type="button" data-profile-back="true" data-testid="profile-subpage-cancel-btn" class="kh-profile-cancel-btn h-11 sm:h-10 px-4 rounded-xl text-sm font-semibold cursor-pointer">Cancel</button>` : ""}
-            <button type="button" data-action="save-bg" class="kh-profile-primary-btn inline-flex items-center gap-1.5 rounded-xl bg-[#007BFF] hover:bg-blue-600 px-4 h-11 sm:h-10 text-xs font-bold text-white cursor-pointer">${iconHtml("check-circle-2", "h-4 w-4")}<span>Save &amp; Apply HD Home Background</span></button>
-          </div>
-        </div>
       </div>`;
   }
   return `

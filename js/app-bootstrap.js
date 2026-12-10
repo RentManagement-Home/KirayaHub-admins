@@ -1728,13 +1728,6 @@ document.addEventListener("click", async (e) => {
           state.profileDraft.familyMembers = (state.profileDraft.familyMembers || []).filter((m) => m.id !== req.familyMemberId);
           state.profileDraft.totalFamilyMembers = Math.max(1, state.profileDraft.familyMembers.length + 1);
           showToast("Family member deleted.");
-        } else if (req.kind === "background_photo") {
-          const prevBgUrl = String(state.draftBgUrl || state.backgroundConfig?.imageUrl || "").trim();
-          const cfg = { imageUrl: DEFAULT_LUXURY_BG_URL, fileName: "luxury_modern_house_hd.jpg", locked: true, updatedAtMs: Date.now(), updatedBy: state.session?.name || "Admin" };
-          state.backgroundConfig = cfg; state.draftBgUrl = cfg.imageUrl; state.draftBgName = cfg.fileName;
-          await saveFirebaseBackground(cfg);
-          if (prevBgUrl && prevBgUrl !== DEFAULT_LUXURY_BG_URL) await deletePhotoFromGoogleDrive({ fileUrl: prevBgUrl, driveLink: prevBgUrl }).catch(() => {});
-          showToast("Custom background deleted — restored default HD background.");
         } else if (req.kind === "property" && req.propertyId) {
           const pid = req.propertyId, propObj = state.workspace.properties.find((p) => p.id === pid);
           const cascade = collectCascadingDeleteArtifacts({ kind: "property", targetId: pid, flats: state.workspace.flats, renterHistory: state.workspace.renterHistory, bills: state.workspace.bills, expenses: state.workspace.expenses, messages: state.workspace.messages });
@@ -1880,13 +1873,6 @@ document.addEventListener("click", async (e) => {
       saveLocalFallback(STORAGE_KEYS.LOCAL_USERS, state.users);
       state.pendingRolePermissionsModal = null; state.createUserMatchedRecord = null; state.resetCuFormOnRender = true;
       showToast(`${draft.role === "manager" ? "Manager" : "Viewer"} ID ${draft.userId} created in Firebase.`); renderApp();
-    } else if (action === "reset-bg") {
-      openDeleteConfirmModal({ kind: "background_photo", title: "Delete Custom Home Background?", detail: "This will remove the custom background from Firebase and Google Drive and restore the default HD house background.", summaryRows: [{ label: "Current File", value: state.draftBgName || state.backgroundConfig?.fileName || "Custom Background" }] });
-    } else if (action === "save-bg") {
-      const cfg = { imageUrl: state.draftBgUrl || DEFAULT_LUXURY_BG_URL, fileName: state.draftBgName || "custom_bg.jpg", locked: true, updatedAtMs: Date.now(), updatedBy: state.session?.name || "Admin" };
-      state.backgroundConfig = cfg;
-      await saveFirebaseBackground(cfg);
-      showToast("HD Home Background saved to Firebase & applied."); renderApp();
     } else if (action === "ask-del-prop" && state.deletePropId) {
       const prop = state.workspace.properties.find((p) => p.id === state.deletePropId), flatCnt = state.workspace.flats.filter((f) => f.propertyId === state.deletePropId).length;
       openDeleteConfirmModal({ kind: "property", title: "Delete Entire Property?", detail: "This will permanently cascade-delete the selected property, ALL flats inside it, ALL active & past renters, ALL bills/transactions, Unique IDs, Firebase docs, and Google Drive files.", propertyId: state.deletePropId, summaryRows: [{ label: "Property", value: prop?.name || state.deletePropId }, { label: "Included Units", value: `${flatCnt} Flats, All Renters, Bills & Drive Files`, highlight: true }] });
@@ -2309,18 +2295,6 @@ document.addEventListener("change", async (e) => {
   if (el.id === "kh-edit-prop-select") { state.editPropSelectedId = el.value; renderApp(); return; }
   if (el.id === "kh-del-prop-select") { state.deletePropId = el.value; state.confirmDeleteType = null; renderApp(); return; }
   if (el.id === "kh-del-flat-select") { state.deleteFlatId = el.value; state.confirmDeleteType = null; renderApp(); return; }
-  if (el.id === "kh-bg-upload" && el.files?.[0]) {
-    const f = el.files[0]; showToast("Uploading uncompressed Full HD background to Google Drive...");
-    try {
-      const uploaded = await uploadPhotoToGoogleDrive({ file: f, category: "home_background", label: f.name || "HD_Home_Background", skipCompression: true });
-      if (!uploaded.ok) { showToast(uploaded.error || "Failed to upload background photo."); return; }
-      const cfg = { imageUrl: uploaded.directUrl || uploaded.fileUrl, fileName: uploaded.fileName || f.name, locked: true, updatedAtMs: Date.now(), updatedBy: state.session?.name || "Admin" };
-      state.draftBgUrl = cfg.imageUrl; state.draftBgName = cfg.fileName; state.backgroundConfig = cfg;
-      await saveFirebaseBackground(cfg);
-      showToast("Full HD background uploaded & synced globally."); renderApp();
-    } catch (err) { showToast(err instanceof Error ? err.message : "Background upload failed."); }
-    return;
-  }
   const meterUpload = el.getAttribute("data-meter-upload");
   if (meterUpload && el.files?.[0] && state.calcDraft && !isCalcDraftReadOnlyLocked()) {
     const file = el.files[0], flat = state.workspace.flats.find((f) => f.id === state.selectedFlatId);
@@ -3580,10 +3554,9 @@ window.addEventListener("storage", (ev) => {
   }
 });
 
-// Purge any legacy single-cell / localStorage workspace or background cache
+// Purge any legacy single-cell / localStorage workspace cache
 try {
   window.localStorage.removeItem("kirayahub_part_b_workspace_v3");
-  window.localStorage.removeItem(STORAGE_KEYS.LOCAL_BG_CONFIG);
 } catch {}
 
 // Live Firebase Admins listener (shared with Site 1)
@@ -3635,43 +3608,6 @@ subscribeFirebaseAdmins((liveAdmins) => {
   }
 });
 
-// Live Firebase Background listener
-subscribeFirebaseBackground((liveBg) => {
-  const prev = state.backgroundConfig || {};
-  const unchanged =
-    String(prev.imageUrl || "").trim() === String(liveBg.imageUrl || "").trim() &&
-    Number(prev.updatedAtMs || 0) === Number(liveBg.updatedAtMs || 0) &&
-    String(prev.fileName || "") === String(liveBg.fileName || "");
-  if (unchanged) return;
-  state.backgroundConfig = liveBg;
-  state.draftBgUrl = liveBg.imageUrl;
-  state.draftBgName = liveBg.fileName;
-  if (!state.session) {
-    syncPersistentBackground("login");
-  } else {
-    const activeFlat = state.selectedFlatId
-      ? state.workspace.flats.find((f) => f.id === state.selectedFlatId) || null
-      : null;
-    const activeProp = activeFlat
-      ? state.workspace.properties.find((p) => p.id === activeFlat.propertyId) || null
-      : null;
-    syncPersistentBackground(activeFlat && activeProp ? "hidden" : "dashboard");
-    if (
-      (state.settingsOpen && state.settingsTab === "backgroundPhoto") ||
-      (state.profileOpen && state.profileSubPage === "backgroundPhoto")
-    ) {
-      const previewImg = document.querySelector('[data-testid="settings-bg-preview"]');
-      const nextPreviewUrl = buildCacheBustedBgUrl(
-        state.draftBgUrl || state.backgroundConfig.imageUrl || DEFAULT_LUXURY_BG_URL,
-        state.backgroundConfig.updatedAtMs
-      );
-      if (previewImg instanceof HTMLImageElement && previewImg.src !== nextPreviewUrl) {
-        previewImg.src = nextPreviewUrl;
-      }
-    }
-  }
-});
-
 // Start real-time Firebase monitors right away on authenticated pages (non-blocking)
 if (state.session) {
   startSessionMonitors();
@@ -3683,7 +3619,6 @@ const prevUsersJson = JSON.stringify(state.users || []);
 const revalidateTasks = [
   fetchFirebaseUsers(state.users),
   fetchFirebaseLoginLogs(state.loginLogs),
-  fetchFirebaseBackground(state.backgroundConfig),
   fetchAppsScriptWorkspace(),
 ];
 if (bootSess) {
@@ -3694,7 +3629,7 @@ if (bootSess) {
 }
 
 Promise.all(revalidateTasks).then(async (results) => {
-  const [users, logs, bg, wsRes, authReloadRes, remoteActiveToken] = results;
+  const [users, logs, wsRes, authReloadRes, remoteActiveToken] = results;
   let shouldRerender = Boolean(state.initialWorkspaceLoading);
   state.initialWorkspaceLoading = false;
 
@@ -3706,16 +3641,6 @@ Promise.all(revalidateTasks).then(async (results) => {
     }
   }
   state.loginLogs = logs;
-
-  if (bg && (!state.backgroundConfig.updatedAtMs || (bg.updatedAtMs && bg.updatedAtMs >= state.backgroundConfig.updatedAtMs))) {
-    const bgChanged =
-      String(state.backgroundConfig.imageUrl || "") !== String(bg.imageUrl || "") ||
-      Number(state.backgroundConfig.updatedAtMs || 0) !== Number(bg.updatedAtMs || 0);
-    state.backgroundConfig = bg;
-    state.draftBgUrl = bg.imageUrl;
-    state.draftBgName = bg.fileName;
-    if (bgChanged) shouldRerender = true;
-  }
 
   if (wsRes && wsRes.ok) {
     state.lastSheetSyncMs = Date.now();
@@ -3777,9 +3702,8 @@ Promise.all(revalidateTasks).then(async (results) => {
   }
 
   if (checkActiveSessionBlockedAgainstUsers(state.users)) return;
-  if (shouldRerender) {
-    if (!state.session) syncPersistentBackground("login");
-    else renderApp();
+  if (shouldRerender && state.session) {
+    renderApp();
   }
 }).catch((err) => {
   state.initialWorkspaceLoading = false;

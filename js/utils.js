@@ -2416,21 +2416,6 @@ function isDuplicateUserIdInFirebase(accounts, candidateUserId, excludeDocId = "
   });
 }
 
-function buildCacheBustedBgUrl(rawUrl, updatedAtMs) {
-  const base = String(rawUrl || "").trim() || DEFAULT_LUXURY_BG_URL;
-  if (base.startsWith("data:") || base.startsWith("blob:")) return base;
-  let hdUrl = base;
-  const driveId = extractGoogleDriveFileId(base);
-  if (driveId && (base.includes("drive.google.com") || base.includes("lh3.googleusercontent.com"))) {
-    hdUrl = `https://lh3.googleusercontent.com/d/${driveId}=s0`;
-  }
-  const numericTs = Number(updatedAtMs);
-  const ts = Number.isFinite(numericTs) && numericTs > 0 ? Math.floor(numericTs) : BG_FALLBACK_VERSION_TS;
-  const cleaned = hdUrl.replace(/([?&])t=\d+(&?)/g, (_m, p1, p2) => (p1 === "?" && p2 ? "?" : p2 ? p1 : "")).replace(/[?&]$/, "");
-  const sep = cleaned.includes("?") ? "&" : "?";
-  return `${cleaned}${sep}t=${ts}`;
-}
-
 function verifySingleDeviceSessionOnLoad({
   localSession,
   liveUsers,

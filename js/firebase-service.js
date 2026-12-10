@@ -8,7 +8,6 @@
  * ========================================================================== */
 const KH_SESSION_CACHE_KEYS = {
   USERS: "kh_swr_users_v1",
-  BACKGROUND: "kh_swr_bg_v1",
   THEME: "kh_swr_theme_v1",
   NOTIFICATIONS: "kh_swr_notifs_v1",
   MEDIA_GLOBAL: "kh_swr_media_global_v1",
@@ -52,7 +51,6 @@ function khSessionCacheClearAll() {
 function hydrateFirebaseStateFromSessionCache() {
   const status = {
     hasUsers: false,
-    hasBg: false,
     hasTheme: false,
     hasAdminPanel: false,
     hasLandFd: false,
@@ -63,14 +61,6 @@ function hydrateFirebaseStateFromSessionCache() {
   if (Array.isArray(cachedUsers) && cachedUsers.length > 0) {
     state.users = cachedUsers;
     status.hasUsers = true;
-  }
-
-  const cachedBg = khSessionCacheRead(KH_SESSION_CACHE_KEYS.BACKGROUND, null);
-  if (cachedBg && typeof cachedBg === "object" && cachedBg.imageUrl) {
-    state.backgroundConfig = { ...state.backgroundConfig, ...cachedBg };
-    state.draftBgUrl = cachedBg.imageUrl;
-    state.draftBgName = cachedBg.fileName || state.draftBgName;
-    status.hasBg = true;
   }
 
   const cachedTheme = khSessionCacheRead(KH_SESSION_CACHE_KEYS.THEME, null);
@@ -975,91 +965,6 @@ async function appendFirebaseLoginLog() {
 
 async function fetchFirebaseLoginLogs() {
   return purgeFirebaseLoginLogs();
-}
-
-async function fetchFirebaseBackground(fallbackBg) {
-  try {
-    window.localStorage.removeItem(STORAGE_KEYS.LOCAL_BG_CONFIG);
-  } catch {}
-  const db = getFirebaseDb();
-  if (!db) return fallbackBg;
-  try {
-    const snap = await withFastFirestoreTimeout(getDoc(doc(db, FIREBASE_COLLECTIONS.APP_CONFIG, "background")), 1200);
-    if (snap.exists()) {
-      const data = snap.data() || {};
-      const resolvedTs =
-        typeof data.updatedAtMs === "number" && data.updatedAtMs > 0
-          ? Math.floor(data.updatedAtMs)
-          : data.updatedAt && typeof data.updatedAt.toMillis === "function"
-          ? Math.floor(data.updatedAt.toMillis())
-          : BG_FALLBACK_VERSION_TS;
-      const resolvedBg = {
-        imageUrl: typeof data.imageUrl === "string" && data.imageUrl ? data.imageUrl : fallbackBg.imageUrl,
-        fileName: typeof data.fileName === "string" ? data.fileName : fallbackBg.fileName,
-        locked: Boolean(data.locked ?? true),
-        updatedAtMs: resolvedTs,
-        updatedBy: typeof data.updatedBy === "string" ? data.updatedBy : "Admin",
-      };
-      khSessionCacheWrite(KH_SESSION_CACHE_KEYS.BACKGROUND, resolvedBg);
-      return resolvedBg;
-    }
-  } catch {}
-  return fallbackBg;
-}
-
-async function saveFirebaseBackground(config) {
-  try {
-    window.localStorage.removeItem(STORAGE_KEYS.LOCAL_BG_CONFIG);
-  } catch {}
-  if (config && config.imageUrl) {
-    khSessionCacheWrite(KH_SESSION_CACHE_KEYS.BACKGROUND, config);
-  }
-  const db = getFirebaseDb();
-  if (!db) return;
-  try {
-    await withFastFirestoreTimeout(
-      setDoc(doc(db, FIREBASE_COLLECTIONS.APP_CONFIG, "background"), {
-        ...config,
-        updatedAtMs: Number(config.updatedAtMs) > 0 ? Number(config.updatedAtMs) : Date.now(),
-        updatedAt: serverTimestamp(),
-      }),
-      1200
-    );
-  } catch {}
-}
-
-function subscribeFirebaseBackground(onUpdate) {
-  const db = getFirebaseDb();
-  if (!db) return () => {};
-  try {
-    return onSnapshot(
-      doc(db, FIREBASE_COLLECTIONS.APP_CONFIG, "background"),
-      (snap) => {
-        if (!snap.exists()) return;
-        const data = snap.data() || {};
-        if (typeof data.imageUrl === "string" && data.imageUrl.trim()) {
-          const resolvedTs =
-            typeof data.updatedAtMs === "number" && data.updatedAtMs > 0
-              ? Math.floor(data.updatedAtMs)
-              : data.updatedAt && typeof data.updatedAt.toMillis === "function"
-              ? Math.floor(data.updatedAt.toMillis())
-              : BG_FALLBACK_VERSION_TS;
-          const liveBg = {
-            imageUrl: data.imageUrl.trim(),
-            fileName: typeof data.fileName === "string" && data.fileName ? data.fileName : "custom_bg.jpg",
-            locked: Boolean(data.locked ?? true),
-            updatedAtMs: resolvedTs,
-            updatedBy: typeof data.updatedBy === "string" ? data.updatedBy : "Admin",
-          };
-          khSessionCacheWrite(KH_SESSION_CACHE_KEYS.BACKGROUND, liveBg);
-          onUpdate(liveBg);
-        }
-      },
-      () => {}
-    );
-  } catch {
-    return () => {};
-  }
 }
 
 /* ============================================================================

@@ -29,9 +29,6 @@ const MEDIA_DRIVE_CONFIG = {
   directImageBaseUrl: "https://lh3.googleusercontent.com/d/",
 };
 
-const DEFAULT_LUXURY_BG_URL =
-  "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=2400&q=90";
-
 const FIREBASE_COLLECTIONS = {
   PRIMARY_USERS: "admins",
   FALLBACK_USERS: "users",
@@ -62,7 +59,6 @@ const STORAGE_KEYS = {
   LOCAL_USERS: "kirayahub_part_a_users_cache_v3",
   DELETED_USER_RECORDS: "kirayahub_deleted_user_records_v1",
   LOCAL_LOGIN_LOGS: "kirayahub_part_a_login_logs_v3",
-  LOCAL_BG_CONFIG: "kirayahub_part_a_bg_config_v2",
   RENT_SCHEDULES: "kirayahub_rent_schedules_v1",
   FLAT_RATES: "kirayahub_flat_rates_v1",
   LOCAL_CHAT_ROOMS: "kirayahub_private_chat_rooms_cache_v1",
@@ -385,8 +381,6 @@ const MEDIA_MONTH_NAMES = [
   "December",
 ];
 
-const BG_FALLBACK_VERSION_TS = Date.now();
-
 function loadLocalFallback(key, fallback) {
   try {
     const raw = window.localStorage.getItem(key);
@@ -529,13 +523,6 @@ const state = {
   sessionReady: false,
   users: loadLocalFallback(STORAGE_KEYS.LOCAL_USERS, []),
   loginLogs: loadLocalFallback(STORAGE_KEYS.LOCAL_LOGIN_LOGS, []),
-  backgroundConfig: {
-    imageUrl: DEFAULT_LUXURY_BG_URL,
-    fileName: "luxury_modern_house_hd.jpg",
-    locked: true,
-    updatedAtMs: 0,
-    updatedBy: "Admin",
-  },
   workspace: initialWorkspaceCache ? { ...EMPTY_WORKSPACE, ...initialWorkspaceCache } : { ...EMPTY_WORKSPACE },
   lastSheetSyncMs: 0,
   sheetsSyncInFlight: false,
@@ -583,8 +570,6 @@ const state = {
   confirmDeleteBill: null,
   confirmDeleteAction: null,
   accountBlockedModal: null,
-  draftBgUrl: "",
-  draftBgName: "",
   settingsTabsScrollLeft: 0,
   adminPanelTabsScrollLeft: 0,
   calcDraft: null,

@@ -17,10 +17,6 @@ const KIRAYAHUB_DESKTOP_NAV_ITEMS = [
   ...KIRAYAHUB_NAV_ITEMS.filter((i) => i.key !== "home"),
 ].filter(Boolean);
 
-let khAppliedBgUrl = "";
-let khPendingBgUrl = "";
-let khBgLoadSeq = 0;
-
 const khActiveButtonLoaders = new Map();
 const KH_SPINNER_SVG = `<svg class="kh-btn-spinner" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="3" opacity="0.28"></circle><path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="3" stroke-linecap="round"></path></svg>`;
 
@@ -42,7 +38,6 @@ const KH_ASYNC_CLICK_ACTIONS = new Set([
   "sync-drive-now",
   "save-edit-user",
   "confirm-role-permissions-create",
-  "save-bg",
   "confirm-del-prop",
   "confirm-del-flat",
   "wa-send-image",
@@ -220,45 +215,6 @@ function renderToast() {
       <span>${esc(state.toast)}</span>
     </div>`;
   refreshIcons();
-}
-
-function syncPersistentBackground(mode) {
-  const bgEl = document.getElementById("kh-dashboard-bg");
-  if (!bgEl) return;
-  if (mode === "hidden") {
-    if (bgEl.style.display !== "none") bgEl.style.display = "none";
-    return;
-  }
-  if (bgEl.style.display !== "block") bgEl.style.display = "block";
-  const targetTestId = mode === "login" ? "login-background-image" : "dashboard-background-image";
-  if (bgEl.getAttribute("data-testid") !== targetTestId) {
-    bgEl.setAttribute("data-testid", targetTestId);
-  }
-  const rawBgUrl = state.backgroundConfig.imageUrl || DEFAULT_LUXURY_BG_URL;
-  const nextUrl = buildCacheBustedBgUrl(rawBgUrl, state.backgroundConfig.updatedAtMs);
-  if (!nextUrl || nextUrl === khAppliedBgUrl || nextUrl === khPendingBgUrl) return;
-  const safeCssUrl = `url("${nextUrl.replace(/"/g, '\\"')}")`;
-  if (!khAppliedBgUrl) {
-    khAppliedBgUrl = nextUrl;
-    bgEl.style.backgroundImage = safeCssUrl;
-    return;
-  }
-  const seq = ++khBgLoadSeq;
-  khPendingBgUrl = nextUrl;
-  const preload = new Image();
-  preload.onload = () => {
-    if (seq !== khBgLoadSeq) return;
-    khPendingBgUrl = "";
-    khAppliedBgUrl = nextUrl;
-    bgEl.style.backgroundImage = safeCssUrl;
-  };
-  preload.onerror = () => {
-    if (seq !== khBgLoadSeq) return;
-    khPendingBgUrl = "";
-    khAppliedBgUrl = nextUrl;
-    bgEl.style.backgroundImage = safeCssUrl;
-  };
-  preload.src = nextUrl;
 }
 
 function resolveActiveNavKeyForPage() {
@@ -1808,7 +1764,6 @@ function renderApp() {
   if (page === "login" || !state.session) {
     if (typeof window.renderLoginViewHtml === "function") {
       document.body.style.backgroundColor = "#020617";
-      syncPersistentBackground("login");
       root.innerHTML = `${window.renderLoginViewHtml()}<div id="kh-toast-host"></div>`;
       renderToast();
       refreshIcons();
@@ -1817,7 +1772,6 @@ function renderApp() {
     }
     if (state.loginVerifying || state.pendingBootSession) {
       document.body.style.backgroundColor = isDark ? "#020617" : "#f8fafc";
-      syncPersistentBackground("hidden");
       root.innerHTML = `<div class="kh-app-shell min-h-screen w-full ${isDark ? "bg-slate-950 text-white" : "bg-slate-50 text-slate-900"}" data-theme="${resolvedTheme}">${renderInitialBootSkeleton(page, isDark)}<div id="kh-toast-host"></div></div>`;
       refreshIcons();
     }
@@ -1863,9 +1817,7 @@ function renderApp() {
       ? prevPanelBodyEl.scrollTop
       : 0;
 
-  document.body.style.backgroundColor =
-    isFlatFullScreen || inlineViewMode ? (resolvedTheme === "light" ? "#ffffff" : "#020617") : "#020617";
-  syncPersistentBackground(isFlatFullScreen || inlineViewMode ? "hidden" : "dashboard");
+  document.body.style.backgroundColor = resolvedTheme === "light" ? "#ffffff" : "#020617";
 
   const prevApTabsBar = document.getElementById("kh-admin-panel-tabs-bar");
   if (prevApTabsBar) state.adminPanelTabsScrollLeft = prevApTabsBar.scrollLeft;
@@ -1888,7 +1840,7 @@ function renderApp() {
   const extraPageModalsHtml = typeof window.renderPageExtraModals === "function" ? window.renderPageExtraModals() : "";
 
   root.innerHTML = `
-    <div class="kh-app-shell relative min-h-screen w-full ${inlineViewMode ? "kh-inline-view-shell" : ""} ${isFlatFullScreen ? "kh-flat-shell" : ""} overflow-x-clip ${isFlatFullScreen || inlineViewMode ? (resolvedTheme === "light" ? "theme-light bg-white text-slate-900" : "theme-dark bg-slate-950 text-white") : (resolvedTheme === "light" ? "theme-light text-slate-900" : "theme-dark text-white")}" data-theme="${resolvedTheme}" data-theme-preference="${state.activeTheme}"${isHardLocked ? ' data-hard-locked="true"' : ""}>
+    <div class="kh-app-shell relative min-h-screen w-full ${inlineViewMode ? "kh-inline-view-shell" : ""} ${isFlatFullScreen ? "kh-flat-shell" : ""} overflow-x-clip ${resolvedTheme === "light" ? "theme-light bg-white text-slate-900" : "theme-dark bg-slate-950 text-white"}" data-theme="${resolvedTheme}" data-theme-preference="${state.activeTheme}"${isHardLocked ? ' data-hard-locked="true"' : ""}>
       ${isFlatFullScreen ? "" : renderTopHeader(pnl)}
       <main id="kh-main-content" ${inlineViewMode ? `data-inline-view-mode="${inlineViewMode}" data-inline-view-key="${esc(inlineViewKey)}"` : ""} class="${isFlatFullScreen ? `w-full max-w-none min-h-screen p-0 m-0 ${resolvedTheme === "light" ? "bg-white text-slate-900" : "bg-slate-950 text-white"}` : inlineViewMode ? "kh-dashboard-main-pad kh-inline-bounded-main w-full max-w-none" : "kh-dashboard-main-pad mx-auto max-w-[1440px] px-4 sm:px-6 pt-5 pb-28"} ${isHardLocked ? "pointer-events-none select-none" : ""}">${mainHtml}</main>
       ${isFlatFullScreen ? "" : renderMobileBottomNav()}
