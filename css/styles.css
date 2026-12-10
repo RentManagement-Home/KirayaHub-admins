@@ -2973,3 +2973,260 @@ COMPREHENSIVE WHITE MODE (LIGHT THEME) — Dynamic Contrast & Surface System
   box-shadow: none !important;
 }
 
+/* ============================================================================
+22. INTERACTIVE ANALYTICS GRAPH TAB — CLEAN EXECUTIVE DESIGN & YEAR FILTER
+============================================================================ */
+.kh-graph-dot-rent,
+.kh-graph-dot-billed {
+  background-color: #2563eb;
+}
+.kh-graph-dot-elec,
+.kh-graph-dot-elecUnits {
+  background-color: #eab308;
+}
+.kh-graph-dot-png,
+.kh-graph-dot-pngUnits {
+  background-color: #f97316;
+}
+.kh-graph-dot-water,
+.kh-graph-dot-waterUnits {
+  background-color: #0ea5e9;
+}
+.kh-graph-dot-paid {
+  background-color: #10b981;
+}
+
+/* Dark Theme */
+.kh-app-shell[data-theme="dark"] .kh-flat-fullscreen-page .kh-graph-card {
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.9) 0%, rgba(9, 14, 28, 0.95) 100%) !important;
+  border-color: rgba(148, 163, 184, 0.22) !important;
+  box-shadow: 0 20px 44px -26px rgba(2, 6, 23, 0.88) !important;
+}
+.kh-app-shell[data-theme="dark"] .kh-flat-fullscreen-page .kh-graph-year-select {
+  background-color: rgba(2, 6, 23, 0.78) !important;
+  border-color: rgba(148, 163, 184, 0.26) !important;
+  color: #f8fafc !important;
+}
+.kh-app-shell[data-theme="dark"] .kh-flat-fullscreen-page .kh-graph-year-select:focus {
+  border-color: #38bdf8 !important;
+  outline: none !important;
+}
+.kh-app-shell[data-theme="dark"] .kh-flat-fullscreen-page .kh-graph-mode-bar {
+  background-color: rgba(2, 6, 23, 0.72) !important;
+  border-color: rgba(148, 163, 184, 0.22) !important;
+}
+.kh-app-shell[data-theme="dark"] .kh-flat-fullscreen-page .kh-graph-mode-btn {
+  color: #cbd5e1 !important;
+}
+.kh-app-shell[data-theme="dark"] .kh-flat-fullscreen-page .kh-graph-mode-btn:hover {
+  color: #ffffff !important;
+  background-color: rgba(255, 255, 255, 0.06) !important;
+}
+.kh-app-shell[data-theme="dark"] .kh-flat-fullscreen-page .kh-graph-mode-btn.is-active {
+  background-color: #007BFF !important;
+  color: #ffffff !important;
+  box-shadow: 0 2px 8px rgba(0, 123, 255, 0.35) !important;
+}
+.kh-app-shell[data-theme="dark"] .kh-flat-fullscreen-page .kh-graph-summary-bar {
+  background-color: rgba(2, 6, 23, 0.42) !important;
+  border-color: rgba(148, 163, 184, 0.16) !important;
+}
+.kh-app-shell[data-theme="dark"] .kh-flat-fullscreen-page .kh-graph-summary-cell {
+  border-color: rgba(148, 163, 184, 0.14) !important;
+}
+.kh-app-shell[data-theme="dark"] .kh-flat-fullscreen-page .kh-graph-kpi-label,
+.kh-app-shell[data-theme="dark"] .kh-flat-fullscreen-page .kh-graph-kpi-sub {
+  color: #94a3b8 !important;
+}
+.kh-app-shell[data-theme="dark"] .kh-flat-fullscreen-page .kh-graph-kpi-val.is-billed {
+  color: #f8fafc !important;
+}
+.kh-app-shell[data-theme="dark"] .kh-flat-fullscreen-page .kh-graph-kpi-val.is-paid {
+  color: #34d399 !important;
+}
+.kh-app-shell[data-theme="dark"] .kh-flat-fullscreen-page .kh-graph-kpi-val.is-util {
+  color: #fbbf24 !important;
+}
+.kh-app-shell[data-theme="dark"] .kh-flat-fullscreen-page .kh-graph-kpi-val.is-avg {
+  color: #38bdf8 !important;
+}
+.kh-app-shell[data-theme="dark"] .kh-flat-fullscreen-page .kh-graph-gridline {
+  stroke: rgba(148, 163, 184, 0.15) !important;
+}
+.kh-app-shell[data-theme="dark"] .kh-flat-fullscreen-page .kh-graph-axisline {
+  stroke: rgba(148, 163, 184, 0.36) !important;
+}
+.kh-app-shell[data-theme="dark"] .kh-flat-fullscreen-page .kh-graph-tick-label {
+  fill: #94a3b8 !important;
+}
+.kh-app-shell[data-theme="dark"] .kh-flat-fullscreen-page .kh-graph-month-label {
+  fill: #94a3b8 !important;
+}
+.kh-app-shell[data-theme="dark"] .kh-flat-fullscreen-page .kh-graph-month-label.is-selected {
+  fill: #ffffff !important;
+}
+.kh-app-shell[data-theme="dark"] .kh-flat-fullscreen-page .kh-graph-bar-val {
+  fill: #e2e8f0 !important;
+}
+.kh-app-shell[data-theme="dark"] .kh-flat-fullscreen-page .kh-graph-sel-bg {
+  fill: rgba(56, 189, 248, 0.09) !important;
+  stroke: rgba(56, 189, 248, 0.34) !important;
+}
+.kh-app-shell[data-theme="dark"] .kh-flat-fullscreen-page .kh-graph-stage-divider {
+  border-color: rgba(148, 163, 184, 0.14) !important;
+}
+.kh-app-shell[data-theme="dark"] .kh-flat-fullscreen-page .kh-graph-detail-card {
+  background-color: rgba(2, 6, 23, 0.48) !important;
+  border-color: rgba(148, 163, 184, 0.18) !important;
+}
+.kh-app-shell[data-theme="dark"] .kh-flat-fullscreen-page .kh-graph-detail-cell {
+  border-color: rgba(148, 163, 184, 0.14) !important;
+}
+.kh-app-shell[data-theme="dark"] .kh-flat-fullscreen-page .kh-graph-nav-btn {
+  background-color: rgba(30, 41, 59, 0.82) !important;
+  border-color: rgba(148, 163, 184, 0.24) !important;
+  color: #e2e8f0 !important;
+}
+.kh-app-shell[data-theme="dark"] .kh-flat-fullscreen-page .kh-graph-nav-btn:hover:not(:disabled) {
+  background-color: rgba(51, 65, 85, 0.95) !important;
+  border-color: rgba(56, 189, 248, 0.45) !important;
+  color: #ffffff !important;
+}
+.kh-app-shell[data-theme="dark"] .kh-flat-fullscreen-page .kh-graph-nav-btn:disabled {
+  opacity: 0.35 !important;
+  cursor: not-allowed !important;
+}
+.kh-app-shell[data-theme="dark"] .kh-flat-fullscreen-page .kh-graph-status-pill.is-paid {
+  background-color: rgba(16, 185, 129, 0.16) !important;
+  border-color: rgba(52, 211, 153, 0.38) !important;
+  color: #6ee7b7 !important;
+}
+.kh-app-shell[data-theme="dark"] .kh-flat-fullscreen-page .kh-graph-status-pill.is-due {
+  background-color: rgba(244, 63, 94, 0.16) !important;
+  border-color: rgba(251, 113, 133, 0.4) !important;
+  color: #fda4af !important;
+}
+.kh-app-shell[data-theme="dark"] .kh-flat-fullscreen-page .kh-graph-status-pill.is-advance {
+  background-color: rgba(14, 165, 233, 0.16) !important;
+  border-color: rgba(56, 189, 248, 0.38) !important;
+  color: #7dd3fc !important;
+}
+
+/* Light Theme */
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .kh-graph-card {
+  background: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  box-shadow: 0 14px 32px -20px rgba(15, 23, 42, 0.14) !important;
+}
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .kh-graph-year-select {
+  background-color: #f8fafc !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+}
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .kh-graph-mode-bar {
+  background-color: #f1f5f9 !important;
+  border-color: #cbd5e1 !important;
+}
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .kh-graph-mode-btn {
+  color: #475569 !important;
+}
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .kh-graph-mode-btn:hover {
+  color: #0f172a !important;
+  background-color: rgba(15, 23, 42, 0.05) !important;
+}
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .kh-graph-mode-btn.is-active {
+  background-color: #007BFF !important;
+  color: #ffffff !important;
+  box-shadow: 0 2px 6px rgba(0, 123, 255, 0.24) !important;
+}
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .kh-graph-summary-bar {
+  background-color: #f8fafc !important;
+  border-color: #e2e8f0 !important;
+}
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .kh-graph-summary-cell {
+  border-color: #e2e8f0 !important;
+}
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .kh-graph-kpi-label,
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .kh-graph-kpi-sub {
+  color: #64748b !important;
+}
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .kh-graph-kpi-val.is-billed {
+  color: #0f172a !important;
+}
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .kh-graph-kpi-val.is-paid {
+  color: #15803d !important;
+}
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .kh-graph-kpi-val.is-util {
+  color: #b45309 !important;
+}
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .kh-graph-kpi-val.is-avg {
+  color: #0369a1 !important;
+}
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .kh-graph-gridline {
+  stroke: rgba(15, 23, 42, 0.09) !important;
+}
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .kh-graph-axisline {
+  stroke: rgba(15, 23, 42, 0.24) !important;
+}
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .kh-graph-tick-label {
+  fill: #64748b !important;
+}
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .kh-graph-month-label {
+  fill: #475569 !important;
+}
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .kh-graph-month-label.is-selected {
+  fill: #0f172a !important;
+}
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .kh-graph-bar-val {
+  fill: #0f172a !important;
+}
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .kh-graph-sel-bg {
+  fill: rgba(37, 99, 235, 0.07) !important;
+  stroke: rgba(37, 99, 235, 0.25) !important;
+}
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .kh-graph-stage-divider {
+  border-color: #e2e8f0 !important;
+}
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .kh-graph-detail-card {
+  background-color: #f8fafc !important;
+  border-color: #e2e8f0 !important;
+}
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .kh-graph-detail-cell {
+  border-color: #e2e8f0 !important;
+}
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .kh-graph-nav-btn {
+  background-color: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  color: #334155 !important;
+}
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .kh-graph-nav-btn:hover:not(:disabled) {
+  background-color: #eff6ff !important;
+  border-color: #60a5fa !important;
+  color: #1d4ed8 !important;
+}
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .kh-graph-nav-btn:disabled {
+  opacity: 0.4 !important;
+  cursor: not-allowed !important;
+}
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .kh-graph-status-pill.is-paid {
+  background-color: #dcfce7 !important;
+  border-color: #86efac !important;
+  color: #166534 !important;
+}
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .kh-graph-status-pill.is-due {
+  background-color: #ffe4e6 !important;
+  border-color: #fda4af !important;
+  color: #9f1239 !important;
+}
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .kh-graph-status-pill.is-advance {
+  background-color: #e0f2fe !important;
+  border-color: #7dd3fc !important;
+  color: #075985 !important;
+}
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .text-orange-300 {
+  color: #c2410c !important;
+}
+
+
+
+

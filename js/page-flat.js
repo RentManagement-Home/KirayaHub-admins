@@ -2507,115 +2507,352 @@ function renderTabRenterHistory(property, flat) {
 }
 
 function renderTabGraph(flatBills) {
-  const sorted = [...flatBills].sort((a, b) =>
-    String(a.billingMonthKey).localeCompare(String(b.billingMonthKey))
+  const model = buildFlatGraphChartModel(
+    flatBills,
+    state.graphMode,
+    state.graphSelectedId,
+    state.graphYear
   );
-  if (sorted.length === 0) {
-    return `<div class="rounded-2xl border border-white/20 bg-slate-950/65 backdrop-blur-xl p-10 text-center text-slate-300" data-testid="tab-graph">No billing records yet to render interactive analytics.</div>`;
+  const {
+    mode,
+    selectedYear,
+    availableYears,
+    series,
+    points,
+    scale,
+    selectedBill,
+    selectedIndex,
+    prevBillId,
+    nextBillId,
+    summary,
+  } = model;
+
+  if (points.length === 0) {
+    return `
+      <div class="kh-graph-card rounded-2xl border p-10 text-center space-y-2" data-testid="tab-graph">
+        <div class="mx-auto flex h-10 w-10 items-center justify-center rounded-xl border border-sky-400/30 bg-sky-500/15 text-sky-400">
+          ${iconHtml("bar-chart-3", "h-5 w-5")}
+        </div>
+        <h3 class="text-base font-bold text-white">No Analytics Data Yet</h3>
+        <p class="text-xs text-slate-400">Create and save a monthly bill in Calculation to inspect rent, utility spend, and meter trends.</p>
+      </div>`;
   }
-  const selected = sorted.find((b) => b.id === state.graphSelectedId) || sorted[sorted.length - 1];
-  const maxVal = Math.max(
-    1000,
-    ...sorted.map((b) =>
-      state.graphMode === "units"
-        ? Math.max(b.electricity?.units || 0, b.pngGas?.units || 0, b.water?.units || 0, 10)
-        : Math.max(b.grandTotalBilled || 0, b.totalAmountPaid || 0)
-    )
-  );
-  const chartHeight = 250;
-  const chartWidth = Math.max(560, sorted.length * 140);
-  const padLeft = 58;
-  const padBottom = 42;
-  const padTop = 24;
+
+  const isUnitsMode = mode === "units";
+  const isBreakdownMode = mode === "breakdown";
+  const maxVal = scale.maxVal;
+  const chartHeight = 202;
+  const chartWidth = Math.max(760, points.length * (isBreakdownMode ? 120 : 155));
+  const padLeft = 64;
+  const padRight = 20;
+  const padTop = 22;
+  const padBottom = 34;
+  const plotWidth = chartWidth - padLeft - padRight;
   const plotHeight = chartHeight - padTop - padBottom;
-  const colWidth = (chartWidth - padLeft - 24) / sorted.length;
-  const barsSvg = sorted
-    .map((b, idx) => {
-      const xBase = padLeft + idx * colWidth + colWidth * 0.14;
-      const groupW = colWidth * 0.72;
-      const isSel = selected?.id === b.id;
-      const shortMonth = String(b.billingMonth || "").replace(" 20", " '");
-      let inner = "";
-      if (state.graphMode === "breakdown") {
-        const items = [
-          { val: b.baseRent || 0, color: "#007BFF" },
-          { val: b.electricity?.charge || 0, color: "#FFC107" },
-          { val: b.pngGas?.charge || 0, color: "#fb923c" },
-          { val: b.water?.charge || 0, color: "#38bdf8" },
-        ];
-        const bw = Math.max(10, groupW / 4 - 4);
-        inner = items
-          .map((it, i) => {
-            const h = Math.max(2, (it.val / maxVal) * plotHeight);
-            const y = padTop + plotHeight - h;
-            return `<rect x="${xBase + i * (bw + 4)}" y="${y}" width="${bw}" height="${h}" rx="4" fill="${it.color}" opacity="${isSel ? 1 : 0.82}" />`;
-          })
-          .join("");
-      } else if (state.graphMode === "collection") {
-        const bw = Math.max(18, groupW / 2 - 6);
-        const h1 = Math.max(2, ((b.grandTotalBilled || 0) / maxVal) * plotHeight);
-        const h2 = Math.max(2, ((b.totalAmountPaid || 0) / maxVal) * plotHeight);
-        inner = `
-          <rect x="${xBase}" y="${padTop + plotHeight - h1}" width="${bw}" height="${h1}" rx="5" fill="#007BFF" />
-          <rect x="${xBase + bw + 6}" y="${padTop + plotHeight - h2}" width="${bw}" height="${h2}" rx="5" fill="#10b981" />`;
-      } else {
-        const items = [
-          { val: b.electricity?.units || 0, color: "#FFC107" },
-          { val: b.pngGas?.units || 0, color: "#fb923c" },
-          { val: b.water?.units || 0, color: "#38bdf8" },
-        ];
-        const bw = Math.max(14, groupW / 3 - 5);
-        inner = items
-          .map((it, i) => {
-            const h = Math.max(2, (it.val / maxVal) * plotHeight);
-            const y = padTop + plotHeight - h;
-            return `<rect x="${xBase + i * (bw + 5)}" y="${y}" width="${bw}" height="${h}" rx="4" fill="${it.color}" />`;
-          })
-          .join("");
-      }
+  const colWidth = plotWidth / points.length;
+  const maxGroupW = isBreakdownMode ? 54 : mode === "collection" ? 96 : 126;
+
+  const uniqueRentersCount = new Set(points.map((pt) => pt.renterName).filter(Boolean)).size;
+
+  const defsSvg = `
+    <defs>
+      ${series
+        .map(
+          (ser) => `
+        <linearGradient id="kh-graph-grad-${esc(ser.key)}" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="${ser.color}" stop-opacity="1" />
+          <stop offset="100%" stop-color="${ser.color}" stop-opacity="0.78" />
+        </linearGradient>`
+        )
+        .join("")}
+    </defs>`;
+
+  const gridAndTicksSvg = scale.ticks
+    .map((tickVal, idx) => {
+      const ratio = maxVal > 0 ? tickVal / maxVal : 0;
+      const y = Math.round((padTop + plotHeight * (1 - ratio)) * 10) / 10;
+      const isBaseline = idx === 0;
+      const tickLabel = isUnitsMode
+        ? `${formatCompactChartValue(tickVal, true)} u`
+        : formatCompactChartValue(tickVal, false);
       return `
-        <g data-graph-bill="${esc(b.id)}" style="cursor:pointer">
-          ${isSel ? `<rect x="${xBase - 6}" y="${padTop}" width="${groupW + 12}" height="${plotHeight}" rx="10" fill="rgba(56,189,248,0.08)" />` : ""}
-          ${inner}
-          <text x="${xBase + groupW / 2}" y="${chartHeight - 14}" text-anchor="middle" fill="${isSel ? "#ffffff" : "#cbd5e1"}" font-size="11" font-weight="${isSel ? 700 : 500}">${esc(shortMonth)}</text>
+        <g>
+          <line x1="${padLeft}" y1="${y}" x2="${chartWidth - padRight}" y2="${y}" class="${isBaseline ? "kh-graph-axisline" : "kh-graph-gridline"}" stroke-width="${isBaseline ? 1.5 : 1}" ${isBaseline ? "" : 'stroke-dasharray="4 4"'} />
+          <text x="${padLeft - 10}" y="${y + 4}" text-anchor="end" class="kh-graph-tick-label" font-size="11" font-family="JetBrains Mono, monospace">${esc(tickLabel)}</text>
         </g>`;
     })
     .join("");
+
+  const barsSvg = points
+    .map((pt, idx) => {
+      const colLeft = padLeft + idx * colWidth;
+      const colCenter = colLeft + colWidth / 2;
+      const isSel = selectedBill?.id === pt.id;
+      let barsHtml = "";
+      let selWidthNeeded = 64;
+
+      if (isBreakdownMode) {
+        const bw = Math.min(maxGroupW, Math.max(30, colWidth * 0.48));
+        const bx = colCenter - bw / 2;
+        selWidthNeeded = bw + 24;
+        const positiveSegs = series
+          .map((ser, i) => ({ ser, val: Math.max(0, Number(pt.values[i]) || 0) }))
+          .filter((item) => item.val > 0);
+        const segGap = positiveSegs.length > 1 ? 1.5 : 0;
+        const totalGap = segGap * Math.max(0, positiveSegs.length - 1);
+        const rawTotalH = pt.stackTotal > 0 ? Math.max(6, (pt.stackTotal / maxVal) * plotHeight) : 0;
+        const usableH = Math.max(0, rawTotalH - totalGap);
+        const minSegH = 3.5;
+        let rawHeights = positiveSegs.map((s) => (pt.stackTotal > 0 ? (s.val / pt.stackTotal) * usableH : 0));
+        if (usableH > positiveSegs.length * minSegH) {
+          let deficit = 0;
+          let surplusTotal = 0;
+          rawHeights = rawHeights.map((h) => {
+            if (h > 0 && h < minSegH) {
+              deficit += minSegH - h;
+              return minSegH;
+            }
+            if (h > minSegH) surplusTotal += h - minSegH;
+            return h;
+          });
+          if (deficit > 0 && surplusTotal > 0) {
+            rawHeights = rawHeights.map((h) =>
+              h > minSegH ? h - deficit * ((h - minSegH) / surplusTotal) : h
+            );
+          }
+        }
+
+        let cursorY = padTop + plotHeight;
+        const segRects = positiveSegs
+          .map((item, sIdx) => {
+            const segH = Math.max(2, rawHeights[sIdx] || 0);
+            const y = cursorY - segH;
+            cursorY = y - segGap;
+            const isTop = sIdx === positiveSegs.length - 1;
+            return `<rect x="${bx.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${segH.toFixed(1)}" rx="${isTop ? 5 : 2}" fill="url(#kh-graph-grad-${esc(item.ser.key)})" opacity="${isSel ? 1 : 0.88}" />`;
+          })
+          .join("");
+
+        const topY = Math.max(13, cursorY + segGap - 6);
+        const totalLabel = formatCompactChartValue(pt.stackTotal, false);
+        barsHtml = `
+          ${segRects}
+          <text x="${colCenter.toFixed(1)}" y="${topY.toFixed(1)}" text-anchor="middle" class="kh-graph-bar-val" font-size="11" font-weight="700" font-family="JetBrains Mono, monospace">${esc(totalLabel)}</text>`;
+      } else {
+        const groupW = Math.min(maxGroupW, colWidth * 0.68);
+        const count = series.length;
+        const gap = count >= 3 ? 6 : 8;
+        const bw = Math.max(14, (groupW - gap * (count - 1)) / count);
+        const totalBarsW = count * bw + (count - 1) * gap;
+        const startX = colCenter - totalBarsW / 2;
+        selWidthNeeded = totalBarsW + 20;
+
+        barsHtml = series
+          .map((ser, i) => {
+            const val = pt.values[i] || 0;
+            const barH = val > 0 ? Math.max(4, (val / maxVal) * plotHeight) : 0;
+            const bx = startX + i * (bw + gap);
+            const by = padTop + plotHeight - barH;
+            const valLabel = val > 0 ? formatCompactChartValue(val, isUnitsMode) : "0";
+            const valY = Math.max(13, by - 6);
+            return `
+              <rect x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${bw.toFixed(1)}" height="${barH.toFixed(1)}" rx="4" fill="url(#kh-graph-grad-${esc(ser.key)})" opacity="${isSel ? 1 : 0.86}" />
+              <text x="${(bx + bw / 2).toFixed(1)}" y="${valY.toFixed(1)}" text-anchor="middle" class="kh-graph-bar-val" font-size="10.5" font-weight="700" font-family="JetBrains Mono, monospace">${esc(valLabel)}</text>`;
+          })
+          .join("");
+      }
+
+      const selW = Math.min(colWidth - 4, Math.max(56, selWidthNeeded));
+      const selX = Math.max(padLeft + 2, colCenter - selW / 2);
+
+      return `
+        <g data-graph-bill="${esc(pt.id)}" data-testid="graph-col-${esc(pt.id)}" class="cursor-pointer">
+          <rect x="${colLeft.toFixed(1)}" y="${padTop}" width="${colWidth.toFixed(1)}" height="${plotHeight + padBottom}" fill="transparent" />
+          ${isSel ? `<rect x="${selX.toFixed(1)}" y="${padTop - 8}" width="${selW.toFixed(1)}" height="${plotHeight + 8}" rx="10" class="kh-graph-sel-bg" stroke-width="1" />` : ""}
+          ${barsHtml}
+          <text x="${colCenter.toFixed(1)}" y="${chartHeight - 16}" text-anchor="middle" class="kh-graph-month-label ${isSel ? "is-selected" : ""}" font-size="12" font-weight="${isSel ? 700 : 500}">${esc(pt.shortLabel)}</text>
+          ${
+            uniqueRentersCount > 1 && pt.renterName
+              ? `<text x="${colCenter.toFixed(1)}" y="${chartHeight - 4}" text-anchor="middle" class="kh-graph-tick-label" font-size="9.5">${esc(pt.renterName.slice(0, 15))}</text>`
+              : ""
+          }
+        </g>`;
+    })
+    .join("");
+
+  const kpiStripHtml = `
+    <div class="kh-graph-summary-bar grid grid-cols-2 lg:grid-cols-4 rounded-xl border overflow-hidden" data-testid="graph-kpi-strip">
+      <div class="kh-graph-summary-cell px-4 py-2 border-b lg:border-b-0 border-r">
+        <div class="kh-graph-kpi-label text-[10px] font-semibold uppercase tracking-wider">Total Billed</div>
+        <div class="kh-graph-kpi-val is-billed mt-0.5 text-base sm:text-lg font-bold font-mono tracking-tight">₹${formatINR(summary.totalBilled)}</div>
+        <div class="kh-graph-kpi-sub text-[11px]">${summary.monthCount} ${summary.monthCount === 1 ? "billing cycle" : "billing cycles"}</div>
+      </div>
+      <div class="kh-graph-summary-cell px-4 py-2 border-b lg:border-b-0 lg:border-r">
+        <div class="kh-graph-kpi-label text-[10px] font-semibold uppercase tracking-wider">Collected</div>
+        <div class="kh-graph-kpi-val is-paid mt-0.5 text-base sm:text-lg font-bold font-mono tracking-tight">₹${formatINR(summary.totalPaid)}</div>
+        <div class="kh-graph-kpi-sub text-[11px]">${summary.collectionRate}% collection rate</div>
+      </div>
+      <div class="kh-graph-summary-cell px-4 py-2 border-r">
+        <div class="kh-graph-kpi-label text-[10px] font-semibold uppercase tracking-wider">Utility Spend</div>
+        <div class="kh-graph-kpi-val is-util mt-0.5 text-base sm:text-lg font-bold font-mono tracking-tight">₹${formatINR(summary.totalUtilities)}</div>
+        <div class="kh-graph-kpi-sub text-[11px]">Elec · PNG · Water</div>
+      </div>
+      <div class="kh-graph-summary-cell px-4 py-2">
+        <div class="kh-graph-kpi-label text-[10px] font-semibold uppercase tracking-wider">Avg / Month</div>
+        <div class="kh-graph-kpi-val is-avg mt-0.5 text-base sm:text-lg font-bold font-mono tracking-tight">₹${formatINR(summary.avgBilled)}</div>
+        <div class="kh-graph-kpi-sub text-[11px]">Rent + Utilities avg</div>
+      </div>
+    </div>`;
+
+  const legendHtml = `
+    <div class="kh-graph-stage-divider flex flex-wrap items-center justify-between gap-2 border-t pt-2 text-xs" data-testid="graph-legend">
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+        ${series
+          .map(
+            (ser) => `
+            <span class="inline-flex items-center gap-1.5 text-slate-200 font-medium">
+              <span class="h-2.5 w-2.5 rounded-sm shrink-0 kh-graph-dot-${esc(ser.key)}"></span>
+              <span>${esc(ser.label)}</span>
+            </span>`
+          )
+          .join("")}
+      </div>
+      <span class="text-[11px] text-slate-400">Click any month column to inspect</span>
+    </div>`;
+
+  const formatMeterRange = (util) => {
+    if (!util) return "";
+    const p = util.prevReading;
+    const c = util.currentReading;
+    if (p === undefined || p === null || p === "" || c === undefined || c === null || c === "") {
+      return "";
+    }
+    return `${formatCompactChartValue(Number(p) || 0, true)} → ${formatCompactChartValue(Number(c) || 0, true)}`;
+  };
+
+  const sel = selectedBill;
+  const selStatus = sel ? String(sel.status || (Number(sel.closingBalance) > 0 ? "Due" : "Paid")) : "";
+  const selClosing = sel ? Number(sel.closingBalance) || 0 : 0;
+  const selStatusStateClass = selClosing > 0 ? "is-due" : selClosing < 0 ? "is-advance" : "is-paid";
+  const selStatusText =
+    selClosing > 0
+      ? `Due ₹${formatINR(selClosing)}`
+      : selClosing < 0
+      ? `Advance ₹${formatINR(Math.abs(selClosing))}`
+      : selStatus || "Paid";
+
+  const elecRange = formatMeterRange(sel?.electricity);
+  const pngRange = formatMeterRange(sel?.pngGas);
+  const waterRange = formatMeterRange(sel?.water);
+
+  const detailCardHtml = sel
+    ? `
+      <div class="kh-graph-detail-card rounded-xl border overflow-hidden" data-testid="graph-selected-detail">
+        <div class="kh-graph-stage-divider flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="inline-flex items-center gap-1">
+              <button type="button" ${prevBillId ? `data-graph-bill="${esc(prevBillId)}"` : "disabled"} aria-label="Previous month" title="Previous month" class="kh-graph-nav-btn inline-flex h-7 w-7 items-center justify-center rounded-lg border transition cursor-pointer">
+                ${iconHtml("chevron-left", "h-4 w-4")}
+              </button>
+              <button type="button" ${nextBillId ? `data-graph-bill="${esc(nextBillId)}"` : "disabled"} aria-label="Next month" title="Next month" class="kh-graph-nav-btn inline-flex h-7 w-7 items-center justify-center rounded-lg border transition cursor-pointer">
+                ${iconHtml("chevron-right", "h-4 w-4")}
+              </button>
+            </div>
+            <div class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+              <span class="text-sm font-bold text-white">${esc(sel.billingMonth || formatMonthLabel(sel.billingMonthKey || "") || "Selected Month")}</span>
+              ${sel.renterName ? `<span class="text-xs font-semibold text-sky-300">· ${esc(sel.renterName)}</span>` : ""}
+              ${sel.billingDate ? `<span class="text-[11px] font-mono text-slate-400">(${esc(formatDisplayDateDDMMYYYY(sel.billingDate) || sel.billingDate)})</span>` : ""}
+              ${selectedIndex >= 0 ? `<span class="text-[11px] text-slate-400">· ${selectedIndex + 1} of ${points.length}</span>` : ""}
+            </div>
+          </div>
+          <span class="kh-graph-status-pill ${selStatusStateClass} inline-flex items-center rounded-lg border px-2.5 py-0.5 text-xs font-bold font-mono">${esc(selStatusText)}</span>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 text-xs">
+          <div class="kh-graph-detail-cell px-3.5 py-2 border-b lg:border-b-0 border-r">
+            <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Base Rent</div>
+            <div class="mt-0.5 font-mono text-sm font-bold text-sky-300">₹${formatINR(Number(sel.baseRent) || 0)}</div>
+            <div class="mt-0.5 text-[10.5px] text-slate-400 truncate">${esc(sel.paymentMode ? `Mode: ${sel.paymentMode}` : "Monthly rent")}</div>
+          </div>
+          <div class="kh-graph-detail-cell px-3.5 py-2 border-b lg:border-b-0 sm:border-r">
+            <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Electricity (${formatCompactChartValue(sel.electricity?.units || 0, true)} u)</div>
+            <div class="mt-0.5 font-mono text-sm font-bold text-amber-300">₹${formatINR(Number(sel.electricity?.charge) || 0)}</div>
+            <div class="mt-0.5 font-mono text-[10.5px] text-slate-400 truncate">${esc(elecRange ? elecRange : `${formatCompactChartValue(sel.electricity?.units || 0, true)} kWh`)}</div>
+          </div>
+          <div class="kh-graph-detail-cell px-3.5 py-2 border-b lg:border-b-0 border-r sm:border-r-0 lg:border-r">
+            <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">PNG Gas (${formatCompactChartValue(sel.pngGas?.units || 0, true)} u)</div>
+            <div class="mt-0.5 font-mono text-sm font-bold text-orange-300">₹${formatINR(Number(sel.pngGas?.charge) || 0)}</div>
+            <div class="mt-0.5 font-mono text-[10.5px] text-slate-400 truncate">${esc(pngRange ? pngRange : `${formatCompactChartValue(sel.pngGas?.units || 0, true)} SCM`)}</div>
+          </div>
+          <div class="kh-graph-detail-cell px-3.5 py-2 border-b sm:border-b-0 sm:border-r">
+            <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Water (${formatCompactChartValue(sel.water?.units || 0, true)} u)</div>
+            <div class="mt-0.5 font-mono text-sm font-bold text-sky-300">₹${formatINR(Number(sel.water?.charge) || 0)}</div>
+            <div class="mt-0.5 font-mono text-[10.5px] text-slate-400 truncate">${esc(waterRange ? waterRange : `${formatCompactChartValue(sel.water?.units || 0, true)} units`)}</div>
+          </div>
+          <div class="kh-graph-detail-cell px-3.5 py-2 border-r">
+            <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Total Billed</div>
+            <div class="mt-0.5 font-mono text-sm font-bold text-white">₹${formatINR(Number(sel.grandTotalBilled) || 0)}</div>
+            <div class="mt-0.5 text-[10.5px] text-slate-400 truncate">${Number(sel.prevDueOrAdvance) > 0 ? `+₹${formatINR(sel.prevDueOrAdvance)} prev due` : Number(sel.prevDueOrAdvance) < 0 ? `-₹${formatINR(Math.abs(sel.prevDueOrAdvance))} adv adj` : "Invoice total"}</div>
+          </div>
+          <div class="kh-graph-detail-cell px-3.5 py-2">
+            <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Total Paid</div>
+            <div class="mt-0.5 font-mono text-sm font-bold text-emerald-300">₹${formatINR(Number(sel.totalAmountPaid) || 0)}</div>
+            <div class="mt-0.5 text-[10.5px] text-slate-400 truncate">${esc(selStatusText)}</div>
+          </div>
+        </div>
+      </div>`
+    : "";
+
+  const yearOptionsHtml = `
+    <option value="all" ${selectedYear === "all" ? "selected" : ""}>All Years</option>
+    ${availableYears
+      .map(
+        (yr) => `<option value="${esc(yr)}" ${selectedYear === yr ? "selected" : ""}>${esc(yr)}</option>`
+      )
+      .join("")}`;
+
+  const yearBadgeText = selectedYear === "all" ? "All Years" : selectedYear;
+
   return `
-    <div class="rounded-2xl border border-white/20 bg-slate-950/65 backdrop-blur-xl p-5 space-y-5" data-testid="tab-graph">
-      <div class="flex flex-wrap items-center justify-between gap-3">
+    <div class="kh-graph-card rounded-2xl border p-4 space-y-3" data-testid="tab-graph">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
         <div>
-          <h3 class="text-base font-bold text-white flex items-center gap-2">${iconHtml("bar-chart-3", "h-4.5 w-4.5 text-sky-400")}<span>Interactive Monthly Rent &amp; Utility Analytics</span></h3>
-          <p class="text-xs text-slate-300 mt-0.5">Click any month column to inspect detailed financial &amp; meter breakdown.</p>
+          <h3 class="text-base font-bold text-white leading-snug flex items-center gap-2">
+            ${iconHtml("bar-chart-3", "h-4 w-4 text-sky-400 shrink-0")}
+            <span>Monthly Rent &amp; Utility Analytics</span>
+          </h3>
+          <p class="text-xs text-slate-400 mt-0.5">${esc(yearBadgeText)} · ${points.length} ${points.length === 1 ? "billing cycle" : "billing cycles"}</p>
         </div>
-        <div class="flex items-center gap-1.5 rounded-xl border border-white/15 bg-slate-900/80 p-1 text-xs">
-          ${[
-            ["breakdown", "Rent + Utilities (₹)"],
-            ["collection", "Billed vs Paid (₹)"],
-            ["units", "Meter Units"],
-          ]
-            .map(
-              ([k, lbl]) => `<button type="button" data-graph-mode="${k}" class="rounded-lg px-3 py-1.5 font-semibold transition cursor-pointer ${state.graphMode === k ? "bg-[#007BFF] text-white" : "text-slate-300 hover:text-white"}">${lbl}</button>`
-            )
-            .join("")}
+        <div class="flex flex-col sm:flex-row sm:items-center gap-2 shrink-0">
+          <div class="relative inline-flex items-center">
+            <select id="kh-graph-year" data-graph-year aria-label="Select year" class="kh-graph-year-select h-9 w-full sm:w-auto rounded-xl border px-3 text-xs font-semibold cursor-pointer">
+              ${yearOptionsHtml}
+            </select>
+          </div>
+          <div class="kh-graph-mode-bar grid grid-cols-3 sm:inline-flex items-center gap-1 rounded-xl border p-1 text-[11px] sm:text-xs" role="group" aria-label="Chart comparison mode">
+            ${[
+              ["breakdown", "Breakdown"],
+              ["collection", "Billed vs Paid"],
+              ["units", "Meter Units"],
+            ]
+              .map(
+                ([k, lbl]) => `<button type="button" data-graph-mode="${k}" aria-pressed="${mode === k}" class="kh-graph-mode-btn rounded-lg px-2.5 sm:px-3 py-1.5 font-semibold transition cursor-pointer whitespace-nowrap text-center ${mode === k ? "is-active" : ""}">${lbl}</button>`
+              )
+              .join("")}
+          </div>
         </div>
       </div>
-      <div class="overflow-x-auto">
-        <svg width="${chartWidth}" height="${chartHeight}" viewBox="0 0 ${chartWidth} ${chartHeight}" class="w-full min-w-[540px]" role="img" aria-label="Monthly billing comparison chart">
-          ${[0, 0.25, 0.5, 0.75, 1]
-            .map((ratio) => {
-              const y = padTop + plotHeight * (1 - ratio);
-              const val = Math.round(maxVal * ratio);
-              return `
-                <g>
-                  <line x1="${padLeft}" y1="${y}" x2="${chartWidth - 16}" y2="${y}" stroke="rgba(255,255,255,0.12)" stroke-dasharray="4 4" />
-                  <text x="${padLeft - 8}" y="${y + 4}" text-anchor="end" fill="#94a3b8" font-size="10" font-family="JetBrains Mono, monospace">${state.graphMode === "units" ? val : `₹${formatINR(val)}`}</text>
-                </g>`;
-            })
-            .join("")}
-          ${barsSvg}
-        </svg>
+      ${kpiStripHtml}
+      <div class="space-y-2.5 pt-1">
+        <div class="overflow-x-auto pb-1">
+          <svg viewBox="0 0 ${chartWidth} ${chartHeight}" preserveAspectRatio="xMidYMid meet" class="kh-graph-svg block w-full h-auto ${points.length > 6 ? "min-w-[820px]" : "min-w-[460px]"}" role="img" aria-label="Monthly billing comparison chart">
+            ${defsSvg}
+            ${gridAndTicksSvg}
+            ${barsSvg}
+          </svg>
+        </div>
+        ${legendHtml}
       </div>
+      ${detailCardHtml}
     </div>`;
 }
 

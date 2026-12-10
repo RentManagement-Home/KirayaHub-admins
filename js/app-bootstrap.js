@@ -2336,6 +2336,12 @@ document.addEventListener("change", async (e) => {
     renderApp();
     return;
   }
+  if (el.hasAttribute("data-graph-year")) {
+    state.graphYear = String(el.value || "all").trim() || "all";
+    state.graphSelectedId = null;
+    renderApp();
+    return;
+  }
   if (el.id === "kh-ap-notif-target") { state.adminPanel.notifDraft.target = el.value; return; }
   if (el.id === "kh-ap-notif-priority") { state.adminPanel.notifDraft.priority = el.value; return; }
   if (el.id === "kh-ap-notif-expire") { state.adminPanel.notifDraft.expireDays = Number(el.value || 0); return; }

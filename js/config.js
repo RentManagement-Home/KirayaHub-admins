@@ -608,6 +608,7 @@ const state = {
   deletedBillIds: new Set(),
   deletedUniqueIds: new Set(),
   graphMode: "breakdown",
+  graphYear: "all",
   graphSelectedId: null,
   addRenterUniqueId: "",
   addRenterAadhaarMatched: null,

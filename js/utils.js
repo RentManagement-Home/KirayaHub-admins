@@ -6390,3 +6390,218 @@ function deleteRenterHistoryRecordFromWorkspace({ workspace, recordId, flatId = 
     orphanedUniqueId,
   };
 }
+
+function computeNiceChartScale(rawMax, minCeiling = 100, tickCount = 4) {
+  const safeCount = Math.max(2, Math.floor(Number(tickCount) || 4));
+  const ceiling = Math.max(Number(rawMax) || 0, Number(minCeiling) || 100, 1);
+  const rawStep = ceiling / safeCount;
+  const exp = Math.floor(Math.log10(rawStep));
+  const mag = Math.pow(10, exp);
+  const norm = rawStep / mag;
+  const niceNorms = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10];
+  let chosen = 10;
+  for (const n of niceNorms) {
+    if (norm <= n + 1e-9) {
+      chosen = n;
+      break;
+    }
+  }
+  const step = chosen * mag;
+  const maxVal = step * safeCount;
+  const ticks = [];
+  for (let i = 0; i <= safeCount; i++) {
+    ticks.push(Math.round(step * i * 100) / 100);
+  }
+  return { maxVal, step, ticks };
+}
+
+function formatCompactChartValue(val, isUnits = false) {
+  const num = Number(val) || 0;
+  if (isUnits) {
+    const rounded = Math.round(num * 10) / 10;
+    return `${Number.isInteger(rounded) ? rounded : rounded.toFixed(1)}`;
+  }
+  const abs = Math.abs(num);
+  const sign = num < 0 ? "-" : "";
+  if (abs >= 100000) {
+    const l = (abs / 100000).toFixed(1).replace(/\.0$/, "");
+    return `${sign}₹${l}L`;
+  }
+  if (abs >= 1000) {
+    const k = (abs / 1000).toFixed(abs >= 10000 ? 1 : 1).replace(/\.0$/, "");
+    return `${sign}₹${k}k`;
+  }
+  return `${sign}₹${Math.round(abs)}`;
+}
+
+function extractBillYear(bill) {
+  const key = String(bill?.billingMonthKey || "").trim();
+  const keyMatch = key.match(/^(\d{4})-/);
+  if (keyMatch) return keyMatch[1];
+  const label = String(bill?.billingMonth || "").trim();
+  const labelMatch = label.match(/\b(20\d{2}|19\d{2})\b/);
+  if (labelMatch) return labelMatch[1];
+  const dt = String(bill?.billingDate || "").trim();
+  const dtMatch = dt.match(/^(\d{4})-/);
+  if (dtMatch) return dtMatch[1];
+  return "";
+}
+
+function buildFlatGraphChartModel(
+  flatBills,
+  graphMode = "breakdown",
+  selectedBillId = null,
+  selectedYear = "all"
+) {
+  const mode =
+    graphMode === "collection" || graphMode === "units" ? graphMode : "breakdown";
+  const allSorted = [...(Array.isArray(flatBills) ? flatBills : [])].sort((a, b) => {
+    const ka = String(a?.billingMonthKey || "");
+    const kb = String(b?.billingMonthKey || "");
+    if (ka !== kb) return ka.localeCompare(kb);
+    return (Number(a?.createdAtMs) || 0) - (Number(b?.createdAtMs) || 0);
+  });
+
+  const yearSet = new Set();
+  for (const b of allSorted) {
+    const y = extractBillYear(b);
+    if (y) yearSet.add(y);
+  }
+  const availableYears = Array.from(yearSet).sort((a, b) => b.localeCompare(a));
+  const reqYear = String(selectedYear || "all").trim() || "all";
+  const activeYear =
+    reqYear !== "all" && availableYears.includes(reqYear) ? reqYear : "all";
+
+  const sorted =
+    activeYear === "all"
+      ? allSorted
+      : allSorted.filter((b) => extractBillYear(b) === activeYear);
+
+  const series =
+    mode === "breakdown"
+      ? [
+          { key: "rent", label: "Base Rent", color: "#2563eb" },
+          { key: "elec", label: "Electricity", color: "#eab308" },
+          { key: "png", label: "PNG Gas", color: "#f97316" },
+          { key: "water", label: "Water", color: "#0ea5e9" },
+        ]
+      : mode === "collection"
+      ? [
+          { key: "billed", label: "Total Billed", color: "#2563eb" },
+          { key: "paid", label: "Amount Paid", color: "#10b981" },
+        ]
+      : [
+          { key: "elecUnits", label: "Electricity (kWh)", color: "#eab308" },
+          { key: "pngUnits", label: "PNG Gas (SCM)", color: "#f97316" },
+          { key: "waterUnits", label: "Water (Units)", color: "#0ea5e9" },
+        ];
+
+  const points = sorted.map((b) => {
+    const baseRent = Math.max(0, roundMoney(Number(b?.baseRent) || 0));
+    const elecCharge = Math.max(0, roundMoney(Number(b?.electricity?.charge) || 0));
+    const pngCharge = Math.max(0, roundMoney(Number(b?.pngGas?.charge) || 0));
+    const waterCharge = Math.max(0, roundMoney(Number(b?.water?.charge) || 0));
+    const elecUnits = Math.max(0, roundMoney(Number(b?.electricity?.units) || 0));
+    const pngUnits = Math.max(0, roundMoney(Number(b?.pngGas?.units) || 0));
+    const waterUnits = Math.max(0, roundMoney(Number(b?.water?.units) || 0));
+    const grandTotalBilled = Math.max(0, roundMoney(Number(b?.grandTotalBilled) || 0));
+    const totalAmountPaid = Math.max(0, roundMoney(Number(b?.totalAmountPaid) || 0));
+
+    const values =
+      mode === "breakdown"
+        ? [baseRent, elecCharge, pngCharge, waterCharge]
+        : mode === "collection"
+        ? [grandTotalBilled, totalAmountPaid]
+        : [elecUnits, pngUnits, waterUnits];
+
+    const stackTotal = roundMoney(baseRent + elecCharge + pngCharge + waterCharge);
+    const rawLabel =
+      String(b?.billingMonth || "").trim() ||
+      (b?.billingMonthKey ? formatMonthLabel(String(b.billingMonthKey)) : "Month");
+    const shortMonthOnly = rawLabel.replace(/\s+\d{4}$/, "").slice(0, 3);
+    const shortLabel =
+      activeYear !== "all"
+        ? shortMonthOnly || rawLabel
+        : rawLabel.replace(/^([A-Za-z]{3})[A-Za-z]*\s+20(\d{2})$/, "$1 '$2");
+
+    return {
+      bill: b,
+      id: String(b?.id || ""),
+      year: extractBillYear(b),
+      shortLabel,
+      fullLabel: rawLabel,
+      renterName: String(b?.renterName || "").trim(),
+      values,
+      stackTotal,
+    };
+  });
+
+  let rawMax = 0;
+  for (const pt of points) {
+    if (mode === "breakdown") {
+      if (pt.stackTotal > rawMax) rawMax = pt.stackTotal;
+    } else {
+      for (const v of pt.values) {
+        if (v > rawMax) rawMax = v;
+      }
+    }
+  }
+  const minCeiling = mode === "units" ? 40 : 1000;
+  const scale = computeNiceChartScale(rawMax, minCeiling, 4);
+  const selectedIndex =
+    selectedBillId !== null && selectedBillId !== undefined
+      ? points.findIndex((pt) => pt.id === selectedBillId)
+      : -1;
+  const resolvedIndex = selectedIndex >= 0 ? selectedIndex : points.length > 0 ? points.length - 1 : -1;
+  const selectedPoint = resolvedIndex >= 0 ? points[resolvedIndex] : null;
+  const prevBillId = resolvedIndex > 0 ? points[resolvedIndex - 1].id : null;
+  const nextBillId =
+    resolvedIndex >= 0 && resolvedIndex < points.length - 1 ? points[resolvedIndex + 1].id : null;
+
+  let totalBilled = 0;
+  let totalPaid = 0;
+  let totalUtilities = 0;
+  let totalRent = 0;
+  for (const pt of points) {
+    const b = pt.bill || {};
+    totalBilled += Math.max(0, Number(b.grandTotalBilled) || 0);
+    totalPaid += Math.max(0, Number(b.totalAmountPaid) || 0);
+    totalRent += Math.max(0, Number(b.baseRent) || 0);
+    totalUtilities +=
+      Math.max(0, Number(b.electricity?.charge) || 0) +
+      Math.max(0, Number(b.pngGas?.charge) || 0) +
+      Math.max(0, Number(b.water?.charge) || 0);
+  }
+  totalBilled = roundMoney(totalBilled);
+  totalPaid = roundMoney(totalPaid);
+  totalUtilities = roundMoney(totalUtilities);
+  totalRent = roundMoney(totalRent);
+  const monthCount = points.length;
+  const avgBilled = monthCount > 0 ? roundMoney(totalBilled / monthCount) : 0;
+  const collectionRate =
+    totalBilled > 0 ? Math.round((totalPaid / totalBilled) * 100) : totalPaid > 0 ? 100 : 0;
+
+  return {
+    mode,
+    selectedYear: activeYear,
+    availableYears,
+    series,
+    points,
+    scale,
+    selectedPoint,
+    selectedBill: selectedPoint ? selectedPoint.bill : null,
+    selectedIndex: resolvedIndex,
+    prevBillId,
+    nextBillId,
+    summary: {
+      monthCount,
+      totalBilled,
+      totalPaid,
+      totalUtilities,
+      totalRent,
+      avgBilled,
+      collectionRate,
+    },
+  };
+}
+
