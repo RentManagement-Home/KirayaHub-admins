@@ -2431,23 +2431,31 @@ function buildCacheBustedBgUrl(rawUrl, updatedAtMs) {
   return `${cleaned}${sep}t=${ts}`;
 }
 
-function verifySingleDeviceSessionOnLoad({ localSession, liveUsers = [], remoteActiveSessionToken = null }) {
+function verifySingleDeviceSessionOnLoad({
+  localSession,
+  liveUsers,
+  users,
+  remoteActiveSessionToken = null,
+  remoteActiveToken = null,
+}) {
   if (!localSession || !String(localSession.username || "").trim() || !String(localSession.sessionToken || "").trim()) {
     return { valid: false, reason: "missing_session" };
   }
+  const userPool = Array.isArray(liveUsers) ? liveUsers : Array.isArray(users) ? users : [];
   const normUser = String(localSession.username || "").trim().toLowerCase();
   const localToken = String(localSession.sessionToken || "").trim();
-  const matchedUser = (liveUsers || []).find(
+  const matchedUser = userPool.find(
     (u) => u && (u.id === localSession.id || String(u.username || "").trim().toLowerCase() === normUser)
   );
-  if (Array.isArray(liveUsers) && liveUsers.length > 0 && !matchedUser) {
+  if (userPool.length > 0 && !matchedUser) {
     return { valid: false, reason: "deleted" };
   }
   if (matchedUser && isUserAccountBlocked(matchedUser)) {
     return { valid: false, reason: "blocked" };
   }
   const userActiveToken = matchedUser && matchedUser.activeSessionToken ? String(matchedUser.activeSessionToken).trim() : "";
-  const appConfigToken = remoteActiveSessionToken ? String(remoteActiveSessionToken).trim() : "";
+  const resolvedRemoteToken = remoteActiveSessionToken ?? remoteActiveToken ?? "";
+  const appConfigToken = resolvedRemoteToken ? String(resolvedRemoteToken).trim() : "";
   const authoritativeToken = appConfigToken || userActiveToken;
   if (authoritativeToken && authoritativeToken !== localToken) {
     return { valid: false, reason: "session_conflict" };
@@ -4330,43 +4338,117 @@ function initDynamicStateDefaults() {
 initDynamicStateDefaults();
 
 function getResolvedTheme(theme) {
-  const t = String(theme || state?.theme || "dark").toLowerCase();
+  const rawTheme =
+    theme ||
+    (typeof state !== "undefined" && state ? state.activeTheme || state.theme : "") ||
+    "dark";
+  const t = String(rawTheme).trim().toLowerCase();
   if (t === "system" || t === "auto") {
-    return window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+    if (typeof state !== "undefined" && state && typeof state.systemDark === "boolean") {
+      return state.systemDark ? "dark" : "light";
+    }
+    return typeof window !== "undefined" &&
+      window.matchMedia &&
+      window.matchMedia("(prefers-color-scheme: light)").matches
+      ? "light"
+      : "dark";
   }
   return t === "light" ? "light" : "dark";
 }
-function restorePersistedNavStateFromBrowser() {
+
+function persistNavStateToBrowser() {
   try {
-    const raw = sessionStorage.getItem("kh_nav_state") || localStorage.getItem("kh_nav_state");
-    if (!raw) return;
-    const saved = JSON.parse(raw);
-    if (saved && typeof saved === "object" && typeof state !== "undefined") {
-      if (saved.activeTab) state.activeTab = saved.activeTab;
-      if (saved.selectedPropertyId) state.selectedPropertyId = saved.selectedPropertyId;
-      if (saved.selectedFlatId) state.selectedFlatId = saved.selectedFlatId;
-    }
-  } catch (e) {}
+    if (typeof state === "undefined" || !state) return;
+    const payload = {
+      selectedPropertyId: state.selectedPropertyId || null,
+      selectedFlatId: state.selectedFlatId || null,
+      flatActiveTab: state.flatActiveTab || "calculation",
+      profileSubPage: state.profileSubPage || null,
+      adminPanelTab: state.adminPanel?.activeTab || "notifications",
+      landFdTab: state.landFd?.activeTab || "land",
+    };
+    window.sessionStorage.setItem("kh_nav_state", JSON.stringify(payload));
+  } catch {}
 }
-function navigateToPage(target) {
+
+function restorePersistedNavStateFromBrowser(opts = {}) {
+  try {
+    if (typeof state === "undefined" || !state) return;
+    const raw =
+      window.sessionStorage.getItem("kh_nav_state") ||
+      window.localStorage.getItem("kh_nav_state");
+    const saved = raw ? JSON.parse(raw) : null;
+    if (saved && typeof saved === "object") {
+      if (!state.selectedPropertyId && saved.selectedPropertyId) {
+        state.selectedPropertyId = saved.selectedPropertyId;
+      }
+      if (!state.selectedFlatId && saved.selectedFlatId) {
+        state.selectedFlatId = saved.selectedFlatId;
+      }
+      if (saved.flatActiveTab && !getUrlSearchParam("tab")) {
+        state.flatActiveTab = saved.flatActiveTab;
+      }
+      if (saved.adminPanelTab && state.adminPanel && !getUrlSearchParam("tab")) {
+        state.adminPanel.activeTab = saved.adminPanelTab;
+      }
+      if (saved.landFdTab && state.landFd && !getUrlSearchParam("tab")) {
+        state.landFd.activeTab = saved.landFdTab;
+      }
+    }
+    const urlProp = getUrlSearchParam("propertyId");
+    const urlFlat = getUrlSearchParam("flatId");
+    const urlTab = getUrlSearchParam("tab");
+    const urlSub = getUrlSearchParam("sub");
+    if (urlProp) state.selectedPropertyId = urlProp;
+    if (urlFlat) state.selectedFlatId = urlFlat;
+    if (urlTab) {
+      const page = state.currentPage || getCurrentPageName();
+      if (page === "flat") state.flatActiveTab = urlTab;
+      else if (page === "alerts" && state.adminPanel) state.adminPanel.activeTab = urlTab;
+      else if (page === "land" && state.landFd) state.landFd.activeTab = urlTab;
+    }
+    if (urlSub) {
+      state.profileSubPage = urlSub;
+    }
+    if (opts && opts.hashOverride) {
+      const h = String(opts.hashOverride).replace(/^#/, "").trim();
+      if (h === "home") {
+        state.headerModal = null;
+        state.profileOpen = false;
+        state.settingsOpen = false;
+      }
+    }
+  } catch {}
+}
+
+function navigateToPage(target, params = null) {
   if (!target) return;
-  if (typeof persistNavStateToBrowser === "function") {
-    try { persistNavStateToBrowser(); } catch (e) {}
-  }
+  try {
+    persistNavStateToBrowser();
+  } catch {}
   const clean = String(target).trim();
-  if (/\.html($|\?|#)/i.test(clean)) {
-    window.location.href = clean;
-    return;
-  }
   const map = {
     login: "index.html",
     home: "home.html",
     flat: "flat.html",
     alerts: "alerts.html",
     land: "land.html",
-    profile: "profile.html"
+    profile: "profile.html",
   };
-  window.location.href = map[clean.toLowerCase()] || (clean + ".html");
+  let dest = /\.html($|\?|#)/i.test(clean)
+    ? clean
+    : map[clean.toLowerCase()] || `${clean}.html`;
+  if (params && typeof params === "object") {
+    const entries = Object.entries(params).filter(
+      ([, v]) => v !== null && v !== undefined && String(v).trim() !== ""
+    );
+    if (entries.length > 0) {
+      const qs = new URLSearchParams();
+      for (const [k, v] of entries) qs.set(k, String(v));
+      dest += (dest.includes("?") ? "&" : "?") + qs.toString();
+    }
+  }
+  window.location.href = dest;
 }
 
 function handleBrowserPopState() {
@@ -4374,29 +4456,1138 @@ function handleBrowserPopState() {
     restorePersistedNavStateFromBrowser();
   }
   if (typeof renderApp === "function") {
-    try { renderApp(); } catch (e) {}
+    try {
+      renderApp();
+    } catch {}
   }
 }
-function buildActiveRenterVerificationCards() {
-  const flats = Array.isArray(state?.workspace?.flats) ? state.workspace.flats : [];
-  const props = Array.isArray(state?.workspace?.properties) ? state.workspace.properties : [];
-  const propMap = new Map(props.map((p) => [p.id, p]));
-  const active = flats.filter((f) => f && f.renter && String(f.renter.name || "").trim());
-  if (!active.length) {
-    return `<div class="rounded-2xl border border-slate-800 bg-slate-900/60 p-4 text-xs text-slate-400">No active renters found for verification.</div>`;
+
+/* ============================================================================
+ * SHARED BILL, DRIVE, MEDIA VERIFICATION, NOTIFICATIONS, UTR & TICKET HELPERS
+ * ========================================================================== */
+
+function upsertEditedBillInList(bills, originalId, updatedBill) {
+  const origKey = String(originalId ?? "");
+  const nextKey = String(updatedBill?.id ?? "");
+  let replaced = false;
+  const next = [];
+  for (const b of bills || []) {
+    const bKey = String(b?.id ?? "");
+    if (bKey === origKey || bKey === nextKey) {
+      if (!replaced) {
+        next.push(updatedBill);
+        replaced = true;
+      }
+    } else {
+      next.push(b);
+    }
   }
-  return active.map((f) => {
-    const p = propMap.get(f.propertyId);
-    const propName = typeof esc === "function" ? esc(p?.name || "Property") : (p?.name || "Property");
-    const flatLabel = typeof esc === "function" ? esc(f.flatNo || f.id || "Flat") : (f.flatNo || f.id || "Flat");
-    const rName = typeof esc === "function" ? esc(f.renter?.name || "Renter") : (f.renter?.name || "Renter");
-    const rPhone = typeof esc === "function" ? esc(f.renter?.phone || "-") : (f.renter?.phone || "-");
-    return `<div class="rounded-2xl border border-slate-800 bg-slate-900/70 p-3.5 flex items-center justify-between gap-3">
-      <div>
-        <div class="text-sm font-semibold text-white">${rName}</div>
-        <div class="text-xs text-slate-400">${propName} • ${flatLabel} • ${rPhone}</div>
-      </div>
-      <span class="px-2.5 py-1 rounded-full text-[11px] font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">Active</span>
-    </div>`;
-  }).join("");
+  if (!replaced && updatedBill) next.unshift(updatedBill);
+  return next;
 }
+
+function buildDriveDirectImageUrl(fileId, fallbackUrl = "") {
+  const cleanId =
+    extractGoogleDriveFileId(fileId) ||
+    extractGoogleDriveFileId(fallbackUrl) ||
+    String(fileId || "").trim();
+  if (cleanId) {
+    return `https://lh3.googleusercontent.com/d/${encodeURIComponent(cleanId)}=w1600`;
+  }
+  return String(fallbackUrl || "").trim();
+}
+
+function buildDriveThumbnailFallbackUrl(fileId) {
+  const cleanId = extractGoogleDriveFileId(fileId) || String(fileId || "").trim();
+  if (!cleanId) return "";
+  return `https://drive.google.com/thumbnail?id=${encodeURIComponent(cleanId)}&sz=w1200`;
+}
+
+function buildDriveImageCandidateUrls(fileId, rawUrl = "") {
+  const cleanRaw = String(rawUrl || "").trim();
+  const cleanId =
+    extractGoogleDriveFileId(fileId) ||
+    extractGoogleDriveFileId(cleanRaw) ||
+    String(fileId || "").trim();
+  const candidates = [];
+  const pushUnique = (u) => {
+    const s = String(u || "").trim();
+    if (s && !candidates.includes(s)) candidates.push(s);
+  };
+  if (cleanId) {
+    pushUnique(`https://lh3.googleusercontent.com/d/${encodeURIComponent(cleanId)}=s1600`);
+    pushUnique(`https://drive.google.com/thumbnail?id=${encodeURIComponent(cleanId)}&sz=w1600`);
+    pushUnique(`https://drive.google.com/uc?export=view&id=${encodeURIComponent(cleanId)}`);
+  }
+  if (cleanRaw) pushUnique(cleanRaw);
+  return candidates;
+}
+
+function normalizeAppLinkUrl(rawUrl) {
+  const trimmed = String(rawUrl || "").trim();
+  if (!trimmed) return "";
+  if (/^(javascript|data|vbscript):/i.test(trimmed)) return "";
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  if (/^[a-z0-9-]+(\.[a-z0-9-]+)+([/?#].*)?$/i.test(trimmed)) {
+    return `https://${trimmed}`;
+  }
+  return "";
+}
+
+function buildSheetRowPayloadNoJson(obj) {
+  if (!obj || typeof obj !== "object") return {};
+  const forbidden = new Set([
+    "__json",
+    "rawJson",
+    "snapshotJson",
+    "rawData",
+    "receiptSnapshot",
+    "billSnapshot",
+    "fullBillJson",
+  ]);
+  const out = {};
+  for (const [key, val] of Object.entries(obj)) {
+    if (forbidden.has(key) || val === undefined) continue;
+    if (val === null) {
+      out[key] = "";
+    } else if (typeof val === "number" || typeof val === "boolean") {
+      out[key] = val;
+    } else if (typeof val === "string") {
+      out[key] =
+        typeof sanitizeBillScalarForSheet === "function"
+          ? sanitizeBillScalarForSheet(val)
+          : val.trim();
+    } else if (Array.isArray(val)) {
+      out[key] = val.map((v) => String(v ?? "").trim()).filter(Boolean).join(", ");
+    }
+  }
+  return out;
+}
+
+function formatMediaMonthLabel(monthKey) {
+  const raw = String(monthKey || "").trim();
+  const match = /^(\d{4})-(\d{1,2})/.exec(raw);
+  if (!match) {
+    return typeof formatISTMonthLabel === "function"
+      ? formatISTMonthLabel(getISTMonthKey())
+      : raw || "Current Month";
+  }
+  const year = match[1];
+  const mIdx = Math.max(0, Math.min(11, Number(match[2]) - 1));
+  const names =
+    typeof MEDIA_MONTH_NAMES !== "undefined" && Array.isArray(MEDIA_MONTH_NAMES)
+      ? MEDIA_MONTH_NAMES
+      : [
+          "January", "February", "March", "April", "May", "June",
+          "July", "August", "September", "October", "November", "December",
+        ];
+  return `${names[mIdx]}, ${year}`;
+}
+
+function buildRenterMonthDocId(uniqueId, monthKey) {
+  const uid = String(uniqueId || "").trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "_");
+  const mk = String(monthKey || getISTMonthKey()).trim().replace(/[^0-9-]/g, "");
+  return `${uid}_${mk}`;
+}
+
+function buildHistoryDocId(uniqueId, category, monthKey) {
+  const uid = String(uniqueId || "").trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "_");
+  const cat = String(category || "electricity").trim().toLowerCase();
+  const mk = String(monthKey || getISTMonthKey()).trim().replace(/[^0-9-]/g, "");
+  return `${uid}_${cat}_${mk}`;
+}
+
+function buildReadingLogDocId(uniqueId, category, monthKey) {
+  const uid = String(uniqueId || "").trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "_");
+  const cat = String(category || "electricity").trim().toLowerCase();
+  const mk = String(monthKey || getISTMonthKey()).trim().replace(/[^0-9-]/g, "");
+  return `rdg_${uid}_${cat}_${mk}`;
+}
+
+function normalizeSingleMediaSlot(raw) {
+  const s = raw && typeof raw === "object" ? raw : {};
+  const rawStatus = String(s.status || "pending").trim().toLowerCase();
+  const validStatus =
+    rawStatus === "approved" ||
+    rawStatus === "uploaded" ||
+    rawStatus === "recapture_requested"
+      ? rawStatus
+      : "pending";
+  const fileId =
+    extractGoogleDriveFileId(s.fileId) ||
+    extractGoogleDriveFileId(s.imageUrl) ||
+    String(s.fileId || "").trim();
+  const imageUrl = fileId
+    ? buildDriveDirectImageUrl(fileId, String(s.imageUrl || ""))
+    : String(s.imageUrl || "").trim();
+  return {
+    status: validStatus,
+    fileId,
+    imageUrl,
+    uploadedAt: String(s.uploadedAt || ""),
+    uploadedAtMs: Number(s.uploadedAtMs || 0),
+    approvedBy: String(s.approvedBy || ""),
+    approvedAtMs: Number(s.approvedAtMs || 0),
+    rejectionReason: String(s.rejectionReason || ""),
+    rejectedBy: String(s.rejectedBy || ""),
+    rejectedAtMs: Number(s.rejectedAtMs || 0),
+    readingValue: s.readingValue !== undefined && s.readingValue !== null ? String(s.readingValue).trim() : "",
+    notApplicable: Boolean(s.notApplicable),
+  };
+}
+
+function normalizeMediaVerificationSlots(rawSlots) {
+  const src = rawSlots && typeof rawSlots === "object" ? rawSlots : {};
+  return {
+    electricity: normalizeSingleMediaSlot(src.electricity),
+    water: normalizeSingleMediaSlot(src.water),
+    png: normalizeSingleMediaSlot(src.png),
+  };
+}
+
+function applySlotToggleNotApplicable(docObj, category, nextNa, nowMs = Date.now()) {
+  const slots = normalizeMediaVerificationSlots(docObj?.slots);
+  if (slots[category]) {
+    slots[category] = {
+      ...slots[category],
+      notApplicable: Boolean(nextNa),
+    };
+  }
+  const updatedDoc = {
+    ...(docObj || {}),
+    slots,
+    updatedAtMs: nowMs,
+    updatedAt: getISTIsoTimestamp(nowMs),
+  };
+  return { updatedDoc };
+}
+
+function applySlotApprove(docObj, category, approvedBy = "Admin", readingValue = "", nowMs = Date.now()) {
+  const slots = normalizeMediaVerificationSlots(docObj?.slots);
+  if (slots[category]) {
+    const cleanReading = String(readingValue ?? "").trim();
+    slots[category] = {
+      ...slots[category],
+      status: "approved",
+      approvedBy: String(approvedBy || "Admin"),
+      approvedAtMs: nowMs,
+      rejectionReason: "",
+      notApplicable: false,
+      readingValue: cleanReading !== "" ? cleanReading : slots[category].readingValue,
+    };
+  }
+  const updatedDoc = {
+    ...(docObj || {}),
+    slots,
+    updatedAtMs: nowMs,
+    updatedAt: getISTIsoTimestamp(nowMs),
+  };
+  return { updatedDoc };
+}
+
+function applySlotRecapture(docObj, category, nowMs = Date.now()) {
+  const slots = normalizeMediaVerificationSlots(docObj?.slots);
+  const prevFileId = slots[category]?.fileId || "";
+  if (slots[category]) {
+    slots[category] = {
+      ...slots[category],
+      status: "recapture_requested",
+      fileId: "",
+      imageUrl: "",
+      approvedBy: "",
+      approvedAtMs: 0,
+    };
+  }
+  const updatedDoc = {
+    ...(docObj || {}),
+    slots,
+    updatedAtMs: nowMs,
+    updatedAt: getISTIsoTimestamp(nowMs),
+  };
+  return { prevFileId, updatedDoc };
+}
+
+function applySlotRejectWithReason(docObj, category, reason, rejectedBy = "Admin", nowMs = Date.now()) {
+  const slots = normalizeMediaVerificationSlots(docObj?.slots);
+  const prevFileId = slots[category]?.fileId || "";
+  if (slots[category]) {
+    slots[category] = {
+      ...slots[category],
+      status: "recapture_requested",
+      fileId: "",
+      imageUrl: "",
+      approvedBy: "",
+      approvedAtMs: 0,
+      rejectionReason: String(reason || "").trim(),
+      rejectedBy: String(rejectedBy || "Admin"),
+      rejectedAtMs: nowMs,
+    };
+  }
+  const updatedDoc = {
+    ...(docObj || {}),
+    slots,
+    updatedAtMs: nowMs,
+    updatedAt: getISTIsoTimestamp(nowMs),
+  };
+  return { prevFileId, updatedDoc };
+}
+
+function applySlotAdminDelete(docObj, category, nowMs = Date.now()) {
+  const slots = normalizeMediaVerificationSlots(docObj?.slots);
+  const prevFileId = slots[category]?.fileId || "";
+  if (slots[category]) {
+    slots[category] = {
+      ...slots[category],
+      status: "pending",
+      fileId: "",
+      imageUrl: "",
+      uploadedAt: "",
+      uploadedAtMs: 0,
+      approvedBy: "",
+      approvedAtMs: 0,
+      rejectionReason: "",
+      rejectedBy: "",
+      rejectedAtMs: 0,
+    };
+  }
+  const updatedDoc = {
+    ...(docObj || {}),
+    slots,
+    updatedAtMs: nowMs,
+    updatedAt: getISTIsoTimestamp(nowMs),
+  };
+  return { prevFileId, updatedDoc };
+}
+
+function formatMediaPhotoWatermark(renterOrEntry, slotOrEntry, monthKey) {
+  const uid = String(renterOrEntry?.uniqueId || slotOrEntry?.uniqueId || "").trim().toUpperCase();
+  const unit = [renterOrEntry?.propertyName, renterOrEntry?.flatName].filter(Boolean).join(" • ");
+  const uploadedRaw = slotOrEntry?.uploadedAt || "";
+  const datePart = uploadedRaw
+    ? formatDisplayDateDDMMYYYY(String(uploadedRaw).slice(0, 10))
+    : slotOrEntry?.uploadedAtMs
+    ? formatDisplayDateDDMMYYYY(getISTDateString(slotOrEntry.uploadedAtMs))
+    : "";
+  const mLabel = monthKey ? formatMediaMonthLabel(monthKey).replace(",", "") : "";
+  return [uid, unit, datePart, mLabel].filter(Boolean).join(" · ") || "KirayaHub Verified Photo";
+}
+
+function getPreviousMonthApprovedReading(readingLogs, uniqueId, category, monthKey) {
+  const targetUid = String(uniqueId || "").trim().toUpperCase();
+  const targetCat = String(category || "").trim().toLowerCase();
+  const targetMk = String(monthKey || "").trim();
+  if (!targetUid || !targetCat || !Array.isArray(readingLogs)) return null;
+  const matches = readingLogs
+    .filter((l) => {
+      if (!l) return false;
+      const lUid = String(l.uniqueId || "").trim().toUpperCase();
+      const lCat = String(l.category || "").trim().toLowerCase();
+      const lMk = String(l.monthKey || "").trim();
+      const hasVal = String(l.readingValue ?? "").trim() !== "";
+      return lUid === targetUid && lCat === targetCat && hasVal && (!targetMk || (lMk && lMk < targetMk));
+    })
+    .sort((a, b) => {
+      const mkCmp = String(b.monthKey || "").localeCompare(String(a.monthKey || ""));
+      if (mkCmp !== 0) return mkCmp;
+      return Number(b.updatedAtMs || 0) - Number(a.updatedAtMs || 0);
+    });
+  return matches[0] || null;
+}
+
+function computeMeterReadingDelta(prevReading, currReading) {
+  const prevRaw = prevReading !== undefined && prevReading !== null ? String(prevReading).trim() : "";
+  const currRaw = currReading !== undefined && currReading !== null ? String(currReading).trim() : "";
+  const prevNum = prevRaw !== "" ? Number(prevRaw) : NaN;
+  const hasPrev = prevRaw !== "" && Number.isFinite(prevNum) && prevNum >= 0;
+  if (currRaw === "") {
+    return { valid: false, hasPrev, consumedUnits: null, error: "" };
+  }
+  const currNum = Number(currRaw);
+  if (!Number.isFinite(currNum) || currNum < 0) {
+    return { valid: false, hasPrev, consumedUnits: null, error: "Invalid reading" };
+  }
+  if (hasPrev && currNum < prevNum) {
+    return { valid: false, hasPrev: true, consumedUnits: null, error: "Lower than prev!" };
+  }
+  return {
+    valid: true,
+    hasPrev,
+    consumedUnits: hasPrev ? roundMoney(currNum - prevNum) : null,
+    error: "",
+  };
+}
+
+function getActiveRegisteredRenterUsers(users) {
+  return (Array.isArray(users) ? users : []).filter((u) => {
+    if (!u) return false;
+    if (typeof isUserAccountBlocked === "function" && isUserAccountBlocked(u)) return false;
+    const role = typeof resolveAccountRole === "function"
+      ? resolveAccountRole(u.role)
+      : String(u.role || "").trim().toLowerCase();
+    return role === "renter";
+  });
+}
+
+function getActiveRegisteredManagers(users) {
+  return (Array.isArray(users) ? users : []).filter((u) => {
+    if (!u) return false;
+    if (typeof isUserAccountBlocked === "function" && isUserAccountBlocked(u)) return false;
+    const role = typeof resolveAccountRole === "function"
+      ? resolveAccountRole(u.role)
+      : String(u.role || "").trim().toLowerCase();
+    return role === "manager";
+  });
+}
+
+function buildActiveRenterVerificationCards(
+  flats = [],
+  properties = [],
+  mediaRenterDocs = [],
+  globalMonthDoc = null,
+  monthKey = "",
+  searchQuery = "",
+  options = {}
+) {
+  const safeFlats = Array.isArray(flats) ? flats : (state?.workspace?.flats || []);
+  const safeProps = Array.isArray(properties) ? properties : (state?.workspace?.properties || []);
+  const safeDocs = Array.isArray(mediaRenterDocs) ? mediaRenterDocs : [];
+  const mk = String(monthKey || getISTMonthKey()).trim();
+  const statusFilter = String(options?.statusFilter || "all").trim().toLowerCase();
+  const allUsers = Array.isArray(options?.users) ? options.users : (typeof state !== "undefined" ? state.users || [] : []);
+  const activeRenterUsers = getActiveRegisteredRenterUsers(allUsers);
+  const propById = new Map(safeProps.map((p) => [p.id, p]));
+
+  const flatByUid = new Map();
+  const flatById = new Map();
+  for (const f of safeFlats) {
+    if (!f) continue;
+    flatById.set(f.id, f);
+    const fUid = String(f.uniqueId || f.renterId || "").trim().toUpperCase();
+    const isActiveOcc =
+      Boolean(String(f.renterName || "").trim()) &&
+      f.renterStatus !== "Vacant" &&
+      f.renterStatus !== "Left";
+    if (fUid && isActiveOcc && !flatByUid.has(fUid)) {
+      flatByUid.set(fUid, f);
+    }
+  }
+
+  const rentersMap = new Map();
+  if (activeRenterUsers.length > 0) {
+    for (const u of activeRenterUsers) {
+      const uid = String(u.uniqueId || u.renterId || u.userId || "").trim().toUpperCase();
+      if (!uid || rentersMap.has(uid)) continue;
+      const flatMatch =
+        flatByUid.get(uid) ||
+        (u.flatId ? flatById.get(u.flatId) : null) ||
+        safeFlats.find(
+          (f) =>
+            f &&
+            u.assignedFlat &&
+            String(f.flatName || "").trim().toLowerCase() === String(u.assignedFlat).trim().toLowerCase()
+        ) ||
+        null;
+      const propMatch = flatMatch
+        ? propById.get(flatMatch.propertyId) || null
+        : u.propertyId
+        ? propById.get(u.propertyId) || null
+        : null;
+      rentersMap.set(uid, {
+        uniqueId: uid,
+        renterName: String(flatMatch?.renterName || u.name || u.username || uid).trim(),
+        propertyId: propMatch?.id || flatMatch?.propertyId || u.propertyId || "",
+        propertyName: propMatch?.name || u.assignedProperty || "",
+        flatId: flatMatch?.id || u.flatId || "",
+        flatName: flatMatch?.flatName || u.assignedFlat || "",
+        accountBadges: ["Registered"],
+      });
+    }
+  } else if (allUsers.length === 0) {
+    // Fallback before Firebase users finish loading so cached workspace renters still show cleanly
+    for (const [uid, f] of flatByUid.entries()) {
+      const propMatch = propById.get(f.propertyId) || null;
+      rentersMap.set(uid, {
+        uniqueId: uid,
+        renterName: String(f.renterName || uid).trim(),
+        propertyId: propMatch?.id || f.propertyId || "",
+        propertyName: propMatch?.name || "",
+        flatId: f.id,
+        flatName: f.flatName || "",
+        accountBadges: [],
+      });
+    }
+  }
+
+  const docByKey = new Map();
+  for (const d of safeDocs) {
+    if (!d) continue;
+    const dUid = String(d.uniqueId || "").trim().toUpperCase();
+    const dMk = String(d.monthKey || "").trim();
+    if (d.id) docByKey.set(d.id, d);
+    if (dUid && dMk) docByKey.set(`${dUid}_${dMk}`, d);
+  }
+
+  const isGlobalActive = Boolean(globalMonthDoc?.active);
+  const q = String(searchQuery || "").trim().toLowerCase();
+  const cards = [];
+
+  for (const renter of rentersMap.values()) {
+    const docId = buildRenterMonthDocId(renter.uniqueId, mk);
+    const existingDoc = docByKey.get(docId) || docByKey.get(`${renter.uniqueId}_${mk}`) || null;
+    const rDoc = existingDoc
+      ? {
+          ...existingDoc,
+          id: existingDoc.id || docId,
+          uniqueId: renter.uniqueId,
+          renterName: existingDoc.renterName || renter.renterName,
+          propertyId: existingDoc.propertyId || renter.propertyId,
+          propertyName: existingDoc.propertyName || renter.propertyName,
+          flatId: existingDoc.flatId || renter.flatId,
+          flatName: existingDoc.flatName || renter.flatName,
+          monthKey: mk,
+          monthLabel: existingDoc.monthLabel || formatMediaMonthLabel(mk),
+          slots: normalizeMediaVerificationSlots(existingDoc.slots),
+        }
+      : {
+          id: docId,
+          uniqueId: renter.uniqueId,
+          renterName: renter.renterName,
+          propertyId: renter.propertyId,
+          propertyName: renter.propertyName,
+          flatId: renter.flatId,
+          flatName: renter.flatName,
+          monthKey: mk,
+          monthLabel: formatMediaMonthLabel(mk),
+          personalOverride: null,
+          requestStatus: isGlobalActive ? "active" : "idle",
+          slots: normalizeMediaVerificationSlots(null),
+          requestedAtMs: 0,
+          updatedAtMs: 0,
+          updatedAt: "",
+        };
+
+    let effective;
+    if (rDoc.personalOverride === "active") {
+      effective = { isActive: true, source: "personal_active" };
+    } else if (rDoc.personalOverride === "closed") {
+      effective = { isActive: false, source: "personal_closed" };
+    } else if (isGlobalActive) {
+      effective = { isActive: true, source: "global_active" };
+    } else {
+      effective = { isActive: false, source: "inactive" };
+    }
+
+    const slotList = [rDoc.slots.electricity, rDoc.slots.water, rDoc.slots.png];
+    const applicableSlots = slotList.filter((s) => !s.notApplicable);
+    const requiredCount = applicableSlots.length;
+    const approvedCount = applicableSlots.filter((s) => s.status === "approved").length;
+    const uploadedCount = applicableSlots.filter((s) => s.status === "uploaded").length;
+    const isVerified = requiredCount === 0 ? true : approvedCount >= requiredCount;
+    const badgeText =
+      requiredCount === 0
+        ? "All N/A"
+        : isVerified
+        ? `Verified (${approvedCount}/${requiredCount})`
+        : `${approvedCount}/${requiredCount} Verified`;
+
+    const progress = {
+      isVerified,
+      approvedCount,
+      requiredCount,
+      uploadedCount,
+      pendingCount: Math.max(0, requiredCount - approvedCount),
+      badgeText,
+    };
+
+    if (statusFilter === "verified" && !isVerified) continue;
+    if (statusFilter === "pending_review" && isVerified) continue;
+
+    if (q) {
+      const hay = `${renter.renterName} ${renter.uniqueId} ${renter.flatName} ${renter.propertyName}`.toLowerCase();
+      if (!hay.includes(q)) continue;
+    }
+
+    cards.push({ renter, doc: rDoc, effective, progress });
+  }
+
+  cards.sort((a, b) => {
+    const pCmp = String(a.renter.propertyName || "").localeCompare(String(b.renter.propertyName || ""));
+    if (pCmp !== 0) return pCmp;
+    const fCmp = String(a.renter.flatName || "").localeCompare(String(b.renter.flatName || ""), undefined, { numeric: true });
+    if (fCmp !== 0) return fCmp;
+    return String(a.renter.renterName || "").localeCompare(String(b.renter.renterName || ""));
+  });
+
+  return cards;
+}
+
+// Alias for compatibility with any caller referencing Tenant instead of Renter
+function buildActiveTenantVerificationCards(...args) {
+  return buildActiveRenterVerificationCards(...args);
+}
+
+function enforceThreeMonthRetention(historyEntries, maxPerCategory = 3) {
+  const limit = Math.max(1, Number(maxPerCategory) || 3);
+  const groups = new Map();
+  for (const entry of Array.isArray(historyEntries) ? historyEntries : []) {
+    if (!entry) continue;
+    const key = `${String(entry.uniqueId || "").trim().toUpperCase()}__${String(entry.category || "electricity").trim().toLowerCase()}`;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(entry);
+  }
+  const kept = [];
+  const expiredToDelete = [];
+  for (const list of groups.values()) {
+    list.sort((a, b) => {
+      const mkCmp = String(b.monthKey || "").localeCompare(String(a.monthKey || ""));
+      if (mkCmp !== 0) return mkCmp;
+      return Number(b.uploadedAtMs || 0) - Number(a.uploadedAtMs || 0);
+    });
+    kept.push(...list.slice(0, limit));
+    expiredToDelete.push(...list.slice(limit));
+  }
+  kept.sort((a, b) => {
+    const mkCmp = String(b.monthKey || "").localeCompare(String(a.monthKey || ""));
+    if (mkCmp !== 0) return mkCmp;
+    return Number(b.uploadedAtMs || 0) - Number(a.uploadedAtMs || 0);
+  });
+  return { kept, expiredToDelete };
+}
+
+function computeRenterThreeMonthDocPrune(uniqueId, newMonthKey, renterDocs = [], historyPhotos = [], keepCount = 3) {
+  const targetUid = String(uniqueId || "").trim().toUpperCase();
+  const targetNewMk = String(newMonthKey || "").trim();
+  const limit = Math.max(1, Number(keepCount) || 3);
+  if (!targetUid) {
+    return { expiredMonths: [], docsToClear: [], historyToDelete: [], fileIdsToDelete: [] };
+  }
+  const monthSet = new Set();
+  if (targetNewMk) monthSet.add(targetNewMk);
+  const matchingDocs = (Array.isArray(renterDocs) ? renterDocs : []).filter(
+    (d) => d && String(d.uniqueId || "").trim().toUpperCase() === targetUid
+  );
+  const matchingHist = (Array.isArray(historyPhotos) ? historyPhotos : []).filter(
+    (h) => h && String(h.uniqueId || "").trim().toUpperCase() === targetUid
+  );
+  for (const d of matchingDocs) if (d.monthKey) monthSet.add(String(d.monthKey).trim());
+  for (const h of matchingHist) if (h.monthKey) monthSet.add(String(h.monthKey).trim());
+
+  const sortedMonths = Array.from(monthSet).sort((a, b) => b.localeCompare(a));
+  const expiredMonths = sortedMonths.slice(limit);
+  if (!expiredMonths.length) {
+    return { expiredMonths: [], docsToClear: [], historyToDelete: [], fileIdsToDelete: [] };
+  }
+  const expiredSet = new Set(expiredMonths);
+  const docsToClear = matchingDocs.filter((d) => expiredSet.has(String(d.monthKey || "").trim()));
+  const historyToDelete = matchingHist.filter((h) => expiredSet.has(String(h.monthKey || "").trim()));
+  const fileIdSet = new Set();
+  for (const d of docsToClear) {
+    const slots = normalizeMediaVerificationSlots(d.slots);
+    for (const s of Object.values(slots)) {
+      if (s.fileId) fileIdSet.add(s.fileId);
+    }
+  }
+  for (const h of historyToDelete) {
+    if (h.fileId) fileIdSet.add(h.fileId);
+  }
+  return {
+    expiredMonths,
+    docsToClear,
+    historyToDelete,
+    fileIdsToDelete: Array.from(fileIdSet),
+  };
+}
+
+function groupHistoryByRenterAndMonth(
+  historyPhotos = [],
+  searchQuery = "",
+  categoryFilter = "all",
+  statusLookupByUid = null,
+  readingLogs = []
+) {
+  const q = String(searchQuery || "").trim().toLowerCase();
+  const catFilter = String(categoryFilter || "all").trim().toLowerCase();
+  const readingByKey = new Map();
+  for (const l of Array.isArray(readingLogs) ? readingLogs : []) {
+    if (!l) continue;
+    const key = buildReadingLogDocId(l.uniqueId, l.category, l.monthKey);
+    readingByKey.set(key, l);
+  }
+
+  const byRenter = new Map();
+  for (const entry of Array.isArray(historyPhotos) ? historyPhotos : []) {
+    if (!entry) continue;
+    const uid = String(entry.uniqueId || "").trim().toUpperCase();
+    if (!uid) continue;
+    if (statusLookupByUid && statusLookupByUid.size > 0 && !statusLookupByUid.has(uid)) {
+      continue;
+    }
+    const cat = String(entry.category || "electricity").trim().toLowerCase();
+    const rLog = readingByKey.get(buildReadingLogDocId(uid, cat, entry.monthKey));
+    const enriched = {
+      ...entry,
+      uniqueId: uid,
+      category: cat,
+      monthLabel: entry.monthLabel || formatMediaMonthLabel(entry.monthKey),
+      readingValue: entry.readingValue || rLog?.readingValue || "",
+      consumedUnits:
+        entry.consumedUnits !== null && entry.consumedUnits !== undefined
+          ? entry.consumedUnits
+          : rLog?.consumedUnits ?? null,
+    };
+    if (!byRenter.has(uid)) {
+      byRenter.set(uid, {
+        uniqueId: uid,
+        renterName: enriched.renterName || uid,
+        propertyName: enriched.propertyName || "",
+        flatName: enriched.flatName || "",
+        countsByCategory: { electricity: 0, water: 0, png: 0 },
+        monthsMap: new Map(),
+      });
+    }
+    const grp = byRenter.get(uid);
+    if (grp.countsByCategory[cat] !== undefined) grp.countsByCategory[cat] += 1;
+
+    if (catFilter !== "all" && cat !== catFilter) continue;
+    if (q) {
+      const hay = `${grp.renterName} ${uid} ${grp.flatName} ${grp.propertyName} ${enriched.monthKey} ${enriched.monthLabel}`.toLowerCase();
+      if (!hay.includes(q)) continue;
+    }
+    const mk = String(enriched.monthKey || "").trim() || getISTMonthKey();
+    if (!grp.monthsMap.has(mk)) {
+      grp.monthsMap.set(mk, {
+        monthKey: mk,
+        monthLabel: formatMediaMonthLabel(mk),
+        entries: [],
+      });
+    }
+    grp.monthsMap.get(mk).entries.push(enriched);
+  }
+
+  const result = [];
+  for (const grp of byRenter.values()) {
+    const months = Array.from(grp.monthsMap.values())
+      .filter((m) => m.entries.length > 0)
+      .sort((a, b) => b.monthKey.localeCompare(a.monthKey));
+    if (months.length === 0) continue;
+    result.push({
+      uniqueId: grp.uniqueId,
+      renterName: grp.renterName,
+      propertyName: grp.propertyName,
+      flatName: grp.flatName,
+      countsByCategory: grp.countsByCategory,
+      months,
+    });
+  }
+  result.sort((a, b) => String(a.renterName || "").localeCompare(String(b.renterName || "")));
+  return result;
+}
+
+function resolveNotificationAudienceGroup(targetScope) {
+  const scope = String(targetScope || "all_active").trim().toLowerCase();
+  if (scope === "managers_viewers_only" || scope.startsWith("user_staff:")) return "staff";
+  if (
+    scope === "renters_only" ||
+    scope.startsWith("prop:") ||
+    scope.startsWith("flat:") ||
+    scope.startsWith("user_renter:")
+  ) {
+    return "renters";
+  }
+  return "all";
+}
+
+function resolveNotificationRuntimeStatus(notif, todayStr = "", nowMs = Date.now()) {
+  if (!notif || notif.active === false) return "Expired";
+  const expiresAt = Number(notif.expiresAtMs || 0);
+  if (expiresAt > 0 && nowMs > expiresAt) return "Expired";
+  const today = String(todayStr || getISTDateString()).trim();
+  const sched = String(notif.scheduleDate || "").trim();
+  if (sched && today && sched > today) return "Scheduled";
+  return "Live";
+}
+
+function filterAndSortNotifications(notifications = [], audienceFilter = "all") {
+  const filter = String(audienceFilter || "all").trim().toLowerCase();
+  const today = getISTDateString();
+  const nowMs = Date.now();
+  return (Array.isArray(notifications) ? notifications : [])
+    .filter((n) => {
+      if (!n || n.active === false) return false;
+      if (resolveNotificationRuntimeStatus(n, today, nowMs) === "Expired") return false;
+      if (filter === "all") return true;
+      const group = String(n.targetAudienceGroup || resolveNotificationAudienceGroup(n.targetScope)).toLowerCase();
+      return group === filter || group === "all";
+    })
+    .sort((a, b) => {
+      const pinDiff = (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0);
+      if (pinDiff !== 0) return pinDiff;
+      return Number(b.createdAtMs || 0) - Number(a.createdAtMs || 0);
+    });
+}
+
+function normUtrStr(val) {
+  return String(val || "").trim().replace(/\s+/g, " ").toLowerCase();
+}
+
+function normalizeUtrNumber(raw) {
+  return String(raw || "").trim().replace(/[\s-]+/g, "").toUpperCase();
+}
+
+function normalizeUtrStatus(raw) {
+  const s = String(raw || "Pending").trim().toLowerCase();
+  if (s === "approved" || s === "verified" || s === "paid") return "Approved";
+  if (s === "rejected" || s === "declined") return "Rejected";
+  return "Pending";
+}
+
+function normalizeUtrPaymentMode(raw) {
+  const s = String(raw || "UPI").trim().toLowerCase();
+  if (s === "cash") return "Cash";
+  if (s.includes("bank") || s.includes("neft") || s.includes("imps") || s.includes("rtgs") || s.includes("transfer")) {
+    return "Bank Transfer";
+  }
+  return "UPI";
+}
+
+function resolveUtrProofImageUrl(proofFileId, proofUrl) {
+  const cleanUrl = String(proofUrl || "").trim();
+  const fileId =
+    extractGoogleDriveFileId(proofFileId) ||
+    extractGoogleDriveFileId(cleanUrl) ||
+    String(proofFileId || "").trim();
+  const directUrl = fileId ? buildDriveDirectImageUrl(fileId, cleanUrl) : cleanUrl;
+  const fallbackUrl = fileId ? buildDriveThumbnailFallbackUrl(fileId) : cleanUrl;
+  return {
+    hasProof: Boolean(directUrl || fileId),
+    fileId,
+    directUrl,
+    fallbackUrl,
+  };
+}
+
+function detectDuplicateUtrNumbers(payments = []) {
+  const countsByUtr = new Map();
+  const approvedUtrs = new Set();
+  for (const p of Array.isArray(payments) ? payments : []) {
+    if (!p) continue;
+    const norm = normalizeUtrNumber(p.utrNumber);
+    if (!norm) continue;
+    const st = normalizeUtrStatus(p.status);
+    if (st !== "Rejected") {
+      countsByUtr.set(norm, (countsByUtr.get(norm) || 0) + 1);
+    }
+    if (st === "Approved") approvedUtrs.add(norm);
+  }
+  const duplicateUtrs = new Set();
+  for (const [k, cnt] of countsByUtr.entries()) {
+    if (cnt > 1) duplicateUtrs.add(k);
+  }
+  return { duplicateUtrs, approvedUtrs, countsByUtr };
+}
+
+function mergeUtrPaymentsSources(sheetRows = [], firebaseRows = []) {
+  const byId = new Map();
+  const addRow = (row, source) => {
+    if (!row || typeof row !== "object") return;
+    const id = String(row.id || row.paymentId || "").trim() || `utr_${normalizeUtrNumber(row.utrNumber)}_${row.paymentDate || ""}`;
+    if (!id) return;
+    const normalized = {
+      ...row,
+      id,
+      uniqueId: String(row.uniqueId || "").trim().toUpperCase(),
+      amount: roundMoney(row.amount || 0),
+      utrNumber: String(row.utrNumber || "").trim(),
+      paymentMode: normalizeUtrPaymentMode(row.paymentMode),
+      status: normalizeUtrStatus(row.status),
+      createdAtMs: Number(row.createdAtMs || 0),
+      updatedAtMs: Number(row.updatedAtMs || 0),
+    };
+    const existing = byId.get(id);
+    if (!existing) {
+      byId.set(id, { ...normalized, __source: source });
+      return;
+    }
+    const existingTs = Math.max(existing.updatedAtMs || 0, existing.createdAtMs || 0);
+    const nextTs = Math.max(normalized.updatedAtMs || 0, normalized.createdAtMs || 0);
+    if (source === "firebase" && (nextTs >= existingTs || existing.status === "Pending")) {
+      byId.set(id, {
+        ...existing,
+        ...normalized,
+        proofUrl: normalized.proofUrl || existing.proofUrl || "",
+        proofFileId: normalized.proofFileId || existing.proofFileId || "",
+        __source: "firebase",
+      });
+    } else if (nextTs > existingTs) {
+      byId.set(id, { ...existing, ...normalized });
+    }
+  };
+  for (const r of Array.isArray(sheetRows) ? sheetRows : []) addRow(r, "sheet");
+  for (const r of Array.isArray(firebaseRows) ? firebaseRows : []) addRow(r, "firebase");
+  return Array.from(byId.values())
+    .map(({ __source, ...rest }) => rest)
+    .sort((a, b) => {
+      const tsDiff = Number(b.createdAtMs || b.updatedAtMs || 0) - Number(a.createdAtMs || a.updatedAtMs || 0);
+      if (tsDiff !== 0) return tsDiff;
+      return String(b.paymentDate || "").localeCompare(String(a.paymentDate || ""));
+    });
+}
+
+function monthKeyToIndex(mk) {
+  const m = /^(\d{4})-(\d{1,2})/.exec(String(mk || "").trim());
+  if (!m) return null;
+  return Number(m[1]) * 12 + (Number(m[2]) - 1);
+}
+
+function findUtrProofsOlderThanThreeMonths(payments = [], currentMonthKey = "") {
+  const curIdx = monthKeyToIndex(currentMonthKey || getISTMonthKey());
+  if (curIdx === null) return [];
+  return (Array.isArray(payments) ? payments : []).filter((p) => {
+    if (!p) return false;
+    const hasProof = Boolean(String(p.proofFileId || "").trim() || String(p.proofUrl || "").trim());
+    if (!hasProof) return false;
+    const pDateMk =
+      String(p.paymentDate || "").slice(0, 7) ||
+      (p.createdAtMs ? getISTMonthKey(p.createdAtMs) : "");
+    const pIdx = monthKeyToIndex(pDateMk);
+    return pIdx !== null && curIdx - pIdx >= 3;
+  });
+}
+
+function filterUtrPaymentsForActiveRegisteredRenters(
+  payments = [],
+  users = [],
+  flats = [],
+  properties = [],
+  options = {}
+) {
+  const activeRenters = getActiveRegisteredRenterUsers(users);
+  const activeUidSet = new Set(
+    activeRenters
+      .map((u) => String(u.uniqueId || u.renterId || u.userId || "").trim().toUpperCase())
+      .filter(Boolean)
+  );
+  const propById = new Map((Array.isArray(properties) ? properties : []).map((p) => [p.id, p]));
+  const flatById = new Map((Array.isArray(flats) ? flats : []).map((f) => [f.id, f]));
+  const flatByUid = new Map();
+  for (const f of Array.isArray(flats) ? flats : []) {
+    if (!f) continue;
+    const u = String(f.uniqueId || f.renterId || "").trim().toUpperCase();
+    if (u) flatByUid.set(u, f);
+  }
+
+  const scoped = (Array.isArray(payments) ? payments : [])
+    .filter((p) => {
+      if (!p) return false;
+      if (activeUidSet.size === 0) return true;
+      const uid = String(p.uniqueId || "").trim().toUpperCase();
+      return !uid || activeUidSet.has(uid);
+    })
+    .map((p) => {
+      const uid = String(p.uniqueId || "").trim().toUpperCase();
+      const flat = (p.flatId && flatById.get(p.flatId)) || (uid && flatByUid.get(uid)) || null;
+      const prop = (p.propertyId && propById.get(p.propertyId)) || (flat && propById.get(flat.propertyId)) || null;
+      return {
+        ...p,
+        uniqueId: uid,
+        status: normalizeUtrStatus(p.status),
+        paymentMode: normalizeUtrPaymentMode(p.paymentMode),
+        propertyName: p.propertyName || prop?.name || "",
+        flatName: p.flatName || flat?.flatName || "",
+        renterName: p.renterName || flat?.renterName || uid || "Tenant",
+      };
+    });
+
+  const dupInfo = detectDuplicateUtrNumbers(scoped);
+  const enriched = scoped.map((p) => {
+    const normUtr = normalizeUtrNumber(p.utrNumber);
+    const isDup = Boolean(normUtr && dupInfo.duplicateUtrs.has(normUtr));
+    const isDupApproved = Boolean(
+      normUtr && p.status === "Pending" && dupInfo.approvedUtrs.has(normUtr)
+    );
+    return {
+      ...p,
+      isDuplicate: isDup,
+      isDuplicateAlreadyApproved: isDupApproved,
+    };
+  });
+
+  const counts = { all: enriched.length, Pending: 0, Approved: 0, Rejected: 0 };
+  for (const p of enriched) {
+    if (counts[p.status] !== undefined) counts[p.status] += 1;
+  }
+
+  const statusFilter = String(options?.statusFilter || "all").trim();
+  const q = String(options?.searchQuery || "").trim().toLowerCase();
+  const filtered = enriched.filter((p) => {
+    if (statusFilter !== "all" && p.status !== statusFilter) return false;
+    if (q) {
+      const hay = `${p.utrNumber} ${p.renterName} ${p.uniqueId} ${p.flatName} ${p.propertyName} ${p.billingMonth} ${p.amount}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  return { filtered, counts };
+}
+
+function countPendingUtrs(utrPayments, users, flats, properties) {
+  return filterUtrPaymentsForActiveRegisteredRenters(utrPayments, users, flats, properties).counts.Pending;
+}
+
+function formatUtrCardPrimaryLine(item) {
+  if (!item) return "Payment";
+  const unit = [item.propertyName, item.flatName].filter(Boolean).join(" • ");
+  return `₹${formatINR(item.amount || 0)} — ${item.renterName || "Tenant"}${unit ? ` (${unit})` : ""}`;
+}
+
+function formatUtrCardSubtextLine(item) {
+  if (!item) return "";
+  const parts = [];
+  if (item.utrNumber) parts.push(`UTR: ${item.utrNumber}`);
+  if (item.paymentDate) parts.push(formatDisplayDateDDMMYYYY(item.paymentDate));
+  if (item.billingMonth) parts.push(item.billingMonth);
+  if (item.verifiedBy && normalizeUtrStatus(item.status) === "Approved") {
+    parts.push(`Verified by ${item.verifiedBy}`);
+  }
+  return parts.join(" · ");
+}
+
+function applyUtrApprovalToBillsLocal(bills = [], utrItem = null, paymentDate = "") {
+  const list = Array.isArray(bills) ? [...bills] : [];
+  if (!utrItem || !list.length) return { updatedBills: list, updatedBill: null };
+  const targetReceiptId = String(utrItem.receiptId || utrItem.billId || "").trim();
+  const targetFlatId = String(utrItem.flatId || "").trim();
+  const targetUid = String(utrItem.uniqueId || "").trim().toUpperCase();
+  const targetMonthNorm = normUtrStr(utrItem.billingMonth);
+
+  let idx = targetReceiptId
+    ? list.findIndex((b) => String(b?.id || "") === targetReceiptId)
+    : -1;
+  if (idx < 0) {
+    idx = list.findIndex((b) => {
+      if (!b) return false;
+      const flatMatch =
+        (targetFlatId && String(b.flatId || "") === targetFlatId) ||
+        (targetUid && String(b.uniqueId || b.renterId || "").trim().toUpperCase() === targetUid) ||
+        (utrItem.flatName && normUtrStr(b.flatName) === normUtrStr(utrItem.flatName));
+      if (!flatMatch) return false;
+      if (targetMonthNorm) {
+        return normUtrStr(b.billingMonth) === targetMonthNorm;
+      }
+      return Number(b.closingBalance || 0) > 0;
+    });
+  }
+  if (idx < 0) return { updatedBills: list, updatedBill: null };
+
+  const orig = getImmutableReceiptData(list[idx]);
+  const addAmount = roundMoney(utrItem.amount || 0);
+  const nextTotalPaid = roundMoney((Number(orig.totalAmountPaid) || 0) + addAmount);
+  const grandTotal = roundMoney(orig.grandTotalBilled || 0);
+  const nextClosing = roundMoney(grandTotal - nextTotalPaid);
+  const nextStatus = nextClosing <= 0 ? "Paid" : "Due";
+  const updatedBill = createImmutableBillSnapshot({
+    ...orig,
+    totalAmountPaid: nextTotalPaid,
+    closingBalance: nextClosing,
+    status: nextStatus,
+    paymentDate: String(paymentDate || utrItem.paymentDate || orig.paymentDate || getISTDateString()),
+    paymentMode: normalizeUtrPaymentMode(utrItem.paymentMode || orig.paymentMode),
+    utrNumber: utrItem.utrNumber || orig.utrNumber || "",
+    locked: true,
+  });
+  const updatedBills = upsertEditedBillInList(list, orig.id, updatedBill);
+  return { updatedBills, updatedBill };
+}
+
+function revertUtrApprovalOnBillsLocal(bills = [], utrItem = null) {
+  const list = Array.isArray(bills) ? [...bills] : [];
+  if (!utrItem || !list.length) return { updatedBills: list, revertedBill: null };
+  const targetId = String(utrItem.appliedBillId || utrItem.receiptId || utrItem.billId || "").trim();
+  if (!targetId) return { updatedBills: list, revertedBill: null };
+  const idx = list.findIndex((b) => String(b?.id || "") === targetId);
+  if (idx < 0) return { updatedBills: list, revertedBill: null };
+
+  const orig = getImmutableReceiptData(list[idx]);
+  const subAmount = roundMoney(utrItem.appliedAmount || utrItem.amount || 0);
+  const nextTotalPaid = Math.max(0, roundMoney((Number(orig.totalAmountPaid) || 0) - subAmount));
+  const grandTotal = roundMoney(orig.grandTotalBilled || 0);
+  const nextClosing = roundMoney(grandTotal - nextTotalPaid);
+  const nextStatus = nextClosing <= 0 ? "Paid" : "Due";
+  const revertedBill = createImmutableBillSnapshot({
+    ...orig,
+    totalAmountPaid: nextTotalPaid,
+    closingBalance: nextClosing,
+    status: nextStatus,
+    locked: true,
+  });
+  const updatedBills = upsertEditedBillInList(list, orig.id, revertedBill);
+  return { updatedBills, revertedBill };
+}
+
+function normalizeMaintenanceTicketStatus(status) {
+  const s = String(status || "Pending").trim().toLowerCase();
+  if (s === "resolved" || s === "closed" || s === "done" || s === "completed") return "Resolved";
+  if (s === "in progress" || s === "in_progress" || s === "working" || s === "assigned") return "In Progress";
+  return "Pending";
+}
+
+function filterMaintenanceTickets(
+  tickets = [],
+  users = [],
+  flats = [],
+  properties = [],
+  options = {}
+) {
+  const activeRenters = getActiveRegisteredRenterUsers(users);
+  const activeUidSet = new Set(
+    activeRenters
+      .map((u) => String(u.uniqueId || u.renterId || u.userId || "").trim().toUpperCase())
+      .filter(Boolean)
+  );
+  const propById = new Map((Array.isArray(properties) ? properties : []).map((p) => [p.id, p]));
+  const flatById = new Map((Array.isArray(flats) ? flats : []).map((f) => [f.id, f]));
+
+  const scoped = (Array.isArray(tickets) ? tickets : [])
+    .filter((t) => {
+      if (!t) return false;
+      if (activeUidSet.size === 0) return true;
+      const uid = String(t.uniqueId || "").trim().toUpperCase();
+      return !uid || activeUidSet.has(uid);
+    })
+    .map((t) => {
+      const flat = t.flatId ? flatById.get(t.flatId) : null;
+      const prop = (t.propertyId && propById.get(t.propertyId)) || (flat && propById.get(flat.propertyId)) || null;
+      return {
+        ...t,
+        status: normalizeMaintenanceTicketStatus(t.status),
+        propertyName: t.propertyName || prop?.name || "",
+        flatName: t.flatName || flat?.flatName || "",
+        renterName: t.renterName || flat?.renterName || t.uniqueId || "Renter",
+      };
+    });
+
+  const counts = { all: scoped.length, Pending: 0, "In Progress": 0, Resolved: 0 };
+  for (const t of scoped) {
+    if (counts[t.status] !== undefined) counts[t.status] += 1;
+  }
+
+  const statusFilter = String(options?.statusFilter || "all").trim();
+  const q = String(options?.searchQuery || "").trim().toLowerCase();
+  const filtered = scoped.filter((t) => {
+    if (statusFilter !== "all" && t.status !== statusFilter) return false;
+    if (q) {
+      const hay = `${t.title} ${t.description} ${t.category} ${t.renterName} ${t.uniqueId} ${t.flatName} ${t.propertyName} ${t.assignedManagerName}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  return { filtered, counts };
+}
+
+function countActiveMaintenanceTickets(tickets, users, flats, properties) {
+  const { counts } = filterMaintenanceTickets(tickets, users, flats, properties);
+  return (counts.Pending || 0) + (counts["In Progress"] || 0);
+}
+

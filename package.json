@@ -1,0 +1,12 @@
+{
+  "name": "kirayahub-admin-site2",
+  "version": "1.0.0",
+  "private": true,
+  "description": "KirayaHub Site 2 Admin Web App (Vanilla HTML/CSS/JS)",
+  "scripts": {
+    "dev": "node -e \"const http=require('http'),fs=require('fs'),path=require('path');const root=process.cwd();const port=3000;const mime={'.html':'text/html; charset=utf-8','.js':'application/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.ico':'image/x-icon'};http.createServer((req,res)=>{const clean=(req.url||'/').split('?')[0];let rel='/index.html';try{rel=decodeURIComponent(clean==='/'?'/index.html':clean);}catch{res.writeHead(400);return res.end('Bad Request');}const full=path.resolve(root,'.'+rel);if(!full.startsWith(root)){res.writeHead(403);return res.end('Forbidden');}fs.stat(full,(e,st)=>{const target=(!e&&st.isDirectory())?path.join(full,'index.html'):full;fs.readFile(target,(err,buf)=>{if(err){res.writeHead(404,{'Content-Type':'text/plain'});return res.end('Not Found');}const ext=path.extname(target).toLowerCase();res.writeHead(200,{'Content-Type':mime[ext]||'application/octet-stream','Cache-Control':'no-store'});res.end(buf);});});}).listen(port,'0.0.0.0',()=>console.log('KirayaHub dev server ready at http://localhost:'+port));\"",
+    "start": "npm run dev",
+    "build": "node -e \"const fs=require('fs'),cp=require('child_process');for(const f of fs.readdirSync('js').filter(x=>x.endsWith('.js'))){cp.execFileSync(process.execPath,['--check','js/'+f],{stdio:'inherit'});}console.log('All 13 JS modules syntax-checked OK.');\"",
+    "lint": "npm run build"
+  }
+}

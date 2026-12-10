@@ -96,8 +96,15 @@ async function callAppsScript(action, payload = {}) {
         error: `Google Apps Script returned an unexpected response (HTTP ${res.status}). Check Web App deployment access ("Anyone").`,
       };
     }
-    if (json.ok === false) {
-      return { ok: false, code: json.code || "", error: json.error || "Apps Script returned an error." };
+    if (!res.ok) {
+      return {
+        ok: false,
+        code: (json && json.code) || String(res.status),
+        error: (json && json.error) || `Google Apps Script request failed (HTTP ${res.status}).`,
+      };
+    }
+    if (!json || typeof json !== "object" || json.ok === false) {
+      return { ok: false, code: (json && json.code) || "", error: (json && json.error) || "Apps Script returned an error." };
     }
     return { ok: true, data: json.data ?? json, raw: json };
   } catch (err) {
@@ -245,7 +252,12 @@ function sanitizeWorkspaceRows(raw) {
 
 async function fetchAppsScriptWorkspace() {
   const res = await callAppsScript("get_workspace");
-  if (res.ok && res.data && typeof res.data === "object") {
+  if (
+    res.ok &&
+    res.data &&
+    typeof res.data === "object" &&
+    (Array.isArray(res.data.properties) || Array.isArray(res.data.flats))
+  ) {
     return { ok: true, data: sanitizeWorkspaceRows(res.data) };
   }
   return {
@@ -1307,6 +1319,9 @@ async function loadAdminPanelSheetData(section = "all", silent = false) {
       if (res.ok && res.data && typeof res.data === "object") {
         const sheetUtrs = Array.isArray(res.data.utrPayments) ? res.data.utrPayments : [];
         ap.utrSheetRows = sheetUtrs;
+        if (typeof khSessionCacheWrite === "function" && typeof KH_SESSION_CACHE_KEYS !== "undefined") {
+          khSessionCacheWrite(KH_SESSION_CACHE_KEYS.UTR_SHEET, sheetUtrs);
+        }
         ap.utrPayments = mergeUtrPaymentsSources(sheetUtrs, ap.utrFirebaseRows || []);
         runUtrThreeMonthProofAutoCleanup(ap.utrPayments).then((cleaned) => {
           if (cleaned !== ap.utrPayments) {
@@ -1336,6 +1351,9 @@ async function loadAdminPanelSheetData(section = "all", silent = false) {
           ? res.data.utrPayments
           : [];
         ap.utrSheetRows = sheetUtrs;
+        if (typeof khSessionCacheWrite === "function" && typeof KH_SESSION_CACHE_KEYS !== "undefined") {
+          khSessionCacheWrite(KH_SESSION_CACHE_KEYS.UTR_SHEET, sheetUtrs);
+        }
         ap.utrPayments = mergeUtrPaymentsSources(sheetUtrs, ap.utrFirebaseRows || []);
         runUtrThreeMonthProofAutoCleanup(ap.utrPayments).then((cleaned) => {
           if (cleaned !== ap.utrPayments) {
@@ -1378,6 +1396,14 @@ function applyLandFdDataToState(rawData) {
   if (Array.isArray(rawData.fdPortfolio)) lfd.fdPortfolio = rawData.fdPortfolio;
   lfd.loadedOnce = true;
   lfd.error = "";
+  if (typeof khSessionCacheWrite === "function" && typeof KH_SESSION_CACHE_KEYS !== "undefined") {
+    khSessionCacheWrite(KH_SESSION_CACHE_KEYS.LAND_FD, {
+      landPlots: lfd.plots || [],
+      farmingPartners: lfd.partners || [],
+      landAllotments: lfd.allotments || [],
+      fdPortfolio: lfd.fdPortfolio || [],
+    });
+  }
 }
 
 async function loadLandAndFdData(silent = false) {

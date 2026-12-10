@@ -1742,10 +1742,66 @@ function renderTicketResolveModal() {
     </div>`;
 }
 
+function renderInitialBootSkeleton(page, isDark) {
+  const cardBg = isDark
+    ? "bg-slate-900/75 border-white/10"
+    : "bg-white/90 border-slate-200 shadow-sm";
+  const barBg = isDark ? "bg-slate-800/90" : "bg-slate-200/90";
+  const subBarBg = isDark ? "bg-slate-800/60" : "bg-slate-100";
+  const pageTitle =
+    page === "alerts"
+      ? "Loading Control Center..."
+      : page === "land"
+      ? "Loading Land & FD Records..."
+      : page === "profile"
+      ? "Loading Admin Profile..."
+      : page === "flat"
+      ? "Loading Flat Workspace..."
+      : "Loading Properties & Flats...";
+
+  return `
+    <div data-testid="kh-initial-loading-skeleton" class="mx-auto max-w-[1440px] px-4 sm:px-6 py-6 space-y-6 animate-pulse">
+      <div class="flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 ${cardBg}">
+        <div class="flex items-center gap-3">
+          <span class="h-8 w-8 rounded-xl bg-blue-600/20 border border-blue-500/30 flex items-center justify-center text-blue-500">
+            ${iconHtml("loader-2", "h-4 w-4 animate-spin")}
+          </span>
+          <div>
+            <div class="text-sm font-extrabold ${isDark ? "text-white" : "text-slate-900"}">${pageTitle}</div>
+            <div class="text-[11px] font-medium ${isDark ? "text-slate-400" : "text-slate-500"}">Syncing live workspace from Firebase &amp; Google Sheets...</div>
+          </div>
+        </div>
+        <span class="rounded-full bg-blue-500/15 border border-blue-500/30 px-2.5 py-1 text-[10px] font-bold text-blue-400">First Sync</span>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        ${[1, 2, 3]
+          .map(
+            () => `
+          <div class="rounded-2xl border p-5 space-y-4 ${cardBg}">
+            <div class="flex items-center justify-between gap-3">
+              <div class="h-5 w-36 rounded-lg ${barBg}"></div>
+              <div class="h-5 w-16 rounded-full ${subBarBg}"></div>
+            </div>
+            <div class="space-y-2">
+              <div class="h-3.5 w-full rounded-md ${subBarBg}"></div>
+              <div class="h-3.5 w-2/3 rounded-md ${subBarBg}"></div>
+            </div>
+            <div class="pt-3 border-t ${isDark ? "border-white/10" : "border-slate-100"} flex items-center justify-between">
+              <div class="h-4 w-24 rounded-md ${barBg}"></div>
+              <div class="h-4 w-20 rounded-md ${subBarBg}"></div>
+            </div>
+          </div>`
+          )
+          .join("")}
+      </div>
+    </div>`;
+}
+
 function renderApp() {
   const root = document.getElementById("root");
   if (!root) return;
   const resolvedTheme = getResolvedTheme();
+  const isDark = resolvedTheme === "dark";
   document.documentElement.dataset.theme = resolvedTheme;
   const page = state.currentPage || getCurrentPageName();
 
@@ -1757,6 +1813,13 @@ function renderApp() {
       renderToast();
       refreshIcons();
       reapplyActiveButtonLoaders();
+      return;
+    }
+    if (state.loginVerifying || state.pendingBootSession) {
+      document.body.style.backgroundColor = isDark ? "#020617" : "#f8fafc";
+      syncPersistentBackground("hidden");
+      root.innerHTML = `<div class="kh-app-shell min-h-screen w-full ${isDark ? "bg-slate-950 text-white" : "bg-slate-50 text-slate-900"}" data-theme="${resolvedTheme}">${renderInitialBootSkeleton(page, isDark)}<div id="kh-toast-host"></div></div>`;
+      refreshIcons();
     }
     return;
   }
@@ -1808,7 +1871,16 @@ function renderApp() {
   if (prevApTabsBar) state.adminPanelTabsScrollLeft = prevApTabsBar.scrollLeft;
 
   const pageContentSnap = typeof window.capturePageFormSnapshot === "function" ? window.capturePageFormSnapshot() : null;
-  const mainHtml = typeof window.renderPageMainContent === "function" ? window.renderPageMainContent() : "";
+  const shouldShowFirstLoadSkeleton =
+    Boolean(state.initialWorkspaceLoading) &&
+    (page === "home" || (page === "flat" && !activeFlat)) &&
+    state.workspace.properties.length === 0 &&
+    state.workspace.flats.length === 0;
+  const mainHtml = shouldShowFirstLoadSkeleton
+    ? renderInitialBootSkeleton(page, isDark)
+    : typeof window.renderPageMainContent === "function"
+    ? window.renderPageMainContent()
+    : "";
 
   document.body.style.overflow = state.accountBlockedModal || inlineViewMode ? "hidden" : "";
 

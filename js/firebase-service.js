@@ -3,6 +3,140 @@
  * ========================================================================== */
 "use strict";
 
+/* ============================================================================
+ * STALE-WHILE-REVALIDATE SESSION STORAGE CACHE (0-SECOND PAGE NAVIGATION)
+ * ========================================================================== */
+const KH_SESSION_CACHE_KEYS = {
+  USERS: "kh_swr_users_v1",
+  BACKGROUND: "kh_swr_bg_v1",
+  THEME: "kh_swr_theme_v1",
+  NOTIFICATIONS: "kh_swr_notifs_v1",
+  MEDIA_GLOBAL: "kh_swr_media_global_v1",
+  MEDIA_RENTERS: "kh_swr_media_renters_v1",
+  MEDIA_HISTORY: "kh_swr_media_history_v1",
+  MEDIA_READINGS: "kh_swr_media_readings_v1",
+  UTR_FIREBASE: "kh_swr_utr_fb_v1",
+  UTR_SHEET: "kh_swr_utr_sheet_v1",
+  TICKETS: "kh_swr_tickets_v1",
+  MAINT_EXPENSES: "kh_swr_maint_exp_v1",
+  APP_LINKS: "kh_swr_app_links_v1",
+  LAND_FD: "kh_swr_land_fd_v1",
+};
+
+function khSessionCacheRead(key, fallback = null) {
+  try {
+    const raw = window.sessionStorage.getItem(key);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" && "d" in parsed ? parsed.d : parsed;
+  } catch {
+    return fallback;
+  }
+}
+
+function khSessionCacheWrite(key, value) {
+  try {
+    window.sessionStorage.setItem(key, JSON.stringify({ t: Date.now(), d: value }));
+  } catch {}
+}
+
+function khSessionCacheClearAll() {
+  try {
+    for (const k of Object.values(KH_SESSION_CACHE_KEYS)) {
+      window.sessionStorage.removeItem(k);
+    }
+    window.sessionStorage.removeItem("kh_nav_state");
+  } catch {}
+}
+
+function hydrateFirebaseStateFromSessionCache() {
+  const status = {
+    hasUsers: false,
+    hasBg: false,
+    hasTheme: false,
+    hasAdminPanel: false,
+    hasLandFd: false,
+  };
+  if (typeof state === "undefined" || !state) return status;
+
+  const cachedUsers = khSessionCacheRead(KH_SESSION_CACHE_KEYS.USERS, null);
+  if (Array.isArray(cachedUsers) && cachedUsers.length > 0) {
+    state.users = cachedUsers;
+    status.hasUsers = true;
+  }
+
+  const cachedBg = khSessionCacheRead(KH_SESSION_CACHE_KEYS.BACKGROUND, null);
+  if (cachedBg && typeof cachedBg === "object" && cachedBg.imageUrl) {
+    state.backgroundConfig = { ...state.backgroundConfig, ...cachedBg };
+    state.draftBgUrl = cachedBg.imageUrl;
+    state.draftBgName = cachedBg.fileName || state.draftBgName;
+    status.hasBg = true;
+  }
+
+  const cachedTheme = khSessionCacheRead(KH_SESSION_CACHE_KEYS.THEME, null);
+  if (typeof cachedTheme === "string" && cachedTheme) {
+    const normTheme =
+      typeof normalizeThemePreference === "function"
+        ? normalizeThemePreference(cachedTheme)
+        : cachedTheme;
+    if (normTheme) {
+      state.activeTheme = normTheme;
+      status.hasTheme = true;
+    }
+  } else if (state.session && typeof normalizeSessionKey === "function") {
+    const localMap = loadLocalFallback(STORAGE_KEYS.USER_THEME_MAP, {});
+    const localTheme = normalizeThemePreference(localMap[normalizeSessionKey(state.session.username)]);
+    if (localTheme) {
+      state.activeTheme = localTheme;
+      status.hasTheme = true;
+    }
+  }
+
+  if (state.adminPanel) {
+    const ap = state.adminPanel;
+    const cNotifs = khSessionCacheRead(KH_SESSION_CACHE_KEYS.NOTIFICATIONS, null);
+    if (Array.isArray(cNotifs)) { ap.notifications = cNotifs; status.hasAdminPanel = true; }
+    const cMediaGlobal = khSessionCacheRead(KH_SESSION_CACHE_KEYS.MEDIA_GLOBAL, null);
+    if (cMediaGlobal && typeof cMediaGlobal === "object") { ap.mediaGlobalByMonth = cMediaGlobal; status.hasAdminPanel = true; }
+    const cMediaRenters = khSessionCacheRead(KH_SESSION_CACHE_KEYS.MEDIA_RENTERS, null);
+    if (Array.isArray(cMediaRenters)) { ap.mediaRenterDocs = cMediaRenters; status.hasAdminPanel = true; }
+    const cMediaHistory = khSessionCacheRead(KH_SESSION_CACHE_KEYS.MEDIA_HISTORY, null);
+    if (Array.isArray(cMediaHistory)) { ap.mediaHistoryPhotos = cMediaHistory; status.hasAdminPanel = true; }
+    const cMediaReadings = khSessionCacheRead(KH_SESSION_CACHE_KEYS.MEDIA_READINGS, null);
+    if (Array.isArray(cMediaReadings)) { ap.mediaReadingLogs = cMediaReadings; status.hasAdminPanel = true; }
+    const cUtrFb = khSessionCacheRead(KH_SESSION_CACHE_KEYS.UTR_FIREBASE, null);
+    const cUtrSheet = khSessionCacheRead(KH_SESSION_CACHE_KEYS.UTR_SHEET, null);
+    if (Array.isArray(cUtrFb)) { ap.utrFirebaseRows = cUtrFb; status.hasAdminPanel = true; }
+    if (Array.isArray(cUtrSheet)) { ap.utrSheetRows = cUtrSheet; ap.sheetLoadedOnce = true; status.hasAdminPanel = true; }
+    if (Array.isArray(cUtrFb) || Array.isArray(cUtrSheet)) {
+      ap.utrPayments =
+        typeof mergeUtrPaymentsSources === "function"
+          ? mergeUtrPaymentsSources(ap.utrSheetRows || [], ap.utrFirebaseRows || [])
+          : [...(ap.utrFirebaseRows || []), ...(ap.utrSheetRows || [])];
+    }
+    const cTickets = khSessionCacheRead(KH_SESSION_CACHE_KEYS.TICKETS, null);
+    if (Array.isArray(cTickets)) { ap.tickets = cTickets; status.hasAdminPanel = true; }
+    const cMaintExp = khSessionCacheRead(KH_SESSION_CACHE_KEYS.MAINT_EXPENSES, null);
+    if (Array.isArray(cMaintExp)) { ap.maintenanceExpenses = cMaintExp; status.hasAdminPanel = true; }
+    const cAppLinks = khSessionCacheRead(KH_SESSION_CACHE_KEYS.APP_LINKS, null);
+    if (cAppLinks && typeof cAppLinks === "object") { ap.appLinks = { ...ap.appLinks, ...cAppLinks }; status.hasAdminPanel = true; }
+  }
+
+  if (state.landFd) {
+    const cLandFd = khSessionCacheRead(KH_SESSION_CACHE_KEYS.LAND_FD, null);
+    if (cLandFd && typeof cLandFd === "object") {
+      if (Array.isArray(cLandFd.landPlots)) state.landFd.plots = cLandFd.landPlots;
+      if (Array.isArray(cLandFd.farmingPartners)) state.landFd.partners = cLandFd.farmingPartners;
+      if (Array.isArray(cLandFd.landAllotments)) state.landFd.allotments = cLandFd.landAllotments;
+      if (Array.isArray(cLandFd.fdPortfolio)) state.landFd.fdPortfolio = cLandFd.fdPortfolio;
+      state.landFd.loadedOnce = true;
+      status.hasLandFd = true;
+    }
+  }
+
+  return status;
+}
+
 function getApps() {
   return window.firebase && Array.isArray(window.firebase.apps) ? window.firebase.apps : [];
 }
@@ -94,6 +228,9 @@ function onSnapshot(ref, onNext, onError) {
   const isDocRef = Boolean(ref && typeof ref.set === "function" && typeof ref.add !== "function");
   return ref.onSnapshot(
     (rawSnap) => {
+      if (!isDocRef && rawSnap && rawSnap.metadata && rawSnap.metadata.fromCache && rawSnap.empty) {
+        return;
+      }
       onNext(isDocRef ? wrapDocSnap(rawSnap) : rawSnap);
     },
     onError || (() => {})
@@ -421,6 +558,7 @@ async function fetchFirebaseUsers(fallbackUsers) {
     const list = mergeManagedUserCollections(primaryDocs, fallbackDocs);
     if (list.length > 0) {
       saveLocalFallback(STORAGE_KEYS.LOCAL_USERS, list);
+      khSessionCacheWrite(KH_SESSION_CACHE_KEYS.USERS, list);
       return list;
     }
     return loadLocalFallback(STORAGE_KEYS.LOCAL_USERS, fallbackUsers);
@@ -837,13 +975,15 @@ async function fetchFirebaseBackground(fallbackBg) {
           : data.updatedAt && typeof data.updatedAt.toMillis === "function"
           ? Math.floor(data.updatedAt.toMillis())
           : BG_FALLBACK_VERSION_TS;
-      return {
+      const resolvedBg = {
         imageUrl: typeof data.imageUrl === "string" && data.imageUrl ? data.imageUrl : fallbackBg.imageUrl,
         fileName: typeof data.fileName === "string" ? data.fileName : fallbackBg.fileName,
         locked: Boolean(data.locked ?? true),
         updatedAtMs: resolvedTs,
         updatedBy: typeof data.updatedBy === "string" ? data.updatedBy : "Admin",
       };
+      khSessionCacheWrite(KH_SESSION_CACHE_KEYS.BACKGROUND, resolvedBg);
+      return resolvedBg;
     }
   } catch {}
   return fallbackBg;
@@ -853,6 +993,9 @@ async function saveFirebaseBackground(config) {
   try {
     window.localStorage.removeItem(STORAGE_KEYS.LOCAL_BG_CONFIG);
   } catch {}
+  if (config && config.imageUrl) {
+    khSessionCacheWrite(KH_SESSION_CACHE_KEYS.BACKGROUND, config);
+  }
   const db = getFirebaseDb();
   if (!db) return;
   try {
@@ -883,13 +1026,15 @@ function subscribeFirebaseBackground(onUpdate) {
               : data.updatedAt && typeof data.updatedAt.toMillis === "function"
               ? Math.floor(data.updatedAt.toMillis())
               : BG_FALLBACK_VERSION_TS;
-          onUpdate({
+          const liveBg = {
             imageUrl: data.imageUrl.trim(),
             fileName: typeof data.fileName === "string" && data.fileName ? data.fileName : "custom_bg.jpg",
             locked: Boolean(data.locked ?? true),
             updatedAtMs: resolvedTs,
             updatedBy: typeof data.updatedBy === "string" ? data.updatedBy : "Admin",
-          });
+          };
+          khSessionCacheWrite(KH_SESSION_CACHE_KEYS.BACKGROUND, liveBg);
+          onUpdate(liveBg);
         }
       },
       () => {}
@@ -1282,6 +1427,7 @@ function subscribeFirebaseUserBlockStatus(userDocId, username, onBlockedChange, 
 async function saveFirebaseUserTheme(userDocId, username, theme) {
   const key = normalizeSessionKey(username);
   const normalizedUser = String(username || "").trim().toLowerCase();
+  khSessionCacheWrite(KH_SESSION_CACHE_KEYS.THEME, theme);
   try {
     const map = loadLocalFallback(STORAGE_KEYS.USER_THEME_MAP, {});
     map[key] = theme;
@@ -1331,11 +1477,17 @@ async function fetchFirebaseUserTheme(userDocId, username) {
       ]);
       if (prefSnap.status === "fulfilled" && prefSnap.value && prefSnap.value.exists()) {
         const parsed = normalizeThemePreference(prefSnap.value.data().themePreference);
-        if (parsed) return parsed;
+        if (parsed) {
+          khSessionCacheWrite(KH_SESSION_CACHE_KEYS.THEME, parsed);
+          return parsed;
+        }
       }
       if (userSnap.status === "fulfilled" && userSnap.value && userSnap.value.exists()) {
         const parsed = normalizeThemePreference(userSnap.value.data().themePreference);
-        if (parsed) return parsed;
+        if (parsed) {
+          khSessionCacheWrite(KH_SESSION_CACHE_KEYS.THEME, parsed);
+          return parsed;
+        }
       }
     } catch {}
   }
@@ -1608,6 +1760,7 @@ function subscribeFirebaseNotifications(onUpdate) {
             };
           })
           .sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+        khSessionCacheWrite(KH_SESSION_CACHE_KEYS.NOTIFICATIONS, items);
         onUpdate(items);
       },
       () => {}
@@ -1825,6 +1978,7 @@ function subscribeFirebaseMediaVerification({ onGlobalUpdate, onRentersUpdate, o
               updatedAt: String(data.updatedAt || ""),
             };
           });
+          khSessionCacheWrite(KH_SESSION_CACHE_KEYS.MEDIA_GLOBAL, map);
           onGlobalUpdate(map);
         },
         () => {}
@@ -1855,6 +2009,7 @@ function subscribeFirebaseMediaVerification({ onGlobalUpdate, onRentersUpdate, o
               updatedAt: String(data.updatedAt || ""),
             };
           });
+          khSessionCacheWrite(KH_SESSION_CACHE_KEYS.MEDIA_RENTERS, items);
           onRentersUpdate(items);
         },
         () => {}
@@ -1894,6 +2049,7 @@ function subscribeFirebaseMediaVerification({ onGlobalUpdate, onRentersUpdate, o
           const kept = typeof runMediaThreeMonthAutoCleanup === "function"
             ? await runMediaThreeMonthAutoCleanup(rawItems)
             : rawItems;
+          khSessionCacheWrite(KH_SESSION_CACHE_KEYS.MEDIA_HISTORY, kept);
           onHistoryUpdate(kept);
         },
         () => {}
@@ -1921,6 +2077,7 @@ function subscribeFirebaseMediaVerification({ onGlobalUpdate, onRentersUpdate, o
                 updatedAtMs: Number(data.updatedAtMs || 0),
               };
             });
+            khSessionCacheWrite(KH_SESSION_CACHE_KEYS.MEDIA_READINGS, logs);
             onReadingLogsUpdate(logs);
           },
           () => {}
@@ -1960,6 +2117,7 @@ function subscribeFirebaseAppLinks(onUpdate) {
             updatedBy: String(data.updatedBy || "Admin"),
           };
         });
+        khSessionCacheWrite(KH_SESSION_CACHE_KEYS.APP_LINKS, next);
         onUpdate(next);
       },
       () => {}
@@ -2032,6 +2190,7 @@ function subscribeFirebaseUtrPayments(onUpdate) {
             updatedAtMs: Number(data.updatedAtMs || 0),
           };
         });
+        khSessionCacheWrite(KH_SESSION_CACHE_KEYS.UTR_FIREBASE, items);
         onUpdate(items);
       },
       () => {}
@@ -2109,6 +2268,7 @@ function subscribeFirebaseMaintenanceTickets(onUpdate) {
             };
           })
           .sort((a, b) => Number(b.createdAtMs || 0) - Number(a.createdAtMs || 0));
+        khSessionCacheWrite(KH_SESSION_CACHE_KEYS.TICKETS, items);
         onUpdate(items);
       },
       () => {}
@@ -2143,6 +2303,7 @@ function subscribeFirebaseMaintenanceExpenses(onUpdate) {
             createdAtMs: Number(data.createdAtMs || 0),
           };
         });
+        khSessionCacheWrite(KH_SESSION_CACHE_KEYS.MAINT_EXPENSES, items);
         onUpdate(items);
       },
       () => {}

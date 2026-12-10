@@ -22,7 +22,7 @@ function applyLiveWorkspace(ws) {
     };
   });
   state.workspace = clean;
-  saveWorkspaceSessionCache(clean);
+  saveWorkspaceSessionCache({ ...clean, _cachedAt: Date.now() });
   if (!state.addRenterAadhaarMatched) {
     state.addRenterUniqueId = computeNextSequentialUniqueId(clean, state.users);
   }
@@ -142,12 +142,15 @@ function checkActiveSessionBlockedAgainstUsers(usersList) {
   return false;
 }
 
+const navHistoryRuntime = { skipNextHashChange: false, isRestoring: false };
+
 async function handleLogout() {
   const current = state.session;
   stopSessionMonitors();
   if (current) await clearFirebaseActiveSession(current.id, current.username, current.sessionToken);
   await signOutFirebaseAuth();
   state.session = null;
+  if (typeof khSessionCacheClearAll === "function") khSessionCacheClearAll();
   wipeAllBrowserSessionAndCache();
   window.location.replace(PAGE_ROUTES.login);
 }
@@ -156,6 +159,7 @@ async function handleConflictLogout() {
   stopSessionMonitors();
   await signOutFirebaseAuth();
   state.session = null;
+  if (typeof khSessionCacheClearAll === "function") khSessionCacheClearAll();
   wipeAllBrowserSessionAndCache();
   window.location.replace(PAGE_ROUTES.login);
 }
@@ -166,6 +170,7 @@ async function handleBlockedAccountLogout() {
   if (current) await clearFirebaseActiveSession(current.id, current.username, current.sessionToken);
   await signOutFirebaseAuth();
   state.session = null;
+  if (typeof khSessionCacheClearAll === "function") khSessionCacheClearAll();
   wipeAllBrowserSessionAndCache();
   try { window.sessionStorage.setItem("kirayahub_login_flash_error", ACCOUNT_BLOCKED_MESSAGE); } catch {}
   window.location.replace(PAGE_ROUTES.login);
@@ -176,6 +181,7 @@ async function handleDeletedAccountAutoLogout(reasonMsg = "") {
   stopSessionMonitors();
   state.session = null;
   state.sessionSeenInLiveUsers = false;
+  if (typeof khSessionCacheClearAll === "function") khSessionCacheClearAll();
   wipeAllBrowserSessionAndCache();
   try {
     window.sessionStorage.setItem("kirayahub_login_flash_error", String(reasonMsg || "Your account was deleted from Firebase. You have been signed out automatically."));
@@ -3264,7 +3270,7 @@ state.profileFormError = res.error;
 renderApp();
 return;
 }
-applyProfileBackNavigation(state);
+if (typeof applyProfileBackNavigation === "function") applyProfileBackNavigation(state);
 renderApp();
 } finally {
 if (submitBtn) submitBtn.disabled = false;
@@ -3279,7 +3285,7 @@ if (submitBtn) submitBtn.disabled = true;
 try {
 const res = await handleUpdateAdminProfile({ username });
 if (!res.ok) { state.profileFormError = res.error; renderApp(); return; }
-applyProfileBackNavigation(state);
+if (typeof applyProfileBackNavigation === "function") applyProfileBackNavigation(state);
 renderApp();
 } finally {
 if (submitBtn) submitBtn.disabled = false;
@@ -3296,7 +3302,7 @@ if (submitBtn) submitBtn.disabled = true;
 try {
 const res = await handleUpdateAdminProfile({ password: p1 });
 if (!res.ok) { state.profileFormError = res.error; renderApp(); return; }
-applyProfileBackNavigation(state);
+if (typeof applyProfileBackNavigation === "function") applyProfileBackNavigation(state);
 renderApp();
 } finally {
 if (submitBtn) submitBtn.disabled = false;
@@ -3452,185 +3458,301 @@ stopSubmitLoading();
 }
 });
 /* ============================================================================
-* BOOTSTRAP APPLICATION
+* BOOTSTRAP APPLICATION (STALE-WHILE-REVALIDATE 0-SECOND NAVIGATION)
 * ========================================================================== */
 async function bootstrap() {
-if (state.pendingBootSession) {
-state.loginVerifying = true;
+const page = state.currentPage || getCurrentPageName();
+const cachedWorkspaceBeforeBoot = loadWorkspaceSessionCache();
+const hasCachedWorkspace = Boolean(
+  cachedWorkspaceBeforeBoot &&
+  typeof cachedWorkspaceBeforeBoot === "object" &&
+  (
+    cachedWorkspaceBeforeBoot._cachedAt ||
+    (Array.isArray(cachedWorkspaceBeforeBoot.properties) && cachedWorkspaceBeforeBoot.properties.length > 0) ||
+    (Array.isArray(cachedWorkspaceBeforeBoot.flats) && cachedWorkspaceBeforeBoot.flats.length > 0)
+  )
+);
+
+// 1. Guard unauthenticated access on inner pages immediately (zero black screen)
+if (page !== "login" && !state.pendingBootSession && !state.session) {
+  window.location.replace(PAGE_ROUTES.login);
+  return;
 }
-renderApp();
+
+// 2. Instant Hydration from sessionStorage (0.1s first paint)
+const bootSess = state.pendingBootSession || state.session || null;
+if (bootSess && page !== "login") {
+  state.session = bootSess;
+  state.pendingBootSession = null;
+  state.loginVerifying = false;
+  if (typeof hydrateFirebaseStateFromSessionCache === "function") {
+    hydrateFirebaseStateFromSessionCache();
+  }
+  state.initialWorkspaceLoading = !hasCachedWorkspace;
+  restorePersistedNavStateFromBrowser({ seedHistory: true });
+
+  // Consume any flash toast saved right before navigation (e.g. from login)
+  try {
+    const flashMsg = window.sessionStorage.getItem(STORAGE_KEYS.FLASH_TOAST);
+    if (flashMsg) {
+      window.sessionStorage.removeItem(STORAGE_KEYS.FLASH_TOAST);
+      showToast(flashMsg);
+    }
+  } catch {}
+
+  renderApp();
+  if (typeof window.onPageBootReady === "function") {
+    try { window.onPageBootReady(); } catch {}
+  }
+} else {
+  if (typeof hydrateFirebaseStateFromSessionCache === "function") {
+    hydrateFirebaseStateFromSessionCache();
+  }
+  if (state.pendingBootSession) {
+    state.loginVerifying = true;
+  }
+  renderApp();
+}
+
 // System dark/light listener
 if (typeof window.matchMedia === "function") {
-const mq = window.matchMedia("(prefers-color-scheme: dark)");
-mq.addEventListener?.("change", (ev) => {
-state.systemDark = ev.matches;
-if (state.activeTheme === "system") renderApp();
-});
+  const mq = window.matchMedia("(prefers-color-scheme: dark)");
+  mq.addEventListener?.("change", (ev) => {
+    state.systemDark = ev.matches;
+    if (state.activeTheme === "system") renderApp();
+  });
 }
+
 // Cross-tab single-device detection & live cross-tab block enforcement
 window.addEventListener("storage", (ev) => {
-if (!state.session) return;
-if (ev.key === STORAGE_KEYS.LOCAL_USERS && ev.newValue) {
-try {
-const updatedUsers = JSON.parse(ev.newValue);
-if (Array.isArray(updatedUsers)) {
-state.users = updatedUsers;
-checkActiveSessionBlockedAgainstUsers(updatedUsers);
-}
-} catch {}
-return;
-}
-if (ev.key !== STORAGE_KEYS.ACTIVE_SESSION_REGISTRY || !ev.newValue) return;
-try {
-const registry = JSON.parse(ev.newValue);
-const entry = registry[normalizeSessionKey(state.session.username)];
-if (entry && shouldTriggerSessionConflict(state.session, entry.username, entry.sessionToken)) {
-triggerSessionConflictLockout(state.session.username);
-}
-} catch {}
+  if (!state.session) return;
+  if (ev.key === STORAGE_KEYS.LOCAL_USERS && ev.newValue) {
+    try {
+      const updatedUsers = JSON.parse(ev.newValue);
+      if (Array.isArray(updatedUsers)) {
+        state.users = updatedUsers;
+        checkActiveSessionBlockedAgainstUsers(updatedUsers);
+      }
+    } catch {}
+    return;
+  }
+  if (ev.key !== STORAGE_KEYS.ACTIVE_SESSION_REGISTRY || !ev.newValue) return;
+  try {
+    const registry = JSON.parse(ev.newValue);
+    const entry = registry[normalizeSessionKey(state.session.username)];
+    if (entry && shouldTriggerSessionConflict(state.session, entry.username, entry.sessionToken)) {
+      triggerSessionConflictLockout(state.session.username);
+    }
+  } catch {}
 });
+
 // Purge any legacy single-cell / localStorage workspace or background cache
 try {
-window.localStorage.removeItem("kirayahub_part_b_workspace_v3");
-window.localStorage.removeItem(STORAGE_KEYS.LOCAL_BG_CONFIG);
+  window.localStorage.removeItem("kirayahub_part_b_workspace_v3");
+  window.localStorage.removeItem(STORAGE_KEYS.LOCAL_BG_CONFIG);
 } catch {}
+
 // Live Firebase Admins listener (shared with Site 1)
 subscribeFirebaseAdmins((liveAdmins) => {
-state.users = liveAdmins;
-if (state.session) {
-const matchedSelf = liveAdmins.find((u) => isSameUserAccount(state.session, u));
-if (matchedSelf) {
-const nextUserId = matchedSelf.userId || state.session.userId || "";
-const nextUsername = matchedSelf.username || state.session.username || "";
-const nextName = matchedSelf.name || state.session.name || "";
-const nextEmail = matchedSelf.email !== undefined ? matchedSelf.email : state.session.email || "";
-const nextMobile = matchedSelf.mobile !== undefined ? matchedSelf.mobile : state.session.mobile || "";
-if (
-nextUserId !== state.session.userId ||
-nextUsername !== state.session.username ||
-nextName !== state.session.name ||
-nextEmail !== (state.session.email || "") ||
-nextMobile !== (state.session.mobile || "")
-) {
-state.session = {
-...state.session,
-userId: nextUserId,
-username: nextUsername,
-name: nextName,
-email: nextEmail,
-mobile: nextMobile,
-};
-persistSession(state.session);
-}
-}
-}
-const forcedOut = checkActiveSessionBlockedAgainstUsers(liveAdmins);
-if (forcedOut) return;
-if (state.privateChat.open) {
-renderPrivateChatWidget({ preserveFocus: true });
-}
-updateHeaderChatBadge();
-if (
-state.headerModal === "notifications" ||
-(state.settingsOpen && state.settingsTab === "registerUser" && !state.editingUser) ||
-(state.profileOpen && state.profileSubPage === "registerUser" && !state.editingUser)
-) {
-renderApp();
-}
+  state.users = liveAdmins;
+  if (typeof khSessionCacheWrite === "function" && typeof KH_SESSION_CACHE_KEYS !== "undefined") {
+    khSessionCacheWrite(KH_SESSION_CACHE_KEYS.USERS, liveAdmins);
+  }
+  if (state.session) {
+    const matchedSelf = liveAdmins.find((u) => isSameUserAccount(state.session, u));
+    if (matchedSelf) {
+      const nextUserId = matchedSelf.userId || state.session.userId || "";
+      const nextUsername = matchedSelf.username || state.session.username || "";
+      const nextName = matchedSelf.name || state.session.name || "";
+      const nextEmail = matchedSelf.email !== undefined ? matchedSelf.email : state.session.email || "";
+      const nextMobile = matchedSelf.mobile !== undefined ? matchedSelf.mobile : state.session.mobile || "";
+      if (
+        nextUserId !== state.session.userId ||
+        nextUsername !== state.session.username ||
+        nextName !== state.session.name ||
+        nextEmail !== (state.session.email || "") ||
+        nextMobile !== (state.session.mobile || "")
+      ) {
+        state.session = {
+          ...state.session,
+          userId: nextUserId,
+          username: nextUsername,
+          name: nextName,
+          email: nextEmail,
+          mobile: nextMobile,
+        };
+        persistSession(state.session);
+      }
+    }
+  }
+  const forcedOut = checkActiveSessionBlockedAgainstUsers(liveAdmins);
+  if (forcedOut) return;
+  if (state.privateChat.open) {
+    renderPrivateChatWidget({ preserveFocus: true });
+  }
+  updateHeaderChatBadge();
+  if (
+    state.currentPage === "alerts" ||
+    state.headerModal === "notifications" ||
+    (state.settingsOpen && state.settingsTab === "registerUser" && !state.editingUser) ||
+    (state.profileOpen && state.profileSubPage === "registerUser" && !state.editingUser)
+  ) {
+    renderApp();
+  }
 });
-// Live Firebase Background listener so HD background changes sync globally across all devices & login/home screens without flickering
+
+// Live Firebase Background listener
 subscribeFirebaseBackground((liveBg) => {
-const prev = state.backgroundConfig || {};
-const unchanged =
-String(prev.imageUrl || "").trim() === String(liveBg.imageUrl || "").trim() &&
-Number(prev.updatedAtMs || 0) === Number(liveBg.updatedAtMs || 0) &&
-String(prev.fileName || "") === String(liveBg.fileName || "");
-if (unchanged) return;
-state.backgroundConfig = liveBg;
-state.draftBgUrl = liveBg.imageUrl;
-state.draftBgName = liveBg.fileName;
-if (!state.session) {
-syncPersistentBackground("login");
-} else {
-const activeFlat = state.selectedFlatId
-? state.workspace.flats.find((f) => f.id === state.selectedFlatId) || null
-: null;
-const activeProp = activeFlat
-? state.workspace.properties.find((p) => p.id === activeFlat.propertyId) || null
-: null;
-syncPersistentBackground(activeFlat && activeProp ? "hidden" : "dashboard");
-if (
-(state.settingsOpen && state.settingsTab === "backgroundPhoto") ||
-(state.profileOpen && state.profileSubPage === "backgroundPhoto")
-) {
-const previewImg = document.querySelector('[data-testid="settings-bg-preview"]');
-const nextPreviewUrl = buildCacheBustedBgUrl(
-state.draftBgUrl || state.backgroundConfig.imageUrl || DEFAULT_LUXURY_BG_URL,
-state.backgroundConfig.updatedAtMs
-);
-if (previewImg instanceof HTMLImageElement && previewImg.src !== nextPreviewUrl) {
-previewImg.src = nextPreviewUrl;
-}
-}
-}
+  const prev = state.backgroundConfig || {};
+  const unchanged =
+    String(prev.imageUrl || "").trim() === String(liveBg.imageUrl || "").trim() &&
+    Number(prev.updatedAtMs || 0) === Number(liveBg.updatedAtMs || 0) &&
+    String(prev.fileName || "") === String(liveBg.fileName || "");
+  if (unchanged) return;
+  state.backgroundConfig = liveBg;
+  state.draftBgUrl = liveBg.imageUrl;
+  state.draftBgName = liveBg.fileName;
+  if (!state.session) {
+    syncPersistentBackground("login");
+  } else {
+    const activeFlat = state.selectedFlatId
+      ? state.workspace.flats.find((f) => f.id === state.selectedFlatId) || null
+      : null;
+    const activeProp = activeFlat
+      ? state.workspace.properties.find((p) => p.id === activeFlat.propertyId) || null
+      : null;
+    syncPersistentBackground(activeFlat && activeProp ? "hidden" : "dashboard");
+    if (
+      (state.settingsOpen && state.settingsTab === "backgroundPhoto") ||
+      (state.profileOpen && state.profileSubPage === "backgroundPhoto")
+    ) {
+      const previewImg = document.querySelector('[data-testid="settings-bg-preview"]');
+      const nextPreviewUrl = buildCacheBustedBgUrl(
+        state.draftBgUrl || state.backgroundConfig.imageUrl || DEFAULT_LUXURY_BG_URL,
+        state.backgroundConfig.updatedAtMs
+      );
+      if (previewImg instanceof HTMLImageElement && previewImg.src !== nextPreviewUrl) {
+        previewImg.src = nextPreviewUrl;
+      }
+    }
+  }
 });
-// Initial parallel sync from Firebase + live Google Sheets rows
-const [users, logs, bg, wsRes] = await Promise.all([
-fetchFirebaseUsers(state.users),
-fetchFirebaseLoginLogs(state.loginLogs),
-fetchFirebaseBackground(state.backgroundConfig),
-fetchAppsScriptWorkspace(),
-]);
-state.users = users;
-state.loginLogs = logs;
-if (!state.backgroundConfig.updatedAtMs || (bg.updatedAtMs && bg.updatedAtMs >= state.backgroundConfig.updatedAtMs)) {
-state.backgroundConfig = bg;
-state.draftBgUrl = bg.imageUrl;
-state.draftBgName = bg.fileName;
+
+// Start real-time Firebase monitors right away on authenticated pages (non-blocking)
+if (state.session) {
+  startSessionMonitors();
 }
-if (wsRes.ok) {
-state.lastSheetSyncMs = Date.now();
-applyLiveWorkspace(wsRes.data);
-} else {
-applyLiveWorkspace(EMPTY_WORKSPACE);
+
+// 3. Background Stale-While-Revalidate Sync (Firebase + Google Sheets + Session Check)
+const prevWsJson = hasCachedWorkspace ? JSON.stringify(state.workspace) : "";
+const prevUsersJson = JSON.stringify(state.users || []);
+const revalidateTasks = [
+  fetchFirebaseUsers(state.users),
+  fetchFirebaseLoginLogs(state.loginLogs),
+  fetchFirebaseBackground(state.backgroundConfig),
+  fetchAppsScriptWorkspace(),
+];
+if (bootSess) {
+  revalidateTasks.push(
+    reloadFirebaseAuthAndVerifyToken(),
+    fetchRemoteActiveSessionToken(bootSess.id, bootSess.username)
+  );
 }
-// Strict Live Check on Page Load (user.reload() + fresh token check + single-device sessionToken check + block check)
-const hadPendingBootSession = Boolean(state.pendingBootSession);
-if (state.pendingBootSession) {
-const bootSess = state.pendingBootSession;
-const [authReloadRes, remoteActiveToken] = await Promise.all([
-reloadFirebaseAuthAndVerifyToken(),
-fetchRemoteActiveSessionToken(bootSess.id, bootSess.username),
-]);
-const sessionCheck = verifySingleDeviceSessionOnLoad({
-localSession: bootSess,
-remoteActiveToken,
-users: state.users,
+
+Promise.all(revalidateTasks).then(async (results) => {
+  const [users, logs, bg, wsRes, authReloadRes, remoteActiveToken] = results;
+  let shouldRerender = Boolean(state.initialWorkspaceLoading);
+  state.initialWorkspaceLoading = false;
+
+  if (Array.isArray(users) && users.length > 0) {
+    const nextUsersJson = JSON.stringify(users);
+    if (nextUsersJson !== prevUsersJson) {
+      state.users = users;
+      shouldRerender = true;
+    }
+  }
+  state.loginLogs = logs;
+
+  if (bg && (!state.backgroundConfig.updatedAtMs || (bg.updatedAtMs && bg.updatedAtMs >= state.backgroundConfig.updatedAtMs))) {
+    const bgChanged =
+      String(state.backgroundConfig.imageUrl || "") !== String(bg.imageUrl || "") ||
+      Number(state.backgroundConfig.updatedAtMs || 0) !== Number(bg.updatedAtMs || 0);
+    state.backgroundConfig = bg;
+    state.draftBgUrl = bg.imageUrl;
+    state.draftBgName = bg.fileName;
+    if (bgChanged) shouldRerender = true;
+  }
+
+  if (wsRes && wsRes.ok) {
+    state.lastSheetSyncMs = Date.now();
+    const nextWsJson = JSON.stringify({ ...EMPTY_WORKSPACE, ...wsRes.data });
+    if (nextWsJson !== prevWsJson) {
+      applyLiveWorkspace(wsRes.data);
+      shouldRerender = true;
+    } else {
+      saveWorkspaceSessionCache({ ...state.workspace, _cachedAt: Date.now() });
+    }
+  } else if (!hasCachedWorkspace) {
+    // Keep in-memory EMPTY_WORKSPACE without overwriting sessionStorage cache on transient failure
+    shouldRerender = true;
+  }
+
+  if (bootSess) {
+    const sessionCheck = verifySingleDeviceSessionOnLoad({
+      localSession: bootSess,
+      liveUsers: state.users,
+      remoteActiveSessionToken: remoteActiveToken,
+    });
+    const authFailed = authReloadRes && !authReloadRes.valid;
+    if (authFailed || !sessionCheck.valid) {
+      state.pendingBootSession = null;
+      state.loginVerifying = false;
+      if (sessionCheck.reason === "blocked") {
+        if (page === "login") {
+          state.session = null;
+          state.loginError = "Your account is blocked.";
+          await signOutFirebaseAuth();
+          if (typeof khSessionCacheClearAll === "function") khSessionCacheClearAll();
+          wipeAllBrowserSessionAndCache();
+          renderApp();
+        } else {
+          triggerLiveAccountBlockedLockout();
+        }
+        return;
+      }
+      if (sessionCheck.reason === "session_conflict" && page !== "login") {
+        triggerSessionConflictLockout(bootSess.username);
+        return;
+      }
+      state.session = null;
+      await signOutFirebaseAuth();
+      if (typeof khSessionCacheClearAll === "function") khSessionCacheClearAll();
+      wipeAllBrowserSessionAndCache();
+      if (page !== "login") {
+        window.location.replace(PAGE_ROUTES.login);
+      } else {
+        renderApp();
+      }
+      return;
+    } else if (page === "login" && state.pendingBootSession) {
+      state.session = bootSess;
+      state.pendingBootSession = null;
+      state.loginVerifying = false;
+      window.location.replace(PAGE_ROUTES.home);
+      return;
+    }
+  }
+
+  if (checkActiveSessionBlockedAgainstUsers(state.users)) return;
+  if (shouldRerender) {
+    if (!state.session) syncPersistentBackground("login");
+    else renderApp();
+  }
+}).catch((err) => {
+  state.initialWorkspaceLoading = false;
+  console.error("KirayaHub background revalidation error:", err);
+  if (state.session) renderApp();
 });
-if (!authReloadRes.valid || !sessionCheck.valid) {
-state.pendingBootSession = null;
-state.session = null;
-state.loginVerifying = false;
-await signOutFirebaseAuth();
-wipeAllBrowserSessionAndCache();
-if (sessionCheck.reason === "blocked") {
-state.loginError = "Your account is blocked.";
-}
-} else {
-state.session = bootSess;
-state.pendingBootSession = null;
-state.loginVerifying = false;
-restorePersistedNavStateFromBrowser({ seedHistory: true });
-}
-}
-checkActiveSessionBlockedAgainstUsers(state.users);
-if (state.session || hadPendingBootSession || !state.loginVerifying) {
-if (!state.session && !hadPendingBootSession) {
-syncPersistentBackground("login");
-} else {
-renderApp();
-}
-}
 window.addEventListener("popstate", handleBrowserPopState);
 window.addEventListener("hashchange", () => {
 if (!state.session || state.loginVerifying) return;
@@ -3688,7 +3810,8 @@ state.globalSearchProfileFallback = null;
 renderApp();
 } else if (state.profileOpen) {
 if (state.profileSubPage) {
-applyProfileBackNavigation(state);
+if (typeof applyProfileBackNavigation === "function") applyProfileBackNavigation(state);
+else state.profileSubPage = null;
 } else {
 state.profileOpen = false;
 }
@@ -3789,7 +3912,7 @@ document.body.style.userSelect = "";
 window.addEventListener("pointerup", endZoomPan);
 window.addEventListener("pointercancel", endZoomPan);
 window.addEventListener("resize", () => {
-updateHistoryTableScrollbarThumb();
+if (typeof updateHistoryTableScrollbarThumb === "function") updateHistoryTableScrollbarThumb();
 if (!state.privateChat.open || !state.privateChat.pos) return;
 const winEl = document.getElementById("kh-private-chat-window");
 const nextW = Math.min(410, Math.max(300, (window.innerWidth || 1280) - 16));
@@ -3814,9 +3937,6 @@ window.addEventListener("focus", syncOnFocus);
 document.addEventListener("visibilitychange", () => {
 if (document.visibilityState === "visible") syncOnFocus();
 });
-if (state.session) {
-startSessionMonitors();
-}
 }
 if (document.readyState === "loading") {
 document.addEventListener("DOMContentLoaded", () => {
