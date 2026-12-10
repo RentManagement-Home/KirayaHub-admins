@@ -1016,17 +1016,40 @@ document.addEventListener("click", async (e) => {
       const pid = apUndoUtrBtn.getAttribute("data-ap-undo-utr");
       const item = (state.adminPanel.utrPayments || []).find((x) => x.id === pid);
       if (item && normalizeUtrStatus(item.status) === "Approved" && !state.adminPanel.utrBusyId) {
+        const actorRole = resolveAccountRole(state.session?.role);
+        if (actorRole !== "admin") {
+          showToast("Only Admin can revert an approved UTR payment.");
+          return;
+        }
+        const reviewer = state.session?.name || "Admin";
         state.adminPanel.utrBusyId = pid;
         renderApp();
         try {
-          const origBill = item.appliedBillId ? state.workspace.bills.find((b) => String(b.id) === String(item.appliedBillId)) : null;
-          const revRes = revertUtrApprovalOnBillsLocal(state.workspace.bills, item);
+          const resolvedBillId = String(item.appliedBillId || item.targetBillId || item.receiptId || item.billId || "").trim();
+          const origBill = resolvedBillId ? state.workspace.bills.find((b) => String(b.id) === resolvedBillId) : null;
+          const revRes = revertUtrApprovalOnBillsLocal(
+            state.workspace.bills,
+            resolvedBillId && !item.appliedBillId ? { ...item, appliedBillId: resolvedBillId } : item
+          );
           if (revRes.revertedBill) {
             state.workspace.bills = revRes.updatedBills;
             saveWorkspaceSessionCache(state.workspace);
             if (origBill) await persistEditedBillToAppsScript(origBill, revRes.revertedBill).catch(() => {});
           }
-          const revertedPayload = { ...item, status: "Pending", verifiedBy: "", appliedBillId: "", appliedAmount: 0, revertedBy: state.session?.name || "Admin", revertedAtMs: Date.now() };
+          const utrSheetRes = await callAppsScript("revert_utr_payment", {
+            paymentId: pid,
+            role: actorRole,
+            revertedBy: reviewer,
+            verifiedBy: reviewer,
+            reviewedBy: reviewer,
+          }).catch(() => null);
+          if (utrSheetRes?.ok && Array.isArray(utrSheetRes.data)) {
+            state.adminPanel.utrSheetRows = utrSheetRes.data;
+            if (typeof khSessionCacheWrite === "function" && typeof KH_SESSION_CACHE_KEYS !== "undefined") {
+              khSessionCacheWrite(KH_SESSION_CACHE_KEYS.UTR_SHEET, utrSheetRes.data);
+            }
+          }
+          const revertedPayload = { ...item, status: "Pending", verifiedBy: "", targetBillId: "", appliedBillId: "", appliedAmount: 0, revertedBy: reviewer, revertedAtMs: Date.now() };
           await saveFirebaseUtrPayment(revertedPayload);
           state.adminPanel.utrFirebaseRows = [revertedPayload, ...(state.adminPanel.utrFirebaseRows || []).filter((x) => x.id !== pid)];
           state.adminPanel.utrPayments = (state.adminPanel.utrPayments || []).map((x) => x.id === pid ? revertedPayload : x);
@@ -2603,7 +2626,6 @@ document.addEventListener("submit", async (e) => {
         const billRecord = createImmutableBillSnapshot({ id: `bill_${Date.now()}`, flatId: flat.id, propertyId: prop.id, propertyName: prop.name, flatName: flat.flatName, renterId: flat.renterId || flat.uniqueId || "VACANT", renterName: flat.renterName || "Vacant Unit", billingMonth: d.billingMonth || formatMonthLabel(d.billingMonthKey), billingMonthKey: d.billingMonthKey, billingDate: d.billingDate || getISTDateString(), baseRent: Number(d.baseRent) || 0, electricity: { prevReading: Number(d.elecPrev) || 0, currentReading: Number(d.elecCurr) || 0, units: t.electricity.units, ratePerUnit: Number(d.elecRate) || 0, additionalCharge: Number(d.elecAdd) || 0, charge: t.electricity.charge, photoUrl: d.elecPhoto || "", driveLink: d.elecPhotoDriveLink || d.elecPhoto || "" }, pngGas: { prevReading: Number(d.pngPrev) || 0, currentReading: Number(d.pngCurr) || 0, units: t.pngGas.units, ratePerUnit: Number(d.pngRate) || 0, additionalCharge: Number(d.pngAdd) || 0, charge: t.pngGas.charge, photoUrl: d.pngPhoto || "", driveLink: d.pngPhotoDriveLink || d.pngPhoto || "" }, water: { prevReading: Number(d.waterPrev) || 0, currentReading: Number(d.waterCurr) || 0, units: t.water.units, ratePerUnit: Number(d.waterRate) || 0, additionalCharge: Number(d.waterAdd) || 0, charge: t.water.charge, photoUrl: d.waterPhoto || "", driveLink: d.waterPhotoDriveLink || d.waterPhoto || "" }, paymentProofUrl: d.paymentProofUrl || "", paymentProofDriveLink: d.paymentProofDriveLink || d.paymentProofUrl || "", customChargeName: d.customChargeName || "", customChargeType: d.customChargeType || "add", customChargeAmount: Number(d.customChargeAmount) || 0, lateFeeAmount: Number(d.lateFeeAmount) || 0, netAdditional: t.netAdditional, carryForwardAmount: Math.abs(roundMoney(Number(d.carryAmount) || 0)), carryForwardType: d.carryType || "pending_due", grandTotalBilled: t.grandTotalBilled, totalAmountPaid: Math.max(0, roundMoney(Number(d.totalPaid) || 0)), paymentDate: d.paymentDate || d.billingDate || getISTDateString(), paymentMode: d.paymentMode || "UPI", installments: d.installments || [], closingBalance: t.closingBalance, status: t.status, notes: d.notes || "", upiId: prop.upiId, upiDisplayName: prop.upiDisplayName, ownerPhone: prop.ownerPhone, createdAtMs: Date.now(), locked: true });
         const updatedFlat = { ...flat, lastElectricityReading: Math.max(Number(flat.lastElectricityReading) || 0, billRecord.electricity.currentReading), lastPngReading: Math.max(Number(flat.lastPngReading) || 0, billRecord.pngGas.currentReading), lastWaterReading: Math.max(Number(flat.lastWaterReading) || 0, billRecord.water.currentReading), lastReadingMonth: billRecord.billingMonth };
         await submitFormDataToAppsScript(buildBillFormData({ bill: billRecord, flat: updatedFlat }));
-        submitFormDataToAppsScript(buildFlatFormData(updatedFlat)).catch(() => {});
         form.reset();
         if (state.monthPrevOverrides && billRecord.billingMonthKey) delete state.monthPrevOverrides[`${flat.id}__${billRecord.billingMonthKey}`];
         if (state.monthCalcOverrides && billRecord.billingMonthKey) delete state.monthCalcOverrides[`${flat.id}__${billRecord.billingMonthKey}`];
@@ -2667,6 +2689,7 @@ state.workspace = {
 ...state.workspace,
 properties: state.workspace.properties.map((p) => (p.id === updated.id ? updated : p)),
 };
+saveWorkspaceSessionCache(state.workspace);
 if (state.profileDraft) {
 const draftFlat = state.workspace.flats.find((f) => f.id === state.profileDraft.flatId);
 if (draftFlat && draftFlat.propertyId === updated.id) {
@@ -2747,6 +2770,7 @@ state.workspace = {
 ...state.workspace,
 flats: [...state.workspace.flats, newFlat],
 };
+saveWorkspaceSessionCache(state.workspace);
 state.lastSheetSyncMs = Date.now();
 renderApp();
 showToast(`Saved successfully — Flat "${cleanName}" added.`);

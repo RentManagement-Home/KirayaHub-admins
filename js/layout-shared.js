@@ -282,7 +282,7 @@ function renderNavBadgeHtml(itemKey, unreadMsgs, unreadNotifs) {
 
 function renderTopHeader(pnl) {
   const unreadMsgs = typeof getPrivateChatTotalUnread === "function" ? getPrivateChatTotalUnread() : 0;
-  const unreadNotifs = (state.workspace.notifications || []).filter((n) => !n.read).length;
+  const unreadNotifs = (state.adminPanel?.notifications || []).filter((n) => n && n.active !== false && (typeof n.unread === "boolean" ? n.unread : !n.read)).length;
   const isFlatFullScreen = state.currentPage === "flat" && Boolean(state.selectedFlatId);
   const activeNav = resolveActiveNavKeyForPage();
   return `
@@ -341,7 +341,7 @@ function renderTopHeader(pnl) {
 
 function renderMobileBottomNav() {
   const unreadMsgs = typeof getPrivateChatTotalUnread === "function" ? getPrivateChatTotalUnread() : 0;
-  const unreadNotifs = (state.workspace.notifications || []).filter((n) => !n.read).length;
+  const unreadNotifs = (state.adminPanel?.notifications || []).filter((n) => n && n.active !== false && (typeof n.unread === "boolean" ? n.unread : !n.read)).length;
   const activeNav = resolveActiveNavKeyForPage();
   return `
     <nav aria-label="Mobile Navigation" data-testid="mobile-bottom-nav" class="kh-mobile-bottom-nav">

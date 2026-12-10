@@ -451,11 +451,16 @@ function loadSavedSession() {
   }
 }
 
-function persistSession(sess) {
+function persistSession(sess, opts = {}) {
+  const remember = opts && typeof opts.remember === "boolean" ? opts.remember : true;
   try {
     if (sess) {
       const str = JSON.stringify(sess);
-      window.localStorage.setItem(STORAGE_KEYS.SESSION, str);
+      if (remember) {
+        window.localStorage.setItem(STORAGE_KEYS.SESSION, str);
+      } else {
+        window.localStorage.removeItem(STORAGE_KEYS.SESSION);
+      }
       window.sessionStorage.setItem(STORAGE_KEYS.SESSION_BACKUP, str);
     } else {
       window.localStorage.removeItem(STORAGE_KEYS.SESSION);
@@ -635,6 +640,8 @@ const state = {
   loginUsername: "",
   loginPassword: "",
   loginShowPassword: false,
+  loginRememberSession: false,
+  loginForgotOpen: false,
   loginVerifying: Boolean(initialPersistedSession),
   loginError: null,
   toast: null,

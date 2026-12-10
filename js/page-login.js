@@ -1,38 +1,15 @@
 /* ============================================================================
- * KIRAYAHUB SITE 2 — LOGIN PAGE CONTROLLER (index.html)
+ * KIRAYAHUB SITE 2 — LOGIN / SIGNED-OUT PAGE CONTROLLER (index.html)
  * ========================================================================== */
 "use strict";
 
-let loginAppliedBgUrl = "";
-let loginBgLoadSeq = 0;
+let loginToastTimer = null;
 
 function syncLoginBackground() {
   const bgEl = document.getElementById("kh-dashboard-bg");
   if (!bgEl) return;
-  bgEl.style.display = "block";
+  bgEl.style.display = "none";
   bgEl.setAttribute("data-testid", "login-background-image");
-  const rawBgUrl = state.backgroundConfig.imageUrl || DEFAULT_LUXURY_BG_URL;
-  const nextUrl = buildCacheBustedBgUrl(rawBgUrl, state.backgroundConfig.updatedAtMs);
-  if (!nextUrl || nextUrl === loginAppliedBgUrl) return;
-  const safeCssUrl = `url("${nextUrl.replace(/"/g, '\\"')}")`;
-  if (!loginAppliedBgUrl) {
-    loginAppliedBgUrl = nextUrl;
-    bgEl.style.backgroundImage = safeCssUrl;
-    return;
-  }
-  const seq = ++loginBgLoadSeq;
-  const preload = new Image();
-  preload.onload = () => {
-    if (seq !== loginBgLoadSeq) return;
-    loginAppliedBgUrl = nextUrl;
-    bgEl.style.backgroundImage = safeCssUrl;
-  };
-  preload.onerror = () => {
-    if (seq !== loginBgLoadSeq) return;
-    loginAppliedBgUrl = nextUrl;
-    bgEl.style.backgroundImage = safeCssUrl;
-  };
-  preload.src = nextUrl;
 }
 
 function wipeAllBrowserSessionAndCacheOnLogin() {
@@ -45,49 +22,346 @@ function wipeAllBrowserSessionAndCacheOnLogin() {
   } catch {}
 }
 
+function showLoginToast(message) {
+  const host = document.getElementById("kh-toast-host");
+  if (!host) return;
+  if (loginToastTimer) {
+    clearTimeout(loginToastTimer);
+    loginToastTimer = null;
+  }
+  host.innerHTML = `
+    <div role="status" aria-live="polite" data-testid="login-toast" class="fixed bottom-5 right-5 z-50 flex items-center gap-2.5 rounded-xl bg-[#161D1C] text-white border border-white/10 px-4 py-3 text-[13px] font-medium shadow-xl">
+      ${iconHtml("check-circle-2", "h-4 w-4 text-[#2DA194] shrink-0")}
+      <span>${esc(message)}</span>
+    </div>`;
+  refreshIcons();
+  loginToastTimer = setTimeout(() => {
+    const h = document.getElementById("kh-toast-host");
+    if (h) h.innerHTML = "";
+    loginToastTimer = null;
+  }, 3000);
+}
+
+function renderKirayaHubLogoSvg(sizeClass = "h-9 w-11") {
+  return `
+    <svg class="${sizeClass} shrink-0" viewBox="0 0 64 50" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <path d="M8 23.5L32 5.5L56 23.5" stroke="#C44B16" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round" />
+      <path d="M44.5 9.5V15.5" stroke="#C44B16" stroke-width="4.4" stroke-linecap="round" />
+      <rect x="27.2" y="15.2" width="4" height="4" rx="0.6" fill="#C44B16" />
+      <rect x="32.8" y="15.2" width="4" height="4" rx="0.6" fill="#C44B16" />
+      <rect x="27.2" y="20.8" width="4" height="4" rx="0.6" fill="#C44B16" />
+      <rect x="32.8" y="20.8" width="4" height="4" rx="0.6" fill="#C44B16" />
+      <circle cx="19.5" cy="37" r="7.2" stroke="#248076" stroke-width="4.1" />
+      <path d="M26.8 37H53.5" stroke="#248076" stroke-width="4.1" stroke-linecap="round" />
+      <path d="M43 37V44.2" stroke="#248076" stroke-width="4.1" stroke-linecap="round" />
+      <path d="M50 37V43" stroke="#248076" stroke-width="4.1" stroke-linecap="round" />
+    </svg>`;
+}
+
+function renderArchitecturalBlueprintSvg() {
+  return `
+    <svg class="pointer-events-none select-none absolute inset-0 h-full w-full" viewBox="0 0 720 900" preserveAspectRatio="xMidYMid slice" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <defs>
+        <pattern id="kh-cad-grid" width="36" height="36" patternUnits="userSpaceOnUse">
+          <path d="M 36 0 L 0 0 0 36" stroke="#92A383" stroke-opacity="0.06" stroke-width="0.75" />
+        </pattern>
+      </defs>
+      <rect width="720" height="900" fill="url(#kh-cad-grid)" />
+
+      <!-- Top-right architectural floorplan cluster -->
+      <g stroke="#B5C49E" stroke-opacity="0.22" stroke-width="1.15">
+        <rect x="380" y="-12" width="352" height="350" />
+        <rect x="388" y="-4" width="336" height="334" stroke-opacity="0.14" />
+        <!-- Inner rooms & walls -->
+        <line x1="518" y1="-12" x2="518" y2="210" />
+        <line x1="524" y1="-12" x2="524" y2="210" stroke-opacity="0.13" />
+        <line x1="380" y1="142" x2="640" y2="142" />
+        <line x1="380" y1="148" x2="640" y2="148" stroke-opacity="0.13" />
+        <line x1="636" y1="64" x2="732" y2="64" />
+        <line x1="636" y1="142" x2="636" y2="338" />
+        <line x1="468" y1="210" x2="732" y2="210" />
+        <!-- Stairwell hatch -->
+        <g stroke-opacity="0.18">
+          <line x1="406" y1="18" x2="406" y2="112" />
+          <line x1="420" y1="18" x2="420" y2="112" />
+          <line x1="434" y1="18" x2="434" y2="112" />
+          <line x1="448" y1="18" x2="448" y2="112" />
+          <line x1="462" y1="18" x2="462" y2="112" />
+          <rect x="394" y="18" width="84" height="94" />
+        </g>
+        <!-- Door swing arcs -->
+        <path d="M 518 142 A 48 48 0 0 1 566 94" stroke-dasharray="4 3" />
+        <line x1="518" y1="142" x2="566" y2="142" />
+        <path d="M 636 210 A 52 52 0 0 0 584 262" stroke-dasharray="4 3" />
+        <path d="M 468 210 A 42 42 0 0 1 426 252" stroke-dasharray="3 3" />
+        <!-- Structural columns & ticks -->
+        <rect x="515" y="139" width="12" height="12" fill="#B5C49E" fill-opacity="0.16" />
+        <rect x="630" y="204" width="12" height="12" fill="#B5C49E" fill-opacity="0.16" />
+        <line x1="354" y1="0" x2="354" y2="338" stroke-opacity="0.12" />
+        <line x1="348" y1="142" x2="360" y2="142" />
+        <line x1="348" y1="338" x2="360" y2="338" />
+        <circle cx="585" cy="72" r="22" stroke-opacity="0.15" />
+        <circle cx="585" cy="72" r="14" stroke-opacity="0.1" />
+      </g>
+
+      <!-- Bottom-left architectural floorplan cluster -->
+      <g stroke="#B5C49E" stroke-opacity="0.20" stroke-width="1.15">
+        <rect x="-18" y="612" width="322" height="304" />
+        <rect x="-10" y="620" width="306" height="288" stroke-opacity="0.12" />
+        <line x1="126" y1="612" x2="126" y2="916" />
+        <line x1="132" y1="612" x2="132" y2="916" stroke-opacity="0.12" />
+        <line x1="-18" y1="742" x2="304" y2="742" />
+        <line x1="216" y1="742" x2="216" y2="916" />
+        <!-- Door arcs -->
+        <path d="M 126 742 A 50 50 0 0 1 176 692" stroke-dasharray="4 3" />
+        <path d="M 216 742 A 44 44 0 0 1 260 786" stroke-dasharray="4 3" />
+        <!-- Dimension axis lines -->
+        <line x1="-18" y1="588" x2="304" y2="588" stroke-opacity="0.13" />
+        <line x1="126" y1="582" x2="126" y2="594" />
+        <line x1="304" y1="582" x2="304" y2="594" />
+        <!-- Room detail hatch -->
+        <rect x="26" y="772" width="70" height="86" stroke-opacity="0.16" />
+        <line x1="26" y1="794" x2="96" y2="794" stroke-opacity="0.14" />
+        <line x1="26" y1="816" x2="96" y2="816" stroke-opacity="0.14" />
+        <line x1="26" y1="838" x2="96" y2="838" stroke-opacity="0.14" />
+      </g>
+
+      <!-- Soft edge vignette to keep hero copy super legible -->
+      <rect width="720" height="900" fill="url(#kh-bp-fade)" />
+      <defs>
+        <radialGradient id="kh-bp-fade" cx="34%" cy="46%" r="54%">
+          <stop offset="0%" stop-color="#161D1C" stop-opacity="0.72" />
+          <stop offset="70%" stop-color="#161D1C" stop-opacity="0.18" />
+          <stop offset="100%" stop-color="#111716" stop-opacity="0.06" />
+        </radialGradient>
+      </defs>
+    </svg>`;
+}
+
+function renderForgotPasswordModal() {
+  if (!state.loginForgotOpen) return "";
+  const typedUser = String(state.loginUsername || "").trim();
+  return `
+    <div id="kh-forgot-backdrop" role="dialog" aria-modal="true" aria-labelledby="kh-forgot-title" class="fixed inset-0 z-50 flex items-center justify-center bg-[#0F1716]/55 backdrop-blur-xs px-4 py-6">
+      <div class="w-full max-w-[410px] rounded-2xl bg-white border border-[#E4E8E6] shadow-[0_24px_60px_-14px_rgba(15,23,42,0.28)] p-6 sm:p-7 text-[#1A2221]">
+        <div class="flex items-start justify-between gap-3">
+          <div class="flex items-center gap-2.5">
+            <span class="h-9 w-9 rounded-xl bg-[#FDF2EC] border border-[#F6D5C4] text-[#C44B16] flex items-center justify-center shrink-0">
+              ${iconHtml("key-round", "h-4.5 w-4.5")}
+            </span>
+            <div>
+              <h2 id="kh-forgot-title" class="text-[16px] font-bold text-[#1A2221] leading-snug">Password Recovery</h2>
+              <p class="text-[12px] text-[#667370]">KirayaHub Admin Access</p>
+            </div>
+          </div>
+          <button type="button" id="kh-forgot-close-x" aria-label="Close password recovery dialog" class="h-9 w-9 rounded-lg text-[#667370] hover:text-[#1A2221] hover:bg-[#F2F4F3] flex items-center justify-center transition cursor-pointer">
+            ${iconHtml("x", "h-4.5 w-4.5")}
+          </button>
+        </div>
+
+        <p class="mt-4 text-[13.5px] leading-relaxed text-[#465350]">
+          Admin passwords are managed centrally for security. Please contact your Primary Administrator to reset your password in <span class="font-semibold text-[#1A2221]">Profile &rarr; Manage Users</span>.
+        </p>
+
+        ${
+          typedUser
+            ? `<div class="mt-3.5 rounded-xl bg-[#F6F8F7] border border-[#E3E8E6] px-3.5 py-2.5 text-[12.5px] text-[#465350]">
+                Account username: <span class="font-semibold text-[#1A2221]">${esc(typedUser)}</span>
+              </div>`
+            : ""
+        }
+
+        <div class="mt-5 flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-2.5">
+          <button type="button" id="kh-forgot-copy-btn" class="h-10 px-4 rounded-[10px] border border-[#D7DDDB] bg-white hover:bg-[#F5F7F6] text-[13px] font-semibold text-[#1A2221] flex items-center justify-center gap-2 transition cursor-pointer whitespace-nowrap">
+            ${iconHtml("copy", "h-3.5 w-3.5 text-[#5D6B68]")}
+            <span>Copy Reset Request</span>
+          </button>
+          <button type="button" id="kh-forgot-close-btn" class="h-10 px-4 rounded-[10px] kh-login-primary-btn text-[13px] font-semibold flex items-center justify-center transition cursor-pointer whitespace-nowrap">
+            Back to Sign in
+          </button>
+        </div>
+      </div>
+    </div>`;
+}
+
 function renderLoginScreen() {
   return `
-    <div class="relative min-h-screen w-full overflow-hidden flex items-center justify-center px-4 py-10">
-      <main class="relative z-10 w-full max-w-[430px] rounded-[28px] border border-white/25 bg-slate-950/45 backdrop-blur-xl shadow-[0_24px_80px_rgba(0,0,0,0.65)] px-7 py-10 sm:px-9 sm:py-11">
-        <div class="text-center mb-8">
-          <h1 class="text-4xl sm:text-[44px] font-extrabold tracking-tight leading-none select-none drop-shadow-[0_4px_18px_rgba(0,0,0,0.45)]" data-testid="login-brand-title">
-            <span style="color:#007BFF">Kiraya</span><span style="color:#FFC107">Hub</span>
-          </h1>
-          <p class="mt-2.5 text-xs uppercase tracking-[0.26em] text-slate-200/80 font-semibold">Admin Control Panel</p>
+    <div class="min-h-[100dvh] w-full overflow-x-hidden grid grid-cols-1 lg:grid-cols-[46%_54%] xl:grid-cols-[47%_53%] bg-white sm:bg-[#F7F8F6] text-[#1A2221]">
+      <!-- Left Architectural Brand Panel (Desktop >= 1024px) -->
+      <aside class="hidden lg:flex relative overflow-hidden kh-login-hero-panel flex-col justify-between px-10 py-10 xl:px-14 xl:py-12 text-white">
+        ${renderArchitecturalBlueprintSvg()}
+
+        <!-- Top-Left Brand Lockup -->
+        <div class="relative z-10 flex items-center gap-3 select-none">
+          ${renderKirayaHubLogoSvg("h-9 w-11")}
+          <div class="leading-tight">
+            <div class="text-[22px] font-extrabold tracking-[-0.02em] leading-none">
+              <span class="text-white">Kiraya</span><span class="text-[#C8501A]">Hub</span>
+            </div>
+            <div class="mt-1 text-[10px] font-semibold tracking-[0.15em] text-[#8EA4A0] uppercase">Admin Control Panel</div>
+          </div>
         </div>
-        <form id="kh-login-form" class="space-y-4" novalidate>
-          <div class="relative">
-            <label for="kh-username" class="sr-only">Username</label>
-            ${iconHtml("user", "pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-white/80")}
-            <input id="kh-username" name="username" type="text" autocomplete="username" placeholder="Username" value="${esc(state.loginUsername)}" ${state.loginVerifying ? "disabled" : ""} class="w-full h-13 rounded-full border border-white/30 bg-white/15 pl-12 pr-5 text-[15px] text-white placeholder:text-white/70 outline-none transition focus:border-[#007BFF] focus:bg-white/20 focus:ring-2 focus:ring-[#007BFF]/40" style="backdrop-filter:blur(10px)" />
+
+        <!-- Middle Hero Headline & Subtitle -->
+        <div class="relative z-10 my-auto py-12 max-w-[460px]">
+          <h1 class="text-[36px] xl:text-[42px] font-bold tracking-[-0.025em] leading-[1.12] text-white" style="text-wrap:balance">
+            Streamline property<br />portfolios &amp; rental<br />workflows.
+          </h1>
+          <p class="mt-5 text-[15px] xl:text-[16px] leading-[1.6] text-[#98A6A3] max-w-[390px]">
+            Unified workspace for estate managers, rental tracking, and administrative controls.
+          </p>
+        </div>
+
+        <!-- Bottom Feature Strip -->
+        <div class="relative z-10 grid grid-cols-3 gap-3 xl:gap-3.5 max-w-[480px]">
+          <div class="rounded-xl bg-white/[0.06] border border-white/[0.09] backdrop-blur-xs px-3.5 py-3">
+            <div class="text-[11px] font-medium text-[#98A6A3]">Workspace:</div>
+            <div class="mt-0.5 text-[12.5px] xl:text-[13px] font-semibold text-white whitespace-nowrap">Admin Operations</div>
           </div>
-          <div class="relative">
-            <label for="kh-password" class="sr-only">Password</label>
-            ${iconHtml("key-round", "pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-white/80")}
-            <input id="kh-password" name="password" type="${state.loginShowPassword ? "text" : "password"}" autocomplete="current-password" placeholder="Password" value="${esc(state.loginPassword)}" ${state.loginVerifying ? "disabled" : ""} class="w-full h-13 rounded-full border border-white/30 bg-white/15 pl-12 pr-12 text-[15px] text-white placeholder:text-white/70 outline-none transition focus:border-[#007BFF] focus:bg-white/20 focus:ring-2 focus:ring-[#007BFF]/40" style="backdrop-filter:blur(10px)" />
-            <button type="button" id="kh-login-eye" aria-label="${state.loginShowPassword ? "Hide password" : "Show password"}" class="absolute right-3.5 top-1/2 -translate-y-1/2 p-1.5 rounded-full text-white/80 hover:text-white hover:bg-white/10 transition cursor-pointer">
-              ${iconHtml(state.loginShowPassword ? "eye-off" : "eye", "h-4.5 w-4.5")}
+          <div class="rounded-xl bg-white/[0.06] border border-white/[0.09] backdrop-blur-xs px-3.5 py-3">
+            <div class="text-[11px] font-medium text-[#98A6A3]">Access:</div>
+            <div class="mt-0.5 text-[12.5px] xl:text-[13px] font-semibold text-white whitespace-nowrap">Role-Based</div>
+          </div>
+          <div class="rounded-xl bg-white/[0.06] border border-white/[0.09] backdrop-blur-xs px-3.5 py-3">
+            <div class="text-[11px] font-medium text-[#98A6A3]">Security:</div>
+            <div class="mt-0.5 text-[12.5px] xl:text-[13px] font-semibold text-white whitespace-nowrap">SSL Encrypted</div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Right Sign-In Panel (Desktop Card / Mobile Full-Bleed Clean Canvas) -->
+      <section class="relative flex flex-col justify-between sm:justify-center items-center min-h-[100dvh] lg:min-h-0 px-6 pt-12 pb-7 sm:px-8 sm:py-12 bg-white sm:bg-[#F7F8F6]">
+        <main class="w-full max-w-[410px] sm:max-w-[424px] sm:rounded-2xl sm:bg-white sm:border sm:border-[#E5E9E7] sm:shadow-[0_22px_54px_-16px_rgba(15,23,42,0.09)] sm:px-9 sm:py-10 flex flex-col flex-1 sm:flex-initial">
+          <!-- Mobile Stacked Brand Header -->
+          <div class="sm:hidden flex flex-col items-center text-center mb-9 select-none">
+            ${renderKirayaHubLogoSvg("h-12 w-15")}
+            <h1 class="mt-2.5 text-[32px] font-extrabold tracking-[-0.025em] leading-none" data-testid="login-brand-title-mobile">
+              <span class="text-[#182120]">Kiraya</span><span class="text-[#C44B16]">Hub</span>
+            </h1>
+            <p class="mt-1.5 text-[11px] font-semibold tracking-[0.15em] text-[#358278] uppercase">Admin Control Panel</p>
+          </div>
+
+          <!-- Desktop / Tablet Horizontal Card Brand Header -->
+          <div class="hidden sm:flex flex-col items-center text-center mb-7 select-none">
+            <div class="flex items-center justify-center gap-2.5">
+              ${renderKirayaHubLogoSvg("h-8 w-10")}
+              <div class="text-[29px] font-extrabold tracking-[-0.025em] leading-none" data-testid="login-brand-title">
+                <span class="text-[#182120]">Kiraya</span><span class="text-[#C44B16]">Hub</span>
+              </div>
+            </div>
+            <p class="mt-2 text-[11px] font-semibold tracking-[0.15em] text-[#358278] uppercase">Admin Control Panel</p>
+          </div>
+
+          <!-- Sign-In Form -->
+          <form id="kh-login-form" class="space-y-4" novalidate>
+            <div>
+              <label for="kh-username" class="block text-[13px] font-semibold text-[#1D2625] mb-1.5">Username</label>
+              <div class="relative">
+                ${iconHtml("user", "pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-[17px] w-[17px] text-[#6B7774]")}
+                <input
+                  id="kh-username"
+                  name="username"
+                  type="text"
+                  autocomplete="username"
+                  placeholder="Enter your admin username"
+                  value="${esc(state.loginUsername)}"
+                  ${state.loginVerifying ? "disabled" : ""}
+                  class="kh-login-input w-full h-12 sm:h-11 rounded-[10px] pl-10 pr-4 text-[14.5px] sm:text-[14px] outline-none"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label for="kh-password" class="block text-[13px] font-semibold text-[#1D2625] mb-1.5">Password</label>
+              <div class="relative">
+                ${iconHtml("lock", "pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-[17px] w-[17px] text-[#6B7774]")}
+                <input
+                  id="kh-password"
+                  name="password"
+                  type="${state.loginShowPassword ? "text" : "password"}"
+                  autocomplete="current-password"
+                  placeholder="Enter your password"
+                  value="${esc(state.loginPassword)}"
+                  ${state.loginVerifying ? "disabled" : ""}
+                  class="kh-login-input w-full h-12 sm:h-11 rounded-[10px] pl-10 pr-12 text-[14.5px] sm:text-[14px] outline-none"
+                />
+                <button
+                  type="button"
+                  id="kh-login-eye"
+                  aria-label="${state.loginShowPassword ? "Hide password" : "Show password"}"
+                  aria-pressed="${state.loginShowPassword ? "true" : "false"}"
+                  class="absolute right-1.5 top-1/2 -translate-y-1/2 h-9 w-9 rounded-lg text-[#6B7774] hover:text-[#1A2221] hover:bg-[#F2F4F3] flex items-center justify-center transition cursor-pointer"
+                >
+                  ${iconHtml(state.loginShowPassword ? "eye-off" : "eye", "h-[17px] w-[17px]")}
+                </button>
+              </div>
+            </div>
+
+            <!-- Remember Session & Forgot Password Row -->
+            <div class="flex items-center justify-between gap-2 pt-0.5">
+              <label for="kh-remember-session" class="inline-flex items-center gap-2 text-[13px] text-[#313D3B] select-none cursor-pointer min-h-[32px]">
+                <input
+                  id="kh-remember-session"
+                  name="rememberSession"
+                  type="checkbox"
+                  class="kh-login-checkbox"
+                  ${state.loginRememberSession ? "checked" : ""}
+                  ${state.loginVerifying ? "disabled" : ""}
+                />
+                <span>Remember this session</span>
+              </label>
+              <button
+                type="button"
+                id="kh-forgot-password-btn"
+                class="text-[13px] font-medium text-[#B84A18] hover:text-[#96380E] transition cursor-pointer whitespace-nowrap min-h-[32px] px-1 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C44B16]/35"
+              >
+                Forgot password?
+              </button>
+            </div>
+
+            <!-- Inline Error Slot -->
+            <div id="kh-login-error-slot">
+              ${
+                state.loginError
+                  ? `<div role="alert" data-testid="login-error" class="flex items-center gap-2 rounded-[10px] border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-[13px] font-medium text-rose-800">${iconHtml("shield-alert", "h-4 w-4 shrink-0 text-rose-600")}<span>${esc(state.loginError)}</span></div>`
+                  : ""
+              }
+            </div>
+
+            <!-- Primary CTA -->
+            <button
+              type="submit"
+              id="kh-login-submit"
+              data-testid="login-submit-btn"
+              ${state.loginVerifying ? "disabled" : ""}
+              class="kh-login-primary-btn mt-1 w-full h-12 sm:h-11 rounded-[10px] font-semibold text-[15px] tracking-[0.01em] flex items-center justify-center gap-2 cursor-pointer disabled:opacity-75 whitespace-nowrap"
+            >
+              ${state.loginVerifying ? `${iconHtml("loader-2", "h-4.5 w-4.5 animate-spin")}<span>Signing in...</span>` : `<span>Sign in</span>`}
             </button>
-          </div>
-          <div id="kh-login-error-slot">
-            ${
-              state.loginError
-                ? `<div role="alert" data-testid="login-error" class="flex items-center justify-center gap-2 rounded-2xl border border-rose-400/50 bg-rose-950/75 px-4 py-2.5 text-sm font-semibold text-rose-100 shadow-lg">${iconHtml("shield-alert", "h-4 w-4 shrink-0 text-rose-300")}<span>${esc(state.loginError)}</span></div>`
-                : ""
-            }
-          </div>
-          <button type="submit" id="kh-login-submit" data-testid="login-submit-btn" ${state.loginVerifying ? "disabled" : ""} class="mt-2 w-full h-13 rounded-full font-bold text-[15px] tracking-wide text-white shadow-[0_10px_30px_rgba(59,130,246,0.45)] transition duration-200 hover:brightness-110 active:scale-[0.99] disabled:opacity-80 flex items-center justify-center gap-2.5 cursor-pointer" style="background:linear-gradient(90deg,#3b82f6,#ec4899)">
-            ${state.loginVerifying ? `${iconHtml("loader-2", "h-5 w-5 animate-spin")}<span>Checking...</span>` : `<span>Sign In</span>`}
-          </button>
-        </form>
-      </main>
-    </div>`;
+          </form>
+
+          <!-- Desktop / Tablet Footer Note Inside Card -->
+          <p class="hidden sm:block mt-6 text-center text-[12px] text-[#7D8986]">
+            Authorized access only. All activity logged.
+          </p>
+
+          <!-- Mobile Bottom Pinned Footer -->
+          <footer class="sm:hidden mt-auto pt-10 text-center">
+            <div class="border-t border-[#EDF0EF] pt-5">
+              <p class="text-[12px] text-[#7D8986]">Authorized access only. All activity logged.</p>
+              <p class="mt-1 text-[11px] text-[#9AA5A2]">&copy; KirayaHub</p>
+            </div>
+          </footer>
+        </main>
+      </section>
+    </div>
+    ${renderForgotPasswordModal()}`;
 }
 
 function renderApp() {
   const root = document.getElementById("root");
   if (!root) return;
-  document.body.style.backgroundColor = "#020617";
+  document.body.style.backgroundColor = window.innerWidth >= 640 ? "#F7F8F6" : "#FFFFFF";
   syncLoginBackground();
   root.innerHTML = `${renderLoginScreen()}<div id="kh-toast-host"></div>`;
   refreshIcons();
@@ -136,7 +410,7 @@ async function handleLogin(rawUsername, rawPassword) {
     deviceId,
   };
   state.session = newSession;
-  persistSession(newSession);
+  persistSession(newSession, { remember: Boolean(state.loginRememberSession) });
   await registerFirebaseActiveSession(
     acc.id,
     acc.username,
@@ -152,9 +426,10 @@ async function handleLogin(rawUsername, rawPassword) {
   return { ok: true };
 }
 
-document.addEventListener("click", (e) => {
+document.addEventListener("click", async (e) => {
   const target = e.target;
   if (!(target instanceof Element)) return;
+
   if (target.closest("#kh-login-eye")) {
     state.loginShowPassword = !state.loginShowPassword;
     const inp = document.getElementById("kh-password");
@@ -162,9 +437,55 @@ document.addEventListener("click", (e) => {
     const btn = document.getElementById("kh-login-eye");
     if (btn) {
       btn.setAttribute("aria-label", state.loginShowPassword ? "Hide password" : "Show password");
-      btn.innerHTML = iconHtml(state.loginShowPassword ? "eye-off" : "eye", "h-4.5 w-4.5");
+      btn.setAttribute("aria-pressed", state.loginShowPassword ? "true" : "false");
+      btn.innerHTML = iconHtml(state.loginShowPassword ? "eye-off" : "eye", "h-[17px] w-[17px]");
       refreshIcons();
     }
+    return;
+  }
+
+  if (target.closest("#kh-forgot-password-btn")) {
+    state.loginForgotOpen = true;
+    renderApp();
+    document.getElementById("kh-forgot-close-btn")?.focus();
+    return;
+  }
+
+  if (target.closest("#kh-forgot-close-x") || target.closest("#kh-forgot-close-btn") || target.id === "kh-forgot-backdrop") {
+    state.loginForgotOpen = false;
+    renderApp();
+    document.getElementById("kh-forgot-password-btn")?.focus();
+    return;
+  }
+
+  if (target.closest("#kh-forgot-copy-btn")) {
+    const uname = String(state.loginUsername || "").trim() || "(not entered)";
+    const text = `KirayaHub Admin Password Reset Request\nUsername: ${uname}\nRequested at: ${new Date().toLocaleString("en-IN")}`;
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+        await navigator.clipboard.writeText(text);
+        showLoginToast("Password reset request copied.");
+      } else {
+        showLoginToast("Contact your Primary Admin to reset your password.");
+      }
+    } catch {
+      showLoginToast("Contact your Primary Admin to reset your password.");
+    }
+  }
+});
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && state.loginForgotOpen) {
+    state.loginForgotOpen = false;
+    renderApp();
+    document.getElementById("kh-forgot-password-btn")?.focus();
+  }
+});
+
+document.addEventListener("change", (e) => {
+  const el = e.target;
+  if (el instanceof HTMLInputElement && el.id === "kh-remember-session") {
+    state.loginRememberSession = Boolean(el.checked);
   }
 });
 
@@ -187,8 +508,12 @@ document.addEventListener("submit", async (e) => {
   if (state.loginVerifying) return;
   const domUser = document.getElementById("kh-username")?.value;
   const domPass = document.getElementById("kh-password")?.value;
-  if (typeof domUser === "string" && domUser.trim()) state.loginUsername = domUser;
-  if (typeof domPass === "string" && domPass) state.loginPassword = domPass;
+  if (typeof domUser === "string") state.loginUsername = domUser;
+  if (typeof domPass === "string") state.loginPassword = domPass;
+  const rememberEl = document.getElementById("kh-remember-session");
+  if (rememberEl instanceof HTMLInputElement) {
+    state.loginRememberSession = Boolean(rememberEl.checked);
+  }
   state.loginVerifying = true;
   renderApp();
   const res = await handleLogin(state.loginUsername, state.loginPassword);
