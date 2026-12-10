@@ -1538,7 +1538,15 @@ function renderTabProfile(property, flat) {
     <div class="space-y-5" data-testid="tab-profile">
       <div class="grid grid-cols-1 xl:grid-cols-3 gap-4">
         <div class="rounded-2xl border border-white/20 bg-slate-950/65 backdrop-blur-xl p-5 space-y-3">
-          <h3 class="text-sm font-bold uppercase tracking-wider text-sky-300 flex items-center gap-2">${iconHtml("user-check", "h-4 w-4")}<span>1. Renter Profile Details</span></h3>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-xs sm:text-sm font-bold uppercase tracking-wider text-sky-300 flex items-center gap-1.5 sm:gap-2 min-w-0">${iconHtml("user-check", "h-4 w-4 shrink-0")}<span>1. Renter Profile Details</span></h3>
+            <div class="inline-flex items-center gap-1.5 shrink-0 ml-auto" title="Unique ID (Lifetime Locked — Read-Only): ${UNIQUE_ID_HELPER_NOTE}">
+              <label for="kh-profile-unique-id" class="kh-unique-id-readonly-label inline-flex items-center text-[10px] font-bold uppercase tracking-wider text-sky-300 shrink-0">
+                <span>ID</span>
+              </label>
+              <input id="kh-profile-unique-id" type="text" readonly tabindex="-1" aria-readonly="true" aria-label="Unique ID (Lifetime Locked, Read-Only)" autocomplete="off" data-testid="profile-unique-id-input" value="${esc(flat.uniqueId || flat.renterId || "—")}" title="Important Lifetime Unique ID — read-only and permanently locked. ${UNIQUE_ID_HELPER_NOTE}" class="kh-unique-id-readonly-input w-[90px] sm:w-28 h-7 rounded-lg border border-sky-400/40 bg-sky-500/10 px-2 font-mono text-xs font-bold tracking-wide text-center text-sky-300 outline-none cursor-not-allowed select-none" />
+            </div>
+          </div>
           <div class="space-y-2.5 text-sm">
             <div>
               <label class="block text-[11px] text-slate-300 mb-1">Renter Name *</label>
@@ -1548,17 +1556,6 @@ function renderTabProfile(property, flat) {
                   ? `<div data-testid="profile-shifted-from-tag" class="kh-shifted-from-tag mt-1.5 inline-flex items-center gap-1.5 rounded-lg border border-sky-400/35 bg-sky-500/15 px-2.5 py-1 text-[11px] font-semibold text-sky-200">${iconHtml("arrow-right-left", "h-3 w-3 shrink-0")}<span>${esc(flat.shiftText || `Shifted from ${flat.shiftedFromFlatName} -> Present: ${formatShiftFlatLabel(prop?.name || "", flat.flatName || "")}`)}</span></div>`
                   : ""
               }
-            </div>
-            <div>
-              <label for="kh-profile-unique-id" class="kh-unique-id-readonly-label flex items-center justify-between gap-2 text-[11px] font-semibold text-sky-300 mb-1">
-                <span class="inline-flex items-center gap-1.5 min-w-0">
-                  ${iconHtml("lock", "h-3 w-3 shrink-0 text-sky-400")}
-                  <span class="truncate">Unique ID (Lifetime Locked)</span>
-                </span>
-                <span class="kh-unique-id-readonly-tag inline-flex items-center gap-1 rounded border border-sky-400/35 bg-sky-500/15 px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wider text-sky-200 shrink-0">Read-Only</span>
-              </label>
-              <input id="kh-profile-unique-id" type="text" readonly tabindex="-1" aria-readonly="true" autocomplete="off" data-testid="profile-unique-id-input" value="${esc(flat.uniqueId || flat.renterId || "—")}" title="Important Lifetime Unique ID — read-only and permanently locked" class="kh-unique-id-readonly-input w-full h-9 rounded-lg border border-sky-400/40 bg-sky-500/10 px-3 font-mono text-sm font-bold tracking-wide text-sky-300 outline-none cursor-not-allowed select-none" />
-              <p class="mt-1 text-[10px] text-slate-400">${UNIQUE_ID_HELPER_NOTE}</p>
             </div>
             <div>
               <label class="block text-[11px] text-slate-300 mb-1">Aadhaar Card Number (12 Digits: XXXX-XXXX-XXXX)</label>
