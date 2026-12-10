@@ -1858,6 +1858,55 @@ function handleWriteActionLocked_(action, body) {
       return { ok: true, cleanup: flatCleanup };
     }
 
+    case "delete_renter_history": {
+      var delRecId = String(body.recordId || body.id || "").trim();
+      var delFlatId = String(body.flatId || "").trim();
+      var delUid = normalizeUniqueId_(body.uniqueId || body.renterId || "");
+      var orphanUid = normalizeUniqueId_(body.orphanedUniqueId || "");
+      if (!delRecId) return { ok: false, error: "Missing recordId." };
+      if (delRecId.indexOf("live_") === 0 || delRecId.indexOf("active_") === 0) {
+        var rhRows = readRenterHistory_();
+        for (var rhi = 0; rhi < rhRows.length; rhi++) {
+          var rh = rhRows[rhi];
+          var rhUid = normalizeUniqueId_(rh.uniqueId || rh.renterId || "");
+          if (rh.flatId === delFlatId && String(rh.status || "").trim() === "Active" && (!delUid || rhUid === delUid)) {
+            deleteRowsByColumnValue_(SHEET_NAMES.RENTER, "ID", rh.id);
+          }
+        }
+      } else {
+        deleteRowsByColumnValue_(SHEET_NAMES.RENTER, "ID", delRecId);
+      }
+      if (orphanUid) {
+        var remainingFlats = readFlats_();
+        var remainingRenters = readRenterHistory_();
+        var uidInUse = false;
+        for (var fi = 0; fi < remainingFlats.length; fi++) {
+          if (normalizeUniqueId_(remainingFlats[fi].uniqueId || remainingFlats[fi].renterId) === orphanUid) {
+            uidInUse = true;
+            break;
+          }
+        }
+        if (!uidInUse) {
+          for (var ri = 0; ri < remainingRenters.length; ri++) {
+            if (normalizeUniqueId_(remainingRenters[ri].uniqueId || remainingRenters[ri].renterId) === orphanUid) {
+              uidInUse = true;
+              break;
+            }
+          }
+        }
+        if (!uidInUse) {
+          deleteRowsByColumnValue_(SHEET_NAMES.USED_UNIQUE_IDS, "Unique ID", orphanUid);
+        }
+      }
+      if (Array.isArray(body.driveFileIds)) {
+        for (var di = 0; di < body.driveFileIds.length; di++) {
+          var safeFid = extractDriveFileIdFromInput_(body.driveFileIds[di]);
+          if (safeFid) deleteDriveFileByIdSilent_(safeFid);
+        }
+      }
+      return { ok: true, id: delRecId };
+    }
+
     case "add_expense":
     case "save_expense": {
       if (!body.expense || typeof body.expense !== "object") {

@@ -22,6 +22,10 @@ function applyLiveWorkspace(ws) {
       waterFixedRate: resolvedRates.water,
     };
   });
+  const deletedRhIds = state.deletedRenterHistoryIds;
+  if (deletedRhIds && deletedRhIds.size > 0 && Array.isArray(clean.renterHistory)) {
+    clean.renterHistory = clean.renterHistory.filter((h) => h && !deletedRhIds.has(String(h.id || "")));
+  }
   state.workspace = clean;
   saveWorkspaceSessionCache({ ...clean, _cachedAt: Date.now() });
   if (!state.addRenterAadhaarMatched) {
@@ -1277,6 +1281,51 @@ document.addEventListener("click", async (e) => {
       if (rec) { state.rhEditingDraft = rec; state.rhDocUploadingSlot = ""; renderApp(); }
       return;
     }
+    const rhDel = target.closest("[data-rh-delete]");
+    if (rhDel) {
+      const id = String(rhDel.getAttribute("data-rh-delete") || "").trim();
+      const flat = state.workspace.flats.find((f) => f.id === state.selectedFlatId);
+      const prop = flat ? state.workspace.properties.find((p) => p.id === flat.propertyId) : null;
+      const isLiveSynth = Boolean(flat && (id === `live_${flat.id}` || id === `active_${flat.id}`));
+      const rec = isLiveSynth
+        ? { id, flatId: flat.id, flatName: flat.flatName, propertyName: prop?.name || "", uniqueId: flat.uniqueId || flat.renterId || "", renterId: flat.renterId || flat.uniqueId || "", renterName: flat.renterName || "Active Tenant", status: flat.renterStatus || "Active" }
+        : state.workspace.renterHistory.find((h) => h.id === id) || null;
+      if (rec) {
+        const recStatus = String(rec.status || "Left").trim() || "Left";
+        const recUid = String(rec.uniqueId || rec.renterId || "").trim();
+        const flatMatch = state.workspace.flats.find((f) => f.id === (rec.flatId || flat?.id));
+        const flatMatchProp = flatMatch ? state.workspace.properties.find((p) => p.id === flatMatch.propertyId) : prop;
+        const flatHasOccupant = Boolean(flatMatch && String(flatMatch.renterName || "").trim() && flatMatch.renterStatus !== "Vacant" && flatMatch.renterStatus !== "Left");
+        const flatUidNorm = normalizeUniqueId(flatMatch?.uniqueId || flatMatch?.renterId || "");
+        const recUidNorm = normalizeUniqueId(recUid);
+        const isActiveCard = Boolean(
+          flatHasOccupant &&
+            (isLiveSynth ||
+              (recStatus === "Active" &&
+                ((recUidNorm && flatUidNorm && recUidNorm === flatUidNorm) ||
+                  (!recUidNorm && String(rec.renterName || "").trim().toLowerCase() === String(flatMatch.renterName || "").trim().toLowerCase()))))
+        );
+        const unitLabel = [rec.propertyName || flatMatchProp?.name, rec.flatName || flatMatch?.flatName].filter(Boolean).join(" — ");
+        openDeleteConfirmModal({
+          kind: "renter_history",
+          title: isActiveCard ? "Delete Active Renter Record?" : "Delete Renter History Record?",
+          detail: isActiveCard
+            ? "This will permanently remove this active renter record from Renter History and reset the flat to Vacant."
+            : "This will permanently remove this renter record from Renter History and Google Sheets.",
+          cancelLabel: "No, Cancel",
+          confirmLabel: "Yes, Delete",
+          recordId: id,
+          flatId: rec.flatId || flatMatch?.id || "",
+          summaryRows: [
+            { label: "Renter Name", value: rec.renterName || "Tenant", highlight: true },
+            { label: "Status", value: recStatus },
+            recUid ? { label: "Unique ID", value: recUid } : null,
+            unitLabel ? { label: "Flat / Unit", value: unitLabel } : null,
+          ].filter(Boolean),
+        });
+      }
+      return;
+    }
     const rhDocDel = target.closest("[data-rh-doc-delete]");
     if (rhDocDel && state.rhEditingDraft) {
       const slot = rhDocDel.getAttribute("data-rh-doc-delete");
@@ -1807,6 +1856,40 @@ document.addEventListener("click", async (e) => {
           if (ticketObj.expenseId) state.adminPanel.maintenanceExpenses = (state.adminPanel.maintenanceExpenses || []).filter((e) => e.id !== ticketObj.expenseId);
           await deleteFirebaseMaintenanceTicket(ticketObj);
           showToast("Maintenance ticket deleted.");
+        } else if (req.kind === "renter_history" && req.recordId) {
+          const delRes = deleteRenterHistoryRecordFromWorkspace({ workspace: state.workspace, recordId: req.recordId, flatId: req.flatId || "" });
+          if (!delRes.ok) {
+            showToast(delRes.error || "Unable to delete renter history record.");
+          } else {
+            state.deletedRenterHistoryIds?.add(String(req.recordId));
+            state.workspace = delRes.nextWorkspace;
+            saveWorkspaceSessionCache(state.workspace);
+            if (state.rhExpandedId === req.recordId) state.rhExpandedId = null;
+            if (state.rhViewingProfile && state.rhViewingProfile.id === req.recordId) state.rhViewingProfile = null;
+            if (state.rhEditingDraft && state.rhEditingDraft.id === req.recordId) { state.rhEditingDraft = null; state.rhDocUploadingSlot = ""; }
+            if (delRes.isActiveOccupantOnFlat && delRes.resetFlat) {
+              saveFlatRentSchedule(delRes.resetFlat, []);
+              saveFlatUtilityRates(delRes.resetFlat, { elec: 0, png: 0, water: 0 }, true);
+              state.profileDraft = null;
+              state.calcDraft = null;
+              submitFormDataToAppsScript(buildFlatFormData(delRes.resetFlat)).catch(() => {});
+            }
+            for (const dfid of delRes.safeDriveFileIds || []) deletePhotoFromGoogleDrive({ fileId: dfid }).catch(() => {});
+            const gasRes = await callAppsScript("delete_renter_history", {
+              recordId: req.recordId,
+              flatId: delRes.deletedRecord?.flatId || req.flatId || "",
+              uniqueId: delRes.deletedRecord?.uniqueId || delRes.deletedRecord?.renterId || "",
+              orphanedUniqueId: delRes.orphanedUniqueId || "",
+              driveFileIds: delRes.safeDriveFileIds || [],
+              resetActiveFlat: Boolean(delRes.isActiveOccupantOnFlat),
+            });
+            if (gasRes.ok) {
+              state.lastSheetSyncMs = Date.now();
+            } else if (gasRes.error && !/unsupported action/i.test(String(gasRes.error))) {
+              showToast(`Sync warning: ${gasRes.error}`);
+            }
+            showToast(`Deleted ${delRes.deletedRecord?.renterName || "renter"} from Renter History.`);
+          }
         }
       } finally { state.confirmDeleteBill = null; state.confirmDeleteAction = null; renderApp(); }
     } else if (action === "close-rh-view") { state.rhViewingProfile = null; state.rhReactivateModal = null; renderApp(); }

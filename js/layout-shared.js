@@ -1559,8 +1559,8 @@ function renderDeleteBillConfirmModal() {
             </div>` : ""}
         </div>
         <div class="flex items-center justify-end gap-2.5 border-t border-slate-100 bg-slate-50 px-5 py-3.5">
-          <button type="button" data-action="cancel-delete-bill" data-testid="cancel-delete-bill-btn" class="h-10 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 px-4 text-xs sm:text-sm font-bold text-slate-700 cursor-pointer transition">Cancel</button>
-          <button type="button" data-action="confirm-delete-bill" data-testid="confirm-delete-bill-btn" class="inline-flex items-center gap-1.5 h-10 rounded-xl bg-rose-600 hover:bg-rose-700 px-4 text-xs sm:text-sm font-bold text-white shadow-sm shadow-rose-600/25 cursor-pointer transition">${iconHtml("trash-2", "h-4 w-4")}<span>Yes, Delete</span></button>
+          <button type="button" data-action="cancel-delete-bill" data-testid="cancel-delete-bill-btn" class="h-10 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 px-4 text-xs sm:text-sm font-bold text-slate-700 cursor-pointer transition">${esc(activeReq.cancelLabel || "Cancel")}</button>
+          <button type="button" data-action="confirm-delete-bill" data-testid="confirm-delete-bill-btn" class="inline-flex items-center gap-1.5 h-10 rounded-xl bg-rose-600 hover:bg-rose-700 px-4 text-xs sm:text-sm font-bold text-white shadow-sm shadow-rose-600/25 cursor-pointer transition">${iconHtml("trash-2", "h-4 w-4")}<span>${esc(activeReq.confirmLabel || "Yes, Delete")}</span></button>
         </div>
       </div>
     </div>`;

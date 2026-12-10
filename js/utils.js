@@ -6089,3 +6089,186 @@ function countActiveMaintenanceTickets(tickets, users, flats, properties) {
   return (counts.Pending || 0) + (counts["In Progress"] || 0);
 }
 
+function deleteRenterHistoryRecordFromWorkspace({ workspace, recordId, flatId = "" }) {
+  const ws = workspace && typeof workspace === "object" ? workspace : { ...EMPTY_WORKSPACE };
+  const targetId = String(recordId || "").trim();
+  const flats = Array.isArray(ws.flats) ? ws.flats : [];
+  const history = Array.isArray(ws.renterHistory) ? ws.renterHistory : [];
+  const usedUniqueIds = Array.isArray(ws.usedUniqueIds) ? ws.usedUniqueIds : [];
+
+  if (!targetId) {
+    return {
+      ok: false,
+      error: "Missing renter history record ID.",
+      deletedRecord: null,
+      isActiveOccupantOnFlat: false,
+      resetFlat: null,
+      nextWorkspace: ws,
+      safeDriveFileIds: [],
+      orphanedUniqueId: "",
+    };
+  }
+
+  const isLiveSynthetic = targetId.startsWith("live_") || targetId.startsWith("active_");
+  const syntheticFlatId = isLiveSynthetic ? targetId.replace(/^(live_|active_)/, "") : "";
+  const storedRecord = isLiveSynthetic ? null : history.find((h) => h && String(h.id || "") === targetId) || null;
+  const resolvedFlatId = String(storedRecord?.flatId || syntheticFlatId || flatId || "").trim();
+  const matchedFlat = resolvedFlatId ? flats.find((f) => f && f.id === resolvedFlatId) || null : null;
+
+  if (!storedRecord && (!isLiveSynthetic || !matchedFlat)) {
+    return {
+      ok: false,
+      error: "Renter history record not found.",
+      deletedRecord: null,
+      isActiveOccupantOnFlat: false,
+      resetFlat: null,
+      nextWorkspace: ws,
+      safeDriveFileIds: [],
+      orphanedUniqueId: "",
+    };
+  }
+
+  const deletedRecord = storedRecord || {
+    id: targetId,
+    flatId: matchedFlat.id,
+    flatName: matchedFlat.flatName || "",
+    propertyId: matchedFlat.propertyId || "",
+    renterId: matchedFlat.renterId || matchedFlat.uniqueId || "",
+    uniqueId: matchedFlat.uniqueId || matchedFlat.renterId || "",
+    renterName: matchedFlat.renterName || "",
+    status: matchedFlat.renterStatus || matchedFlat.status || "Active",
+    renterPhotoUrl: matchedFlat.renterPhotoUrl || "",
+    aadhaarFrontUrl: matchedFlat.aadhaarFrontUrl || "",
+    aadhaarBackUrl: matchedFlat.aadhaarBackUrl || "",
+  };
+
+  const flatHasActiveOccupant = Boolean(
+    matchedFlat &&
+      String(matchedFlat.renterName || "").trim() &&
+      matchedFlat.renterStatus !== "Vacant" &&
+      matchedFlat.renterStatus !== "Left"
+  );
+  const recUidNorm = normalizeUniqueId(deletedRecord.uniqueId || deletedRecord.renterId || "");
+  const flatUidNorm = normalizeUniqueId(matchedFlat?.uniqueId || matchedFlat?.renterId || "");
+  const recNameNorm = String(deletedRecord.renterName || "").trim().toLowerCase();
+  const flatNameNorm = String(matchedFlat?.renterName || "").trim().toLowerCase();
+  const matchesFlatOccupant = Boolean(
+    matchedFlat &&
+      flatHasActiveOccupant &&
+      (isLiveSynthetic ||
+        (String(deletedRecord.status || "").trim() === "Active" &&
+          ((recUidNorm && flatUidNorm && recUidNorm === flatUidNorm) ||
+            (!recUidNorm && recNameNorm && recNameNorm === flatNameNorm))))
+  );
+
+  const nextHistory = history.filter((h) => {
+    if (!h) return false;
+    if (String(h.id || "") === targetId) return false;
+    if (isLiveSynthetic && h.flatId === resolvedFlatId && String(h.status || "").trim() === "Active") {
+      const hUidNorm = normalizeUniqueId(h.uniqueId || h.renterId || "");
+      if (flatUidNorm && hUidNorm && hUidNorm === flatUidNorm) return false;
+      if (!flatUidNorm && String(h.renterName || "").trim().toLowerCase() === flatNameNorm) return false;
+    }
+    return true;
+  });
+
+  let resetFlat = null;
+  const nextFlats = flats.map((f) => {
+    if (!matchesFlatOccupant || !f || f.id !== matchedFlat.id) return f;
+    resetFlat = {
+      ...f,
+      lastElectricityReading: Number(f.lastElectricityReading) || 0,
+      lastPngReading: Number(f.lastPngReading) || 0,
+      lastWaterReading: Number(f.lastWaterReading) || 0,
+      lastReadingMonth: f.lastReadingMonth || "",
+      balanceResetAtMs: Date.now(),
+      renterName: "",
+      uniqueId: "",
+      renterId: "",
+      aadhaarNumber: "",
+      mobileNumber: "",
+      altMobileNumber: "",
+      address: "",
+      rentPaymentMode: "Advance",
+      totalFamilyMembers: 0,
+      familyMembers: [],
+      renterStatus: "Vacant",
+      status: "Vacant",
+      shiftText: "",
+      openingDue: 0,
+      openingAdvance: 0,
+      due: 0,
+      advance: 0,
+      joinDate: "",
+      endDate: "",
+      renterPhotoUrl: "",
+      aadhaarFrontUrl: "",
+      aadhaarBackUrl: "",
+      rentAmount: 0,
+      pngFixedRate: 0,
+      waterFixedRate: 0,
+      electricityFixedRate: 0,
+      rentHistory: [],
+      shiftedFromFlatId: "",
+      shiftedFromFlatName: "",
+      shiftedFromPropertyName: "",
+      shiftedToFlatId: "",
+      shiftedToFlatName: "",
+      shiftedToPropertyName: "",
+      shiftedDate: "",
+      shiftedFromDate: "",
+      carriedForwardDue: 0,
+      carriedForwardAdvance: 0,
+      carriedForwardAmount: 0,
+      carriedForwardType: "",
+    };
+    return resetFlat;
+  });
+
+  const remainingFileIds = new Set();
+  const collectDocIds = (obj) => {
+    if (!obj) return;
+    for (const u of [obj.renterPhotoUrl, obj.aadhaarFrontUrl, obj.aadhaarBackUrl]) {
+      const fid = extractGoogleDriveFileId(u);
+      if (fid) remainingFileIds.add(fid);
+    }
+  };
+  for (const f of nextFlats) collectDocIds(f);
+  for (const h of nextHistory) collectDocIds(h);
+
+  const safeDriveFileIds = [];
+  for (const u of [deletedRecord.renterPhotoUrl, deletedRecord.aadhaarFrontUrl, deletedRecord.aadhaarBackUrl]) {
+    const fid = extractGoogleDriveFileId(u);
+    if (fid && !remainingFileIds.has(fid) && !safeDriveFileIds.includes(fid)) {
+      safeDriveFileIds.push(fid);
+    }
+  }
+
+  let uidStillUsed = false;
+  if (recUidNorm) {
+    uidStillUsed =
+      nextFlats.some((f) => f && normalizeUniqueId(f.uniqueId || f.renterId || "") === recUidNorm) ||
+      nextHistory.some((h) => h && normalizeUniqueId(h.uniqueId || h.renterId || "") === recUidNorm);
+  }
+  const orphanedUniqueId = recUidNorm && !uidStillUsed ? String(deletedRecord.uniqueId || deletedRecord.renterId || "").trim() : "";
+  const nextUsedUniqueIds =
+    orphanedUniqueId && recUidNorm
+      ? usedUniqueIds.filter((uid) => normalizeUniqueId(uid) !== recUidNorm)
+      : usedUniqueIds;
+
+  return {
+    ok: true,
+    error: "",
+    deletedRecord,
+    isActiveOccupantOnFlat: matchesFlatOccupant,
+    resetFlat,
+    nextWorkspace: {
+      ...ws,
+      flats: nextFlats,
+      renterHistory: nextHistory,
+      usedUniqueIds: nextUsedUniqueIds,
+    },
+    safeDriveFileIds,
+    orphanedUniqueId,
+  };
+}
