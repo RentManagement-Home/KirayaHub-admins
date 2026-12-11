@@ -2474,30 +2474,18 @@ function computePortfolioPnL(bills, expenses, flats = [], selectedPropertyId = n
   const scopedBills = propFilter
     ? (bills || []).filter((b) => b && (b.propertyId === propFilter || scopedFlatIdSet.has(b.flatId)))
     : (bills || []);
-  const scopedExpenses = propFilter
-    ? (expenses || []).filter((e) => e && e.propertyId === propFilter)
-    : (expenses || []);
-  const scopedMaintExpenses = propFilter
-    ? (maintenanceExpenses || []).filter((e) => e && (!e.propertyId || e.propertyId === propFilter))
-    : (maintenanceExpenses || []);
-  const totalCollected = roundMoney(
-    scopedBills.reduce((sum, bill) => sum + Math.max(0, Number(bill.totalAmountPaid) || 0), 0)
-  );
-  const baseExpenses = roundMoney(
-    scopedExpenses.reduce((sum, exp) => sum + Math.max(0, Number(exp.amount) || 0), 0)
-  );
-  const ownerMaintenanceLoss = roundMoney(
-    scopedMaintExpenses.reduce((sum, exp) => {
-      const paidBy = String(exp?.paidBy || "Owner").trim().toLowerCase();
-      if (paidBy !== "owner") return sum;
-      return sum + Math.max(0, Number(exp?.amount) || 0);
-    }, 0)
-  );
-  const totalExpenses = roundMoney(baseExpenses + ownerMaintenanceLoss);
+
+  let totalCollected = 0;
   let totalPendingDue = 0;
+  let latestReceiptCount = 0;
+
   if (Array.isArray(scopedFlats) && scopedFlats.length > 0) {
     for (const flat of scopedFlats) {
       const summary = getFlatStatusSummary(flat, scopedBills);
+      const latest = summary.latestBill;
+      if (!latest) continue;
+      latestReceiptCount += 1;
+      totalCollected = roundMoney(totalCollected + Math.max(0, Number(latest.totalAmountPaid) || 0));
       if (summary.pendingDue > 0) {
         totalPendingDue = roundMoney(totalPendingDue + summary.pendingDue);
       }
@@ -2505,21 +2493,40 @@ function computePortfolioPnL(bills, expenses, flats = [], selectedPropertyId = n
   } else if (!propFilter) {
     const latestByFlat = new Map();
     for (const bill of scopedBills) {
+      if (!bill || !bill.flatId) continue;
       const existing = latestByFlat.get(bill.flatId);
-      if (!existing || String(bill.billingMonthKey) >= String(existing.billingMonthKey)) {
+      const cmp = existing
+        ? resolveBillMonthKey(bill).localeCompare(resolveBillMonthKey(existing)) ||
+          (Number(bill.createdAtMs) || 0) - (Number(existing.createdAtMs) || 0)
+        : 1;
+      if (!existing || cmp >= 0) {
         latestByFlat.set(bill.flatId, bill);
       }
     }
     for (const latest of latestByFlat.values()) {
-      if (Number(latest.closingBalance) > 0) {
-        totalPendingDue = roundMoney(totalPendingDue + Number(latest.closingBalance));
+      latestReceiptCount += 1;
+      totalCollected = roundMoney(totalCollected + Math.max(0, Number(latest.totalAmountPaid) || 0));
+      const rawBal = Number.isFinite(Number(latest.closingBalance))
+        ? roundMoney(Number(latest.closingBalance))
+        : roundMoney((Number(latest.grandTotalBilled) || 0) - (Number(latest.totalAmountPaid) || 0));
+      if (rawBal > 0) {
+        totalPendingDue = roundMoney(totalPendingDue + rawBal);
       }
     }
   }
-  const baseNetIncome = roundMoney(totalCollected - baseExpenses);
-  const profit = Math.max(0, roundMoney(baseNetIncome - ownerMaintenanceLoss));
-  const loss = roundMoney(Math.max(0, -baseNetIncome) + totalPendingDue + ownerMaintenanceLoss);
-  return { totalCollected, totalExpenses, ownerMaintenanceLoss, totalPendingDue, profit, loss, filteredPropertyId: propFilter };
+
+  const profit = Math.max(0, roundMoney(totalCollected));
+  const loss = Math.max(0, roundMoney(totalPendingDue));
+  return {
+    totalCollected: profit,
+    totalExpenses: 0,
+    ownerMaintenanceLoss: 0,
+    totalPendingDue: loss,
+    latestReceiptCount,
+    profit,
+    loss,
+    filteredPropertyId: propFilter,
+  };
 }
 
 function isDuplicateUserIdInFirebase(accounts, candidateUserId, excludeDocId = "") {
