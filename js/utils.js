@@ -6454,11 +6454,129 @@ function extractBillYear(bill) {
   return "";
 }
 
+function extractYearFromAnyDate(raw) {
+  if (raw === null || raw === undefined || raw === "") return null;
+  if (typeof raw === "number") {
+    if (!Number.isFinite(raw) || raw <= 0) return null;
+    if (Number.isInteger(raw) && raw >= 1970 && raw <= 2100) return raw;
+    const ms = raw < 1e11 ? raw * 1000 : raw;
+    const yr = getISTDateParts(ms).year;
+    return yr >= 1970 && yr <= 2100 ? yr : null;
+  }
+  const s = String(raw).trim();
+  if (!s) return null;
+  const ymd = s.match(/^(\d{4})[-/]\d{1,2}(?:[-/]\d{1,2})?/);
+  if (ymd) {
+    const yr = Number(ymd[1]);
+    return yr >= 1970 && yr <= 2100 ? yr : null;
+  }
+  const dmy = s.match(/^\d{1,2}[-/]\d{1,2}[-/](\d{4})$/);
+  if (dmy) {
+    const yr = Number(dmy[1]);
+    return yr >= 1970 && yr <= 2100 ? yr : null;
+  }
+  const bareYear = s.match(/\b(19\d{2}|20\d{2})\b/);
+  if (bareYear) {
+    const yr = Number(bareYear[1]);
+    return yr >= 1970 && yr <= 2100 ? yr : null;
+  }
+  const ms = parseRenterHistoryDateMs(s);
+  if (ms > 0) {
+    const yr = getISTDateParts(ms).year;
+    return yr >= 1970 && yr <= 2100 ? yr : null;
+  }
+  return null;
+}
+
+function collectFlatRenterYears({
+  flat = null,
+  flatBills = [],
+  renterHistory = [],
+  nowMs = Date.now(),
+} = {}) {
+  const yearSet = new Set();
+  const currentYear = getISTDateParts(nowMs).year;
+
+  const addYear = (yr) => {
+    if (typeof yr === "number" && Number.isInteger(yr) && yr >= 1970 && yr <= 2100) {
+      yearSet.add(String(yr));
+    }
+  };
+
+  const addYearRange = (startYr, endYr) => {
+    if (startYr && endYr) {
+      const lo = Math.min(startYr, endYr);
+      const hi = Math.max(startYr, endYr);
+      if (hi - lo <= 50) {
+        for (let y = lo; y <= hi; y++) addYear(y);
+      } else {
+        addYear(startYr);
+        addYear(endYr);
+      }
+    } else if (startYr) {
+      addYear(startYr);
+    } else if (endYr) {
+      addYear(endYr);
+    }
+  };
+
+  for (const b of Array.isArray(flatBills) ? flatBills : []) {
+    const y = extractBillYear(b);
+    if (y) yearSet.add(y);
+  }
+
+  const addOccupantYears = (rec, isFlatObject = false) => {
+    if (!rec || typeof rec !== "object") return;
+    if (!String(rec.renterName || "").trim()) return;
+    const statusLower = String(
+      isFlatObject ? rec.renterStatus || rec.status || "" : rec.status || ""
+    )
+      .trim()
+      .toLowerCase();
+    if (statusLower === "vacant") return;
+    const isActive =
+      statusLower === "active" ||
+      (isFlatObject && statusLower !== "left" && statusLower !== "shifted");
+    const startYr =
+      extractYearFromAnyDate(rec.joinDate) ||
+      extractYearFromAnyDate(rec.assignedAtMs);
+    const endYr = extractYearFromAnyDate(rec.endDate || rec.shiftedDate);
+    if (isActive) {
+      if (startYr) {
+        addYearRange(startYr, Math.max(startYr, currentYear));
+      } else {
+        addYear(currentYear);
+      }
+    } else if (startYr || endYr) {
+      addYearRange(startYr, endYr);
+    } else {
+      const fallbackYr =
+        extractYearFromAnyDate(rec.archivedAtMs) ||
+        extractYearFromAnyDate(rec.createdAtMs);
+      addYear(fallbackYr);
+    }
+  };
+
+  if (flat) {
+    addOccupantYears(flat, true);
+  }
+
+  const safeHistory = Array.isArray(renterHistory) ? renterHistory : [];
+  for (const rec of safeHistory) {
+    if (!rec) continue;
+    if (flat?.id && rec.flatId && rec.flatId !== flat.id) continue;
+    addOccupantYears(rec, false);
+  }
+
+  return Array.from(yearSet).sort((a, b) => b.localeCompare(a));
+}
+
 function buildFlatGraphChartModel(
   flatBills,
   graphMode = "breakdown",
   selectedBillId = null,
-  selectedYear = "all"
+  selectedYear = "latest",
+  options = null
 ) {
   const mode =
     graphMode === "collection" || graphMode === "units" ? graphMode : "breakdown";
@@ -6469,15 +6587,25 @@ function buildFlatGraphChartModel(
     return (Number(a?.createdAtMs) || 0) - (Number(b?.createdAtMs) || 0);
   });
 
-  const yearSet = new Set();
-  for (const b of allSorted) {
-    const y = extractBillYear(b);
-    if (y) yearSet.add(y);
-  }
-  const availableYears = Array.from(yearSet).sort((a, b) => b.localeCompare(a));
-  const reqYear = String(selectedYear || "all").trim() || "all";
+  const opts = options && typeof options === "object" ? options : {};
+  const availableYears = collectFlatRenterYears({
+    flat: opts.flat || null,
+    flatBills: allSorted,
+    renterHistory: opts.renterHistory || [],
+    nowMs: typeof opts.nowMs === "number" ? opts.nowMs : Date.now(),
+  });
+  const latestYear = availableYears.length > 0 ? availableYears[0] : "all";
+  const rawReq =
+    selectedYear === null || selectedYear === undefined
+      ? "latest"
+      : String(selectedYear).trim();
+  const reqYear = rawReq || "latest";
   const activeYear =
-    reqYear !== "all" && availableYears.includes(reqYear) ? reqYear : "all";
+    reqYear === "all"
+      ? "all"
+      : reqYear !== "latest" && availableYears.includes(reqYear)
+      ? reqYear
+      : latestYear;
 
   const sorted =
     activeYear === "all"

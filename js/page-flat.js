@@ -692,7 +692,7 @@ function renderInsideFlatView(property, flat) {
   else if (state.flatActiveTab === "history") panelHtml = renderTabHistory(flatBills);
   else if (state.flatActiveTab === "profile") panelHtml = renderTabProfile(property, flat);
   else if (state.flatActiveTab === "renterHistory") panelHtml = renderTabRenterHistory(property, flat);
-  else if (state.flatActiveTab === "graph") panelHtml = renderTabGraph(flatBills);
+  else if (state.flatActiveTab === "graph") panelHtml = renderTabGraph(flatBills, flat, state.workspace.renterHistory);
   return `
     <div class="kh-flat-fullscreen-page w-full min-h-screen max-w-none bg-white text-slate-900 flex flex-col" data-testid="inside-flat-view">
       <div class="kh-flat-sticky-header sticky top-0 z-30 w-full bg-white border-b border-slate-200 px-5 sm:px-8 pt-3.5 pb-2.5 sm:py-3 flex flex-wrap items-center justify-between gap-3" data-testid="flat-sticky-header">
@@ -2442,12 +2442,13 @@ function renderTabRenterHistory(property, flat) {
     </div>`;
 }
 
-function renderTabGraph(flatBills) {
+function renderTabGraph(flatBills, flat = null, renterHistory = []) {
   const model = buildFlatGraphChartModel(
     flatBills,
     state.graphMode,
     state.graphSelectedId,
-    state.graphYear
+    state.graphYear,
+    { flat, renterHistory }
   );
   const {
     mode,
@@ -2463,7 +2464,59 @@ function renderTabGraph(flatBills) {
     summary,
   } = model;
 
+  const yearOptionsHtml = `
+    ${availableYears
+      .map(
+        (yr) => `<option value="${esc(yr)}" ${selectedYear === yr ? "selected" : ""}>${esc(yr)}</option>`
+      )
+      .join("")}
+    <option value="all" ${selectedYear === "all" ? "selected" : ""}>All Years</option>`;
+
+  const yearBadgeText = selectedYear === "all" ? "All Years" : selectedYear;
+
+  const headerControlsHtml = `
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        <div>
+          <h3 class="text-base font-bold text-white leading-snug flex items-center gap-2">
+            ${iconHtml("bar-chart-3", "h-4 w-4 text-sky-400 shrink-0")}
+            <span>Monthly Rent &amp; Utility Analytics</span>
+          </h3>
+          <p class="text-xs text-slate-400 mt-0.5">${esc(yearBadgeText)} · ${points.length} ${points.length === 1 ? "billing cycle" : "billing cycles"}</p>
+        </div>
+        <div class="flex flex-col sm:flex-row sm:items-center gap-2 shrink-0">
+          <div class="relative inline-flex items-center">
+            <select id="kh-graph-year" data-graph-year aria-label="Select year" class="kh-graph-year-select h-9 w-full sm:w-auto rounded-xl border px-3 text-xs font-semibold cursor-pointer">
+              ${yearOptionsHtml}
+            </select>
+          </div>
+          <div class="kh-graph-mode-bar grid grid-cols-3 sm:inline-flex items-center gap-1 rounded-xl border p-1 text-[11px] sm:text-xs" role="group" aria-label="Chart comparison mode">
+            ${[
+              ["breakdown", "Breakdown"],
+              ["collection", "Billed vs Paid"],
+              ["units", "Meter Units"],
+            ]
+              .map(
+                ([k, lbl]) => `<button type="button" data-graph-mode="${k}" aria-pressed="${mode === k}" class="kh-graph-mode-btn rounded-lg px-2.5 sm:px-3 py-1.5 font-semibold transition cursor-pointer whitespace-nowrap text-center ${mode === k ? "is-active" : ""}">${lbl}</button>`
+              )
+              .join("")}
+          </div>
+        </div>
+      </div>`;
+
   if (points.length === 0) {
+    if (availableYears.length > 0) {
+      return `
+        <div class="kh-graph-card rounded-2xl border p-4 space-y-3" data-testid="tab-graph">
+          ${headerControlsHtml}
+          <div class="kh-graph-detail-card rounded-xl border px-6 py-10 text-center space-y-2">
+            <div class="mx-auto flex h-10 w-10 items-center justify-center rounded-xl border border-sky-400/30 bg-sky-500/15 text-sky-400">
+              ${iconHtml("bar-chart-3", "h-5 w-5")}
+            </div>
+            <h4 class="text-sm font-bold text-white">No Bills Recorded for ${esc(yearBadgeText)} Yet</h4>
+            <p class="text-xs text-slate-400">Create and save a monthly bill in Calculation, or switch to another year or All Years above.</p>
+          </div>
+        </div>`;
+    }
     return `
       <div class="kh-graph-card rounded-2xl border p-10 text-center space-y-2" data-testid="tab-graph">
         <div class="mx-auto flex h-10 w-10 items-center justify-center rounded-xl border border-sky-400/30 bg-sky-500/15 text-sky-400">
@@ -2738,45 +2791,9 @@ function renderTabGraph(flatBills) {
       </div>`
     : "";
 
-  const yearOptionsHtml = `
-    <option value="all" ${selectedYear === "all" ? "selected" : ""}>All Years</option>
-    ${availableYears
-      .map(
-        (yr) => `<option value="${esc(yr)}" ${selectedYear === yr ? "selected" : ""}>${esc(yr)}</option>`
-      )
-      .join("")}`;
-
-  const yearBadgeText = selectedYear === "all" ? "All Years" : selectedYear;
-
   return `
     <div class="kh-graph-card rounded-2xl border p-4 space-y-3" data-testid="tab-graph">
-      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-        <div>
-          <h3 class="text-base font-bold text-white leading-snug flex items-center gap-2">
-            ${iconHtml("bar-chart-3", "h-4 w-4 text-sky-400 shrink-0")}
-            <span>Monthly Rent &amp; Utility Analytics</span>
-          </h3>
-          <p class="text-xs text-slate-400 mt-0.5">${esc(yearBadgeText)} · ${points.length} ${points.length === 1 ? "billing cycle" : "billing cycles"}</p>
-        </div>
-        <div class="flex flex-col sm:flex-row sm:items-center gap-2 shrink-0">
-          <div class="relative inline-flex items-center">
-            <select id="kh-graph-year" data-graph-year aria-label="Select year" class="kh-graph-year-select h-9 w-full sm:w-auto rounded-xl border px-3 text-xs font-semibold cursor-pointer">
-              ${yearOptionsHtml}
-            </select>
-          </div>
-          <div class="kh-graph-mode-bar grid grid-cols-3 sm:inline-flex items-center gap-1 rounded-xl border p-1 text-[11px] sm:text-xs" role="group" aria-label="Chart comparison mode">
-            ${[
-              ["breakdown", "Breakdown"],
-              ["collection", "Billed vs Paid"],
-              ["units", "Meter Units"],
-            ]
-              .map(
-                ([k, lbl]) => `<button type="button" data-graph-mode="${k}" aria-pressed="${mode === k}" class="kh-graph-mode-btn rounded-lg px-2.5 sm:px-3 py-1.5 font-semibold transition cursor-pointer whitespace-nowrap text-center ${mode === k ? "is-active" : ""}">${lbl}</button>`
-              )
-              .join("")}
-          </div>
-        </div>
-      </div>
+      ${headerControlsHtml}
       ${kpiStripHtml}
       <div class="space-y-2.5 pt-1">
         <div class="overflow-x-auto pb-1">

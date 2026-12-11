@@ -435,7 +435,12 @@ document.addEventListener("click", async (e) => {
     }
     const tabBtn = target.closest("[data-flat-tab]");
     if (tabBtn) {
-      state.flatActiveTab = tabBtn.getAttribute("data-flat-tab");
+      const nextTab = tabBtn.getAttribute("data-flat-tab");
+      if (nextTab === "graph" && state.flatActiveTab !== "graph") {
+        state.graphYear = "latest";
+        state.graphSelectedId = null;
+      }
+      state.flatActiveTab = nextTab;
       updateCurrentPageUrlParam("tab", state.flatActiveTab);
       renderApp();
       return;
@@ -2339,7 +2344,7 @@ document.addEventListener("change", async (e) => {
     return;
   }
   if (el.hasAttribute("data-graph-year")) {
-    state.graphYear = String(el.value || "all").trim() || "all";
+    state.graphYear = String(el.value || "latest").trim() || "latest";
     state.graphSelectedId = null;
     renderApp();
     return;
