@@ -570,7 +570,14 @@ document.addEventListener("click", async (e) => {
       } else if (navKey === "land") {
         if (state.currentPage !== "land") navigateToPage("land");
       } else if (navKey === "alerts") {
-        if (state.currentPage !== "alerts") navigateToPage("alerts");
+        if (state.adminPanel) state.adminPanel.activeTab = "notifications";
+        if (typeof persistNavStateToBrowser === "function") persistNavStateToBrowser();
+        if (state.currentPage !== "alerts") {
+          navigateToPage("alerts", { tab: "notifications" });
+        } else {
+          if (typeof updateCurrentPageUrlParam === "function") updateCurrentPageUrlParam("tab", "notifications");
+          renderApp();
+        }
       } else if (navKey === "profile") {
         if (state.currentPage === "profile") {
           if (typeof applyProfileBackNavigation === "function") applyProfileBackNavigation(state);
@@ -723,7 +730,7 @@ document.addEventListener("click", async (e) => {
     }
     const apTabBtn = target.closest("[data-ap-tab]");
     if (apTabBtn) {
-      const nextTab = apTabBtn.getAttribute("data-ap-tab") || "notifications";
+      const nextTab = normalizeAdminPanelTab(apTabBtn.getAttribute("data-ap-tab"));
       state.adminPanel.activeTab = nextTab;
       updateCurrentPageUrlParam("tab", nextTab);
       if (nextTab === "contact") {

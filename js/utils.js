@@ -4906,6 +4906,20 @@ function getResolvedTheme(theme) {
   return t === "light" ? "light" : "dark";
 }
 
+const ADMIN_PANEL_VALID_TABS = new Set([
+  "notifications",
+  "media",
+  "utr",
+  "tickets",
+  "contact",
+  "apps",
+]);
+
+function normalizeAdminPanelTab(tab) {
+  const clean = String(tab || "").trim().toLowerCase();
+  return ADMIN_PANEL_VALID_TABS.has(clean) ? clean : "notifications";
+}
+
 function persistNavStateToBrowser() {
   try {
     if (typeof state === "undefined" || !state) return;
@@ -4914,7 +4928,7 @@ function persistNavStateToBrowser() {
       selectedFlatId: state.selectedFlatId || null,
       flatActiveTab: state.flatActiveTab || "calculation",
       profileSubPage: state.profileSubPage || null,
-      adminPanelTab: state.adminPanel?.activeTab || "notifications",
+      adminPanelTab: normalizeAdminPanelTab(state.adminPanel?.activeTab),
       landFdTab: state.landFd?.activeTab || "land",
     };
     window.sessionStorage.setItem("kh_nav_state", JSON.stringify(payload));
@@ -4939,7 +4953,7 @@ function restorePersistedNavStateFromBrowser(opts = {}) {
         state.flatActiveTab = saved.flatActiveTab;
       }
       if (saved.adminPanelTab && state.adminPanel && !getUrlSearchParam("tab")) {
-        state.adminPanel.activeTab = saved.adminPanelTab;
+        state.adminPanel.activeTab = normalizeAdminPanelTab(saved.adminPanelTab);
       }
       if (saved.landFdTab && state.landFd && !getUrlSearchParam("tab")) {
         state.landFd.activeTab = saved.landFdTab;
@@ -4954,7 +4968,7 @@ function restorePersistedNavStateFromBrowser(opts = {}) {
     if (urlTab) {
       const page = state.currentPage || getCurrentPageName();
       if (page === "flat") state.flatActiveTab = urlTab;
-      else if (page === "alerts" && state.adminPanel) state.adminPanel.activeTab = urlTab;
+      else if (page === "alerts" && state.adminPanel) state.adminPanel.activeTab = normalizeAdminPanelTab(urlTab);
       else if (page === "land" && state.landFd) state.landFd.activeTab = urlTab;
     }
     if (urlSub) {

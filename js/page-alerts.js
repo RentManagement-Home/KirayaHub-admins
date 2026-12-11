@@ -169,7 +169,8 @@ function resolveAdminTargetMeta(targetVal, properties, flats) {
 
 function renderAdminControlOverlayPanel(properties, flats) {
   const ap = state.adminPanel;
-  const activeTab = ap.activeTab || "notifications";
+  const activeTab = normalizeAdminPanelTab(ap.activeTab);
+  ap.activeTab = activeTab;
   const isDark = getResolvedTheme() === "dark";
   const mediaMonthKeyForBadge = ap.mediaMonthKey || getISTMonthKey();
   const allMediaCardsForBadge = buildActiveRenterVerificationCards(

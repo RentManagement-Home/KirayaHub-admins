@@ -642,7 +642,13 @@ const state = {
   toast: null,
   toastTimer: null,
   adminPanel: {
-    activeTab: getUrlSearchParam("tab") || "notifications",
+    activeTab:
+      getCurrentPageName() === "alerts" &&
+      ["notifications", "media", "utr", "tickets", "contact", "apps"].includes(
+        String(getUrlSearchParam("tab") || "").trim().toLowerCase()
+      )
+        ? String(getUrlSearchParam("tab") || "").trim().toLowerCase()
+        : "notifications",
     sheetLoading: false,
     sheetLoadedOnce: false,
     sheetError: "",
