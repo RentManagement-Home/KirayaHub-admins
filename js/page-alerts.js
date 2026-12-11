@@ -206,8 +206,8 @@ function renderAdminControlOverlayPanel(properties, flats) {
     const visibleNotifs = filterAndSortNotifications(ap.notifications || [], audFilter);
     tabContent = `
       <div class="space-y-5" data-testid="ap-panel-notifications">
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <form id="kh-ap-notif-form" class="kh-ap-card rounded-2xl p-5 flex flex-col justify-between gap-4">
+        <div data-testid="ap-notif-forms-scroll" class="flex flex-nowrap overflow-x-auto snap-x snap-mandatory gap-3.5 pb-1 lg:grid lg:grid-cols-2 lg:gap-4 lg:overflow-visible lg:snap-none lg:pb-0">
+          <form id="kh-ap-notif-form" class="kh-ap-card w-[88%] sm:w-[76%] shrink-0 snap-start lg:w-auto lg:shrink rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-4">
             <div class="space-y-3">
               <div class="flex items-center gap-2.5">
                 <span class="h-8 w-8 rounded-xl bg-orange-500 kh-ap-solid-text flex items-center justify-center shadow-sm">${iconHtml("megaphone", "h-4 w-4")}</span>
@@ -258,7 +258,7 @@ function renderAdminControlOverlayPanel(properties, flats) {
               <span>${ap.notifPublishing ? "Publishing..." : "Send Notification"}</span>
             </button>
           </form>
-          <form id="kh-ap-reminder-form" class="kh-ap-card rounded-2xl p-5 flex flex-col justify-between gap-4">
+          <form id="kh-ap-reminder-form" class="kh-ap-card w-[88%] sm:w-[76%] shrink-0 snap-start lg:w-auto lg:shrink rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-4">
             <div class="space-y-3">
               <div class="flex items-center gap-2.5">
                 <span class="h-8 w-8 rounded-xl bg-emerald-600 kh-ap-solid-text flex items-center justify-center shadow-sm">${iconHtml("calendar-clock", "h-4 w-4")}</span>

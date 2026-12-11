@@ -132,3 +132,13 @@ test("renderAdminControlOverlayPanel selects Notifications tab and renders its c
   assert.match(html, /role="tab"\s+aria-selected="true"\s+data-ap-tab="notifications"/);
   assert.match(html, /data-testid="ap-panel-notifications"/);
 });
+
+test("renderAdminControlOverlayPanel renders Notifications forms box scrollable on mobile and 2-column grid on desktop", () => {
+  const ctx = createAlertsContext();
+  const html = ctx.renderAdminControlOverlayPanel([], []);
+  assert.match(html, /data-testid="ap-notif-forms-scroll"[^>]*overflow-x-auto/);
+  assert.match(html, /data-testid="ap-notif-forms-scroll"[^>]*lg:grid-cols-2/);
+  assert.match(html, /id="kh-ap-notif-form"[^>]*shrink-0[^>]*lg:w-auto/);
+  assert.match(html, /id="kh-ap-reminder-form"[^>]*shrink-0[^>]*lg:w-auto/);
+});
+
