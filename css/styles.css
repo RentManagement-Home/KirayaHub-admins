@@ -1828,11 +1828,26 @@ COMPREHENSIVE WHITE MODE (LIGHT THEME) — Dynamic Contrast & Surface System
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .kh-calc-grand-card,
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .kh-calc-panel-card {
+  border-color: #3b82f6 !important;
+}
 .kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .kh-calc-grand-card {
   background-color: #ffffff !important;
   background-image: none !important;
-  border: 1px solid #cbd5e1 !important;
+  border: 1px solid #3b82f6 !important;
   color: #0f172a !important;
+}
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .kh-flat-back-btn,
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .kh-flat-section-tab[aria-selected="false"] {
+  border-color: #3b82f6 !important;
+}
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .kh-flat-back-btn:hover,
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .kh-flat-section-tab[aria-selected="false"]:hover {
+  border-color: #2563eb !important;
+}
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .kh-flat-section-tab[aria-selected="true"] {
+  border-color: #1d4ed8 !important;
 }
 .kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page [class*="bg-white/5"],
 .kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page [class*="bg-white/10"],
@@ -2379,13 +2394,33 @@ COMPREHENSIVE WHITE MODE (LIGHT THEME) — Dynamic Contrast & Surface System
   color: #f8fafc !important;
 }
 .kh-app-shell[data-theme="dark"] .kh-admin-overlay-panel .kh-ap-card,
-.kh-app-shell[data-theme="dark"] .kh-land-fd-panel .kh-lfd-card,
-.kh-app-shell[data-theme="dark"] .kh-flat-fullscreen-page .kh-calc-grand-card {
+.kh-app-shell[data-theme="dark"] .kh-land-fd-panel .kh-lfd-card {
   background: #0f172a !important;
   background-color: #0f172a !important;
   border: 1px solid #1e293b !important;
   box-shadow: 0 8px 24px rgba(2, 6, 23, 0.45) !important;
   color: #f8fafc !important;
+}
+.kh-app-shell[data-theme="dark"] .kh-flat-fullscreen-page .kh-calc-grand-card {
+  background: #0f172a !important;
+  background-color: #0f172a !important;
+  border: 1px solid #3b82f6 !important;
+  box-shadow: 0 8px 24px rgba(2, 6, 23, 0.45) !important;
+  color: #f8fafc !important;
+}
+.kh-app-shell[data-theme="dark"] .kh-flat-fullscreen-page .kh-calc-panel-card {
+  border-color: #3b82f6 !important;
+}
+.kh-app-shell[data-theme="dark"] .kh-flat-fullscreen-page .kh-flat-back-btn,
+.kh-app-shell[data-theme="dark"] .kh-flat-fullscreen-page .kh-flat-section-tab[aria-selected="false"] {
+  border-color: #3b82f6 !important;
+}
+.kh-app-shell[data-theme="dark"] .kh-flat-fullscreen-page .kh-flat-back-btn:hover,
+.kh-app-shell[data-theme="dark"] .kh-flat-fullscreen-page .kh-flat-section-tab[aria-selected="false"]:hover {
+  border-color: #60a5fa !important;
+}
+.kh-app-shell[data-theme="dark"] .kh-flat-fullscreen-page .kh-flat-section-tab[aria-selected="true"] {
+  border-color: #93c5fd !important;
 }
 .kh-app-shell[data-theme="dark"] .kh-admin-overlay-panel .kh-ap-subcard,
 .kh-app-shell[data-theme="dark"] .kh-land-fd-panel .kh-lfd-subcard {
@@ -3028,11 +3063,23 @@ COMPREHENSIVE WHITE MODE (LIGHT THEME) — Dynamic Contrast & Surface System
   box-shadow: 0 2px 8px rgba(0, 123, 255, 0.35) !important;
 }
 .kh-app-shell[data-theme="dark"] .kh-flat-fullscreen-page .kh-graph-summary-bar {
-  background-color: rgba(2, 6, 23, 0.42) !important;
-  border-color: rgba(148, 163, 184, 0.16) !important;
+  background-color: transparent !important;
+  border-color: transparent !important;
 }
 .kh-app-shell[data-theme="dark"] .kh-flat-fullscreen-page .kh-graph-summary-cell {
-  border-color: rgba(148, 163, 184, 0.14) !important;
+  background-color: rgba(2, 6, 23, 0.42) !important;
+}
+.kh-app-shell[data-theme="dark"] .kh-flat-fullscreen-page .kh-graph-summary-cell.is-kpi-billed {
+  border-color: #6366f1 !important;
+}
+.kh-app-shell[data-theme="dark"] .kh-flat-fullscreen-page .kh-graph-summary-cell.is-kpi-paid {
+  border-color: #10b981 !important;
+}
+.kh-app-shell[data-theme="dark"] .kh-flat-fullscreen-page .kh-graph-summary-cell.is-kpi-util {
+  border-color: #f59e0b !important;
+}
+.kh-app-shell[data-theme="dark"] .kh-flat-fullscreen-page .kh-graph-summary-cell.is-kpi-avg {
+  border-color: #0ea5e9 !important;
 }
 .kh-app-shell[data-theme="dark"] .kh-flat-fullscreen-page .kh-graph-kpi-label,
 .kh-app-shell[data-theme="dark"] .kh-flat-fullscreen-page .kh-graph-kpi-sub {
@@ -3140,11 +3187,23 @@ COMPREHENSIVE WHITE MODE (LIGHT THEME) — Dynamic Contrast & Surface System
   box-shadow: 0 2px 6px rgba(0, 123, 255, 0.24) !important;
 }
 .kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .kh-graph-summary-bar {
-  background-color: #f8fafc !important;
-  border-color: #e2e8f0 !important;
+  background-color: transparent !important;
+  border-color: transparent !important;
 }
 .kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .kh-graph-summary-cell {
-  border-color: #e2e8f0 !important;
+  background-color: #f8fafc !important;
+}
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .kh-graph-summary-cell.is-kpi-billed {
+  border-color: #6366f1 !important;
+}
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .kh-graph-summary-cell.is-kpi-paid {
+  border-color: #10b981 !important;
+}
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .kh-graph-summary-cell.is-kpi-util {
+  border-color: #f59e0b !important;
+}
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .kh-graph-summary-cell.is-kpi-avg {
+  border-color: #0ea5e9 !important;
 }
 .kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .kh-graph-kpi-label,
 .kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .kh-graph-kpi-sub {

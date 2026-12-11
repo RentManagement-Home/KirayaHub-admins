@@ -177,3 +177,120 @@ test("formatPaymentCellDetails shows em-dash instead of fabricating UPI when pay
   assert.equal(details.modeLine, "Mode: —");
   assert.equal(details.dateLine, "Date: —");
 });
+
+test("renderTabCalculation renders Rate / Unit Save button inside the input box right side with Save icon only", () => {
+  const prevIconHtml = ctx.iconHtml;
+  ctx.iconHtml = (name, cls = "") => `<i data-lucide="${name}" class="${cls}"></i>`;
+  try {
+    const property = { id: "prop_1", name: "Sunrise Residency" };
+    const flat = {
+      id: "flat_101",
+      propertyId: "prop_1",
+      flatName: "Flat 101",
+      renterName: "Amit Sharma",
+      renterStatus: "Active",
+      uniqueId: "KH-9001",
+      rentAmount: 15000,
+    };
+    ctx.state.calcDraft = null;
+    ctx.state.editingBill = null;
+    ctx.state.workspace.flats = [flat];
+    ctx.state.workspace.bills = [];
+    ctx.initCalcDraft(flat, null);
+    ctx.state.calcElecRateEditable = true;
+
+    const html = ctx.renderTabCalculation(property, flat, []);
+    const rateInputWrapMatch = html.match(
+      /<div class="relative flex items-center">\s*<input[^>]*data-testid="calc-rate-input-elec"[^>]*>[\s\S]*?<\/div>/
+    );
+    assert.ok(rateInputWrapMatch, "Rate input should be wrapped in a relative container");
+    const wrapHtml = rateInputWrapMatch[0];
+    assert.match(wrapHtml, /pr-10/);
+    const btnMatch = wrapHtml.match(/<button[^>]*data-testid="save-rate-btn-elec"[^>]*>([\s\S]*?)<\/button>/);
+    assert.ok(btnMatch, "Save rate button should be inside the rate input container");
+    assert.match(btnMatch[0], /absolute right-1/);
+    assert.match(btnMatch[1], /data-lucide="save"/);
+    assert.equal(btnMatch[1].replace(/<[^>]+>/g, "").trim(), "");
+  } finally {
+    ctx.state.calcElecRateEditable = false;
+    ctx.iconHtml = prevIconHtml;
+  }
+});
+
+test("renderTabCalculation renders Base Rent Save button inside the input box right side with Save icon only", () => {
+  const prevIconHtml = ctx.iconHtml;
+  ctx.iconHtml = (name, cls = "") => `<i data-lucide="${name}" class="${cls}"></i>`;
+  try {
+    const property = { id: "prop_1", name: "Sunrise Residency" };
+    const flat = {
+      id: "flat_101",
+      propertyId: "prop_1",
+      flatName: "Flat 101",
+      renterName: "Amit Sharma",
+      renterStatus: "Active",
+      uniqueId: "KH-9001",
+      rentAmount: 15000,
+    };
+    ctx.state.calcDraft = null;
+    ctx.state.editingBill = null;
+    ctx.state.workspace.flats = [flat];
+    ctx.state.workspace.bills = [];
+    ctx.initCalcDraft(flat, null);
+    ctx.state.calcEditingBaseRent = true;
+
+    const html = ctx.renderTabCalculation(property, flat, []);
+    const rentInputWrapMatch = html.match(
+      /<div class="relative flex items-center">\s*<input[^>]*data-testid="calc-base-rent-input"[^>]*>[\s\S]*?<\/div>/
+    );
+    assert.ok(rentInputWrapMatch, "Base rent input should be wrapped in a relative container");
+    const wrapHtml = rentInputWrapMatch[0];
+    assert.match(wrapHtml, /pr-12/);
+    const btnMatch = wrapHtml.match(/<button[^>]*data-testid="save-base-rent-btn"[^>]*>([\s\S]*?)<\/button>/);
+    assert.ok(btnMatch, "Save base rent button should be inside the base rent input container");
+    assert.match(btnMatch[0], /absolute right-1\.5/);
+    assert.match(btnMatch[1], /data-lucide="save"/);
+    assert.equal(btnMatch[1].replace(/<[^>]+>/g, "").trim(), "");
+  } finally {
+    ctx.state.calcEditingBaseRent = false;
+    ctx.iconHtml = prevIconHtml;
+  }
+});
+
+test("renderTabCalculation renders Prev Reading Save buttons as icon-only buttons for all three meters", () => {
+  const prevIconHtml = ctx.iconHtml;
+  ctx.iconHtml = (name, cls = "") => `<i data-lucide="${name}" class="${cls}"></i>`;
+  try {
+    const property = { id: "prop_1", name: "Sunrise Residency" };
+    const flat = {
+      id: "flat_101",
+      propertyId: "prop_1",
+      flatName: "Flat 101",
+      renterName: "Amit Sharma",
+      renterStatus: "Active",
+      uniqueId: "KH-9001",
+      rentAmount: 15000,
+    };
+    ctx.state.calcDraft = null;
+    ctx.state.editingBill = null;
+    ctx.state.workspace.flats = [flat];
+    ctx.state.workspace.bills = [];
+    ctx.initCalcDraft(flat, null);
+    ctx.state.calcElecPrevEditable = true;
+    ctx.state.calcPngPrevEditable = true;
+    ctx.state.calcWaterPrevEditable = true;
+
+    const html = ctx.renderTabCalculation(property, flat, []);
+    for (const key of ["elec", "png", "water"]) {
+      const btnMatch = html.match(new RegExp(`<button[^>]*data-testid="save-prev-btn-${key}"[^>]*>([\\s\\S]*?)<\\/button>`));
+      assert.ok(btnMatch, `Save prev button for ${key} should exist`);
+      assert.match(btnMatch[0], /w-7/);
+      assert.match(btnMatch[1], /data-lucide="save"/);
+      assert.equal(btnMatch[1].replace(/<[^>]+>/g, "").trim(), "");
+    }
+  } finally {
+    ctx.state.calcElecPrevEditable = false;
+    ctx.state.calcPngPrevEditable = false;
+    ctx.state.calcWaterPrevEditable = false;
+    ctx.iconHtml = prevIconHtml;
+  }
+});

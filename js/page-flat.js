@@ -696,7 +696,7 @@ function renderInsideFlatView(property, flat) {
   return `
     <div class="kh-flat-fullscreen-page w-full min-h-screen max-w-none bg-white text-slate-900 flex flex-col" data-testid="inside-flat-view">
       <div class="kh-flat-sticky-header sticky top-0 z-30 w-full bg-white border-b border-slate-200 px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2" data-testid="flat-sticky-header">
-        <button type="button" data-action="back-to-flats" data-testid="back-to-flats-btn" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-100 hover:bg-slate-200 px-3 py-1.5 text-xs font-bold text-slate-900 transition cursor-pointer shrink-0">
+        <button type="button" data-action="back-to-flats" data-testid="back-to-flats-btn" class="kh-flat-back-btn inline-flex items-center gap-1.5 rounded-lg border border-blue-500 bg-slate-100 hover:bg-slate-200 px-3 py-1.5 text-xs font-bold text-slate-900 transition cursor-pointer shrink-0">
           ${iconHtml("arrow-left", "h-3.5 w-3.5")}
           <span>Back to Flats</span>
         </button>
@@ -711,10 +711,10 @@ function renderInsideFlatView(property, flat) {
             .map((t) => {
               const active = state.flatActiveTab === t.key;
               return `
-                <button type="button" role="tab" aria-selected="${active}" data-flat-tab="${t.key}" data-testid="flat-tab-${t.key}" class="shrink-0 inline-flex items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-bold transition cursor-pointer ${
+                <button type="button" role="tab" aria-selected="${active}" data-flat-tab="${t.key}" data-testid="flat-tab-${t.key}" class="kh-flat-section-tab shrink-0 inline-flex items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-bold transition cursor-pointer ${
                   active
-                    ? "border-[#007BFF] bg-[#007BFF] text-white shadow-sm"
-                    : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 hover:text-slate-950"
+                    ? "border-blue-700 bg-[#007BFF] text-white shadow-sm"
+                    : "border-blue-500 bg-slate-50 text-slate-700 hover:bg-slate-100 hover:text-slate-950"
                 }">
                   ${iconHtml(t.icon, "h-4 w-4")}
                   <span>${t.label}</span>
@@ -840,7 +840,7 @@ function renderTabCalculation(property, flat, flatBills) {
             </div>`
           : ""
       }
-      <div class="rounded-2xl border border-white/20 bg-slate-950/60 backdrop-blur-xl p-5">
+      <div class="kh-calc-panel-card rounded-2xl border border-blue-500 bg-slate-950/60 backdrop-blur-xl p-5">
         <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
           <h3 class="text-base font-bold text-white flex items-center gap-2">
             ${iconHtml("calculator", "h-4.5 w-4.5 text-sky-400")}
@@ -900,14 +900,18 @@ function renderTabCalculation(property, flat, flatBills) {
                 isPastReceiptLocked
                   ? `<span data-testid="base-rent-locked-badge" class="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-400" title="Saved receipt is locked in view-only mode">${iconHtml("lock", "h-3 w-3")}<span>Locked</span></span>`
                   : state.calcEditingBaseRent
-                  ? `<div class="inline-flex items-center gap-1.5">
-                      <button type="button" data-action="save-edit-rent" data-testid="save-base-rent-btn" class="inline-flex items-center justify-center rounded-md bg-[#007BFF] hover:bg-blue-600 px-2 py-0.5 text-[11px] font-bold text-white cursor-pointer transition">Save</button>
-                      <button type="button" data-action="toggle-edit-rent" data-testid="toggle-edit-rent-btn" title="Cancel Base Rent Edit" class="inline-flex items-center gap-0.5 text-[11px] font-semibold text-slate-300 hover:text-white cursor-pointer">${iconHtml("x", "h-3 w-3")}<span>Cancel</span></button>
-                    </div>`
+                  ? `<button type="button" data-action="toggle-edit-rent" data-testid="toggle-edit-rent-btn" title="Cancel Base Rent Edit" class="inline-flex items-center gap-0.5 text-[11px] font-semibold text-slate-300 hover:text-white cursor-pointer">${iconHtml("x", "h-3 w-3")}<span>Cancel</span></button>`
                   : `<button type="button" data-action="toggle-edit-rent" data-testid="toggle-edit-rent-btn" title="Edit Base Rent (This Month Only)" class="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-300 hover:text-amber-200 cursor-pointer">${iconHtml("pencil", "h-3 w-3")}<span>Edit</span></button>`
               }
             </div>
-            <input type="number" min="0" data-calc-field="baseRent" data-testid="calc-base-rent-input" value="${d.baseRent}" ${!isPastReceiptLocked && state.calcEditingBaseRent ? "" : "disabled readonly"} class="w-full h-11 rounded-xl border px-3.5 text-sm font-mono tabular-nums outline-none ${!isPastReceiptLocked && state.calcEditingBaseRent ? "border-amber-400/60 bg-slate-900 text-white" : "border-white/15 bg-white/5 text-white/90 cursor-not-allowed"}" />
+            <div class="relative flex items-center">
+              <input type="number" min="0" data-calc-field="baseRent" data-testid="calc-base-rent-input" value="${d.baseRent}" ${!isPastReceiptLocked && state.calcEditingBaseRent ? "" : "disabled readonly"} class="w-full h-11 rounded-xl border pl-3.5 ${!isPastReceiptLocked && state.calcEditingBaseRent ? "pr-12 border-amber-400/60 bg-slate-900 text-white" : "pr-3.5 border-white/15 bg-white/5 text-white/90 cursor-not-allowed"} text-sm font-mono tabular-nums outline-none" />
+              ${
+                !isPastReceiptLocked && state.calcEditingBaseRent
+                  ? `<button type="button" data-action="save-edit-rent" data-testid="save-base-rent-btn" title="Save Base Rent" aria-label="Save Base Rent" class="absolute right-1.5 top-1.5 bottom-1.5 w-8 inline-flex items-center justify-center rounded-lg bg-[#007BFF] hover:bg-blue-600 text-white cursor-pointer transition">${iconHtml("save", "h-4 w-4")}</button>`
+                  : ""
+              }
+            </div>
           </div>
         </div>
       </div>
@@ -937,10 +941,10 @@ function renderTabCalculation(property, flat, flatBills) {
                     }
                   </div>
                   <div class="relative flex items-center">
-                    <input type="number" data-prev-input="${m.key}" data-testid="prev-reading-input-${m.key}" value="${m.editable ? m.pendingPrev : m.prev}" ${m.editable ? "" : 'disabled readonly tabindex="-1" aria-readonly="true"'} class="w-full h-9 rounded-lg border pl-2.5 ${m.editable ? "pr-14 border-amber-500 bg-white text-slate-900 ring-1 ring-amber-400/50" : "pr-2.5 border-white/15 bg-white/5 text-white/85 cursor-not-allowed"} text-sm font-mono tabular-nums outline-none transition" />
+                    <input type="number" data-prev-input="${m.key}" data-testid="prev-reading-input-${m.key}" value="${m.editable ? m.pendingPrev : m.prev}" ${m.editable ? "" : 'disabled readonly tabindex="-1" aria-readonly="true"'} class="w-full h-9 rounded-lg border pl-2.5 ${m.editable ? "pr-10 border-amber-500 bg-white text-slate-900 ring-1 ring-amber-400/50" : "pr-2.5 border-white/15 bg-white/5 text-white/85 cursor-not-allowed"} text-sm font-mono tabular-nums outline-none transition" />
                     ${
                       m.editable
-                        ? `<button type="button" data-save-prev="${m.key}" data-testid="save-prev-btn-${m.key}" class="absolute right-1 top-1 bottom-1 inline-flex items-center justify-center rounded-md px-2 text-[11px] font-bold transition bg-[#007BFF] hover:bg-blue-600 text-white cursor-pointer">Save</button>`
+                        ? `<button type="button" data-save-prev="${m.key}" data-testid="save-prev-btn-${m.key}" title="Save ${esc(m.title)} Prev Reading" aria-label="Save ${esc(m.title)} Prev Reading" class="absolute right-1 top-1 bottom-1 w-7 inline-flex items-center justify-center rounded-md bg-[#007BFF] hover:bg-blue-600 text-white cursor-pointer transition">${iconHtml("save", "h-3.5 w-3.5")}</button>`
                         : ""
                     }
                   </div>
@@ -955,15 +959,17 @@ function renderTabCalculation(property, flat, flatBills) {
                     ${
                       isPastReceiptLocked
                         ? `<span data-testid="rate-locked-badge-${m.key}" class="inline-flex items-center gap-0.5 text-[10px] font-semibold text-slate-400" title="Saved receipt is locked in view-only mode">${iconHtml("lock", "h-2.5 w-2.5")}</span>`
-                        : m.rateEditable
-                        ? `<div class="inline-flex items-center gap-1">
-                            <button type="button" data-save-rate="${m.key}" data-testid="save-rate-btn-${m.key}" class="inline-flex items-center justify-center rounded-md bg-[#007BFF] hover:bg-blue-600 px-1.5 py-0.5 text-[10px] font-bold text-white cursor-pointer transition">Save</button>
-                            <button type="button" data-toggle-rate="${m.key}" data-testid="edit-rate-btn-${m.key}" title="Cancel Rate Edit" class="text-[11px] text-slate-300 hover:text-white inline-flex items-center cursor-pointer">${iconHtml("x", "h-3 w-3")}</button>
-                          </div>`
-                        : `<button type="button" data-toggle-rate="${m.key}" data-testid="edit-rate-btn-${m.key}" title="Edit ${esc(m.title)} Rate (This Month Only)" class="text-[11px] text-amber-300 hover:text-amber-200 inline-flex items-center gap-0.5 cursor-pointer">${iconHtml("pencil", "h-3 w-3")}</button>`
+                        : `<button type="button" data-toggle-rate="${m.key}" data-testid="edit-rate-btn-${m.key}" title="${m.rateEditable ? "Cancel Rate Edit" : `Edit ${esc(m.title)} Rate (This Month Only)`}" class="text-[11px] ${m.rateEditable ? "text-slate-300 hover:text-white" : "text-amber-300 hover:text-amber-200"} inline-flex items-center gap-0.5 cursor-pointer">${iconHtml(m.rateEditable ? "x" : "pencil", "h-3 w-3")}</button>`
                     }
                   </div>
-                  <input type="number" min="0" step="any" data-calc-field="${m.key}Rate" data-testid="calc-rate-input-${m.key}" value="${m.rate}" ${!isPastReceiptLocked && m.rateEditable ? "" : "disabled readonly"} class="w-full h-9 rounded-lg border px-2.5 text-sm font-mono tabular-nums outline-none transition ${!isPastReceiptLocked && m.rateEditable ? "border-amber-400/60 bg-slate-900 text-white" : "border-white/15 bg-white/5 text-white/90 cursor-not-allowed"}" />
+                  <div class="relative flex items-center">
+                    <input type="number" min="0" step="any" data-calc-field="${m.key}Rate" data-testid="calc-rate-input-${m.key}" value="${m.rate}" ${!isPastReceiptLocked && m.rateEditable ? "" : "disabled readonly"} class="w-full h-9 rounded-lg border pl-2.5 ${!isPastReceiptLocked && m.rateEditable ? "pr-10 border-amber-400/60 bg-slate-900 text-white" : "pr-2.5 border-white/15 bg-white/5 text-white/90 cursor-not-allowed"} text-sm font-mono tabular-nums outline-none transition" />
+                    ${
+                      !isPastReceiptLocked && m.rateEditable
+                        ? `<button type="button" data-save-rate="${m.key}" data-testid="save-rate-btn-${m.key}" title="Save ${esc(m.title)} Rate" aria-label="Save ${esc(m.title)} Rate" class="absolute right-1 top-1 bottom-1 w-7 inline-flex items-center justify-center rounded-md bg-[#007BFF] hover:bg-blue-600 text-white cursor-pointer transition">${iconHtml("save", "h-3.5 w-3.5")}</button>`
+                        : ""
+                    }
+                  </div>
                 </div>
                 <div>
                   <label class="block text-[11px] text-slate-300 mb-1">Additional Charge (₹)</label>
@@ -1009,7 +1015,7 @@ function renderTabCalculation(property, flat, flatBills) {
           .join("")}
       </div>
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div class="rounded-2xl border border-white/20 bg-slate-950/60 backdrop-blur-xl p-5 space-y-3.5">
+        <div class="kh-calc-panel-card rounded-2xl border border-blue-500 bg-slate-950/60 backdrop-blur-xl p-5 space-y-3.5">
           <div class="flex items-center justify-between gap-2">
             <h4 class="text-sm font-bold text-white">Additional Charge &amp; Late Fee Calculator</h4>
             <button type="button" data-action="auto-late-fee" data-testid="calc-auto-late-fee-btn" ${lockDisableAttr} class="rounded-lg border border-amber-400/40 bg-amber-500/20 hover:bg-amber-500/30 px-2.5 py-1 text-xs font-semibold text-amber-200 transition ${isSavedReceiptLocked ? "opacity-50 cursor-not-allowed" : "cursor-pointer"}">Auto Late Fee Calculator</button>
@@ -1041,7 +1047,7 @@ function renderTabCalculation(property, flat, flatBills) {
             </div>
           </div>
         </div>
-        <div class="rounded-2xl border border-white/20 bg-slate-950/60 backdrop-blur-xl p-5 space-y-3.5">
+        <div class="kh-calc-panel-card rounded-2xl border border-blue-500 bg-slate-950/60 backdrop-blur-xl p-5 space-y-3.5">
           <div class="flex items-center justify-between gap-2">
             <h4 class="text-sm font-bold text-white">Previous Carry Month Forward / Advance Due</h4>
             <span class="rounded-full border border-emerald-400/40 bg-emerald-500/20 px-2.5 py-0.5 text-[11px] font-bold text-emerald-200">Applied to Total</span>
@@ -1090,7 +1096,7 @@ function renderTabCalculation(property, flat, flatBills) {
         </div>
       </div>
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div class="rounded-2xl border border-white/20 bg-slate-950/60 backdrop-blur-xl p-5 space-y-3.5">
+        <div class="kh-calc-panel-card rounded-2xl border border-blue-500 bg-slate-950/60 backdrop-blur-xl p-5 space-y-3.5">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <h4 class="text-sm font-bold text-white">Total Amount Paid, Split Installments &amp; Payment Proof</h4>
             <button type="button" data-action="open-split-modal" data-testid="calc-open-split-btn" ${lockDisableAttr} class="inline-flex items-center gap-1.5 rounded-lg border border-sky-400/40 bg-sky-500/20 hover:bg-sky-500/30 px-2.5 py-1 text-xs font-semibold text-sky-200 transition ${isSavedReceiptLocked ? "opacity-50 cursor-not-allowed" : "cursor-pointer"}">
@@ -1173,7 +1179,7 @@ function renderTabCalculation(property, flat, flatBills) {
             }</span>
           </div>
         </div>
-        <div class="kh-calc-grand-card rounded-2xl border border-slate-200 bg-slate-50 p-5 flex flex-col justify-between gap-4">
+        <div class="kh-calc-grand-card rounded-2xl border border-blue-500 bg-slate-50 p-5 flex flex-col justify-between gap-4">
           <div class="flex items-start justify-between gap-3">
             <div>
               <div class="text-xs font-bold uppercase tracking-wider text-sky-700">Grand Total Billed (Includes Carry-Forward)</div>
@@ -2693,23 +2699,23 @@ function renderTabGraph(flatBills, flat = null, renterHistory = []) {
     .join("");
 
   const kpiStripHtml = `
-    <div class="kh-graph-summary-bar grid grid-cols-2 lg:grid-cols-4 rounded-xl border overflow-hidden" data-testid="graph-kpi-strip">
-      <div class="kh-graph-summary-cell px-4 py-2 border-b lg:border-b-0 border-r">
+    <div class="kh-graph-summary-bar grid grid-cols-2 lg:grid-cols-4 gap-3" data-testid="graph-kpi-strip">
+      <div class="kh-graph-summary-cell is-kpi-billed rounded-xl border border-indigo-500 px-4 py-2.5">
         <div class="kh-graph-kpi-label text-[10px] font-semibold uppercase tracking-wider">Total Billed</div>
         <div class="kh-graph-kpi-val is-billed mt-0.5 text-base sm:text-lg font-bold font-mono tracking-tight">₹${formatINR(summary.totalBilled)}</div>
         <div class="kh-graph-kpi-sub text-[11px]">${summary.monthCount} ${summary.monthCount === 1 ? "billing cycle" : "billing cycles"}</div>
       </div>
-      <div class="kh-graph-summary-cell px-4 py-2 border-b lg:border-b-0 lg:border-r">
+      <div class="kh-graph-summary-cell is-kpi-paid rounded-xl border border-emerald-500 px-4 py-2.5">
         <div class="kh-graph-kpi-label text-[10px] font-semibold uppercase tracking-wider">Collected</div>
         <div class="kh-graph-kpi-val is-paid mt-0.5 text-base sm:text-lg font-bold font-mono tracking-tight">₹${formatINR(summary.totalPaid)}</div>
         <div class="kh-graph-kpi-sub text-[11px]">${summary.collectionRate}% collection rate</div>
       </div>
-      <div class="kh-graph-summary-cell px-4 py-2 border-r">
+      <div class="kh-graph-summary-cell is-kpi-util rounded-xl border border-amber-500 px-4 py-2.5">
         <div class="kh-graph-kpi-label text-[10px] font-semibold uppercase tracking-wider">Utility Spend</div>
         <div class="kh-graph-kpi-val is-util mt-0.5 text-base sm:text-lg font-bold font-mono tracking-tight">₹${formatINR(summary.totalUtilities)}</div>
         <div class="kh-graph-kpi-sub text-[11px]">Elec · PNG · Water</div>
       </div>
-      <div class="kh-graph-summary-cell px-4 py-2">
+      <div class="kh-graph-summary-cell is-kpi-avg rounded-xl border border-sky-500 px-4 py-2.5">
         <div class="kh-graph-kpi-label text-[10px] font-semibold uppercase tracking-wider">Avg / Month</div>
         <div class="kh-graph-kpi-val is-avg mt-0.5 text-base sm:text-lg font-bold font-mono tracking-tight">₹${formatINR(summary.avgBilled)}</div>
         <div class="kh-graph-kpi-sub text-[11px]">Rent + Utilities avg</div>
