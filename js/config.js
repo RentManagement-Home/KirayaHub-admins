@@ -640,7 +640,10 @@ const state = {
   loginVerifying: Boolean(initialPersistedSession),
   loginError: null,
   toast: null,
+  toastLeaving: false,
   toastTimer: null,
+  toastFadeTimer: null,
+  toastId: 0,
   adminPanel: {
     activeTab:
       getCurrentPageName() === "alerts" &&

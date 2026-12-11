@@ -217,14 +217,31 @@ function resolveAsyncClickActionButton(target) {
   return null;
 }
 
+const KH_TOAST_DURATION_MS = 3000;
+const KH_TOAST_FADE_MS = 320;
+
 function showToast(msg) {
-  state.toast = msg;
+  const text = String(msg || "").trim();
+  if (!text) return;
+  state.toast = text;
+  state.toastLeaving = false;
+  state.toastId = (Number(state.toastId) || 0) + 1;
   if (state.toastTimer) clearTimeout(state.toastTimer);
+  if (state.toastFadeTimer) clearTimeout(state.toastFadeTimer);
   renderToast();
+  state.toastFadeTimer = setTimeout(() => {
+    state.toastLeaving = true;
+    const el = document.querySelector('#kh-toast-host [data-testid="side-toast"]');
+    if (el) el.classList.add("is-leaving");
+    state.toastFadeTimer = null;
+  }, KH_TOAST_DURATION_MS - KH_TOAST_FADE_MS);
   state.toastTimer = setTimeout(() => {
     state.toast = null;
+    state.toastLeaving = false;
+    state.toastTimer = null;
+    state.toastFadeTimer = null;
     renderToast();
-  }, 3800);
+  }, KH_TOAST_DURATION_MS);
 }
 
 function renderToast() {
@@ -234,10 +251,17 @@ function renderToast() {
     host.innerHTML = "";
     return;
   }
+  const existing = host.querySelector('[data-testid="side-toast"]');
+  if (existing && existing.getAttribute("data-toast-id") === String(state.toastId || 0)) {
+    existing.classList.toggle("is-leaving", Boolean(state.toastLeaving));
+    return;
+  }
   host.innerHTML = `
-    <div role="status" data-testid="side-toast" class="fixed bottom-24 lg:bottom-6 right-4 sm:right-6 z-50 max-w-[calc(100vw-2rem)] flex items-center gap-2.5 rounded-2xl border border-emerald-400/50 bg-slate-950/95 backdrop-blur-xl px-4 sm:px-5 py-3 sm:py-3.5 text-xs sm:text-sm font-bold text-emerald-200 shadow-[0_18px_48px_rgba(0,0,0,0.7)]">
-      ${iconHtml("check-circle-2", "h-4.5 w-4.5 text-emerald-400 shrink-0")}
-      <span>${esc(state.toast)}</span>
+    <div role="status" aria-live="polite" data-testid="side-toast" data-toast-id="${esc(String(state.toastId || 0))}" class="kh-floating-toast ${state.toastLeaving ? "is-leaving" : ""}">
+      <span class="kh-floating-toast-icon" aria-hidden="true">
+        ${iconHtml("check-circle-2", "h-4 w-4")}
+      </span>
+      <span class="kh-floating-toast-text">${esc(state.toast)}</span>
     </div>`;
   refreshIcons();
 }
@@ -2075,7 +2099,7 @@ function renderApp() {
     <div class="kh-app-shell relative min-h-screen w-full ${isHomePage ? "kh-home-shell" : ""} ${inlineViewMode ? "kh-inline-view-shell" : ""} ${isFlatFullScreen ? "kh-flat-shell" : ""} overflow-x-clip ${resolvedTheme === "light" ? "theme-light bg-white text-slate-900" : "theme-dark bg-slate-950 text-white"}" data-theme="${resolvedTheme}" data-theme-preference="${state.activeTheme}"${isHardLocked ? ' data-hard-locked="true"' : ""}>
       ${isHomePage ? renderHomeBackgroundLayer() : ""}
       ${isFlatFullScreen ? "" : renderTopHeader(pnl)}
-      <main id="kh-main-content" ${inlineViewMode ? `data-inline-view-mode="${inlineViewMode}" data-inline-view-key="${esc(inlineViewKey)}"` : ""} class="${isFlatFullScreen ? `w-full max-w-none min-h-screen p-0 m-0 ${resolvedTheme === "light" ? "bg-white text-slate-900" : "bg-slate-950 text-white"}` : inlineViewMode ? "kh-dashboard-main-pad kh-inline-bounded-main w-full max-w-none" : "kh-dashboard-main-pad mx-auto max-w-[1440px] px-4 sm:px-6 pt-5 pb-28"} ${isHardLocked ? "pointer-events-none select-none" : ""}">${mainHtml}</main>
+      <main id="kh-main-content" ${inlineViewMode ? `data-inline-view-mode="${inlineViewMode}" data-inline-view-key="${esc(inlineViewKey)}"` : ""} class="${isFlatFullScreen ? `w-full max-w-none min-h-screen p-0 m-0 ${resolvedTheme === "light" ? "bg-white text-slate-900" : "bg-slate-950 text-white"}` : inlineViewMode ? "kh-dashboard-main-pad kh-inline-bounded-main w-full max-w-none" : `kh-dashboard-main-pad mx-auto max-w-[1440px] px-4 sm:px-6 ${isHomePage ? "pt-1" : "pt-5"} pb-28`} ${isHardLocked ? "pointer-events-none select-none" : ""}">${mainHtml}</main>
       ${isFlatFullScreen ? "" : renderMobileBottomNav()}
       ${extraPageModalsHtml}
       ${renderGlobalSearchProfileModal()}

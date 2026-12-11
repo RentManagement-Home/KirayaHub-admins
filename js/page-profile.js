@@ -88,14 +88,15 @@ function buildProfileIdentitySummary(session, adminAccount) {
 
 function validatePersonalDetailsInput(raw = {}) {
   const name = String(raw.name || "").trim();
-  const username = String(raw.username || "").trim().toLowerCase();
+  const hasUsername = Object.prototype.hasOwnProperty.call(raw, "username") && raw.username !== undefined;
+  const username = hasUsername ? String(raw.username || "").trim().toLowerCase() : "";
   const email = String(raw.email || "").trim().toLowerCase();
   const mobileRaw = String(raw.mobile || "").trim();
-  const draft = { name, username, email, mobile: mobileRaw };
+  const draft = hasUsername ? { name, username, email, mobile: mobileRaw } : { name, email, mobile: mobileRaw };
   if (!name) {
     return { ok: false, error: "Please enter a valid display name.", draft };
   }
-  if (!username || /\s/.test(username)) {
+  if (hasUsername && (!username || /\s/.test(username))) {
     return { ok: false, error: "Username cannot be empty or contain spaces.", draft };
   }
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -116,7 +117,7 @@ function validatePersonalDetailsInput(raw = {}) {
   }
   return {
     ok: true,
-    cleaned: { name, username, email, mobile: cleanedMobile },
+    cleaned: hasUsername ? { name, username, email, mobile: cleanedMobile } : { name, email, mobile: cleanedMobile },
     draft: { ...draft, mobile: cleanedMobile || mobileRaw },
   };
 }
@@ -848,20 +849,15 @@ function renderInlineProfileSection() {
   } else if (sub === "personalDetails") {
     const draft = state.profilePersonalDraft || {
       name: info.name,
-      username: info.username,
       email: info.email,
       mobile: info.mobile,
     };
     subBody = `
       <form id="kh-prof-personal-form" class="space-y-5" novalidate>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
+          <div class="sm:col-span-2">
             <label for="kh-prof-name-input" class="block text-xs font-semibold text-slate-300 mb-1.5">Display Name</label>
             <input id="kh-prof-name-input" data-testid="profile-personal-name-input" type="text" required value="${esc(draft.name)}" placeholder="Enter display name" class="w-full h-11 rounded-xl border border-white/15 bg-slate-950 px-3.5 text-sm text-white outline-none focus:border-[#007BFF]" />
-          </div>
-          <div>
-            <label for="kh-prof-personal-username-input" class="block text-xs font-semibold text-slate-300 mb-1.5">Username</label>
-            <input id="kh-prof-personal-username-input" data-testid="profile-personal-username-input" type="text" required value="${esc(draft.username)}" placeholder="Enter username" class="w-full h-11 rounded-xl border border-white/15 bg-slate-950 px-3.5 text-sm font-mono text-white outline-none focus:border-[#007BFF]" />
           </div>
           <div>
             <label for="kh-prof-email-input" class="block text-xs font-semibold text-slate-300 mb-1.5">Email ID <span class="font-normal opacity-60">(Optional)</span></label>

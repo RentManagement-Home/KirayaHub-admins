@@ -3504,11 +3504,15 @@ return;
 if (form.id === "kh-prof-personal-form" || form.id === "kh-prof-name-form") {
 const name = (document.getElementById("kh-prof-name-input")?.value || "").trim();
 const usernameEl = document.getElementById("kh-prof-personal-username-input");
-const username = usernameEl ? String(usernameEl.value || "").trim().toLowerCase() : String(state.session?.username || "").trim().toLowerCase();
 const email = (document.getElementById("kh-prof-email-input")?.value || "").trim().toLowerCase();
 const mobileEl = document.getElementById("kh-prof-mobile-input");
 const mobile = mobileEl ? String(mobileEl.value || "").trim() : String(state.session?.mobile || "").trim();
-const validation = validatePersonalDetailsInput({ name, username, email, mobile });
+const validation = validatePersonalDetailsInput({
+  name,
+  ...(usernameEl ? { username: String(usernameEl.value || "").trim().toLowerCase() } : {}),
+  email,
+  mobile,
+});
 if (!validation.ok) {
 state.profilePersonalDraft = validation.draft;
 state.profileFormError = validation.error;

@@ -104,7 +104,7 @@ function renderPropertyAndFlatView() {
     : [];
 
   return `
-    <div class="mx-auto max-w-[1440px] px-4 sm:px-6 py-6 space-y-7">
+    <div class="mx-auto max-w-[1440px] px-4 sm:px-6 pt-1 pb-6 space-y-6">
       <section aria-label="Properties List" class="space-y-3">
         <div id="kh-property-scroll-bar" data-testid="property-scroll-bar" class="flex items-stretch gap-3.5 overflow-x-auto pb-2 snap-x">
           ${

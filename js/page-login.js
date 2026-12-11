@@ -4,6 +4,7 @@
 "use strict";
 
 let loginToastTimer = null;
+let loginToastFadeTimer = null;
 
 function wipeAllBrowserSessionAndCacheOnLogin() {
   persistSession(null);
@@ -22,12 +23,23 @@ function showLoginToast(message) {
     clearTimeout(loginToastTimer);
     loginToastTimer = null;
   }
+  if (loginToastFadeTimer) {
+    clearTimeout(loginToastFadeTimer);
+    loginToastFadeTimer = null;
+  }
   host.innerHTML = `
-    <div role="status" aria-live="polite" data-testid="login-toast" class="fixed bottom-5 right-5 z-50 flex items-center gap-2.5 rounded-xl bg-[#161D1C] text-white border border-white/10 px-4 py-3 text-[13px] font-medium shadow-xl">
-      ${iconHtml("check-circle-2", "h-4 w-4 text-[#2DA194] shrink-0")}
-      <span>${esc(message)}</span>
+    <div role="status" aria-live="polite" data-testid="login-toast" class="kh-floating-toast">
+      <span class="kh-floating-toast-icon" aria-hidden="true">
+        ${iconHtml("check-circle-2", "h-4 w-4")}
+      </span>
+      <span class="kh-floating-toast-text">${esc(message)}</span>
     </div>`;
   refreshIcons();
+  loginToastFadeTimer = setTimeout(() => {
+    const el = document.querySelector('#kh-toast-host [data-testid="login-toast"]');
+    if (el) el.classList.add("is-leaving");
+    loginToastFadeTimer = null;
+  }, 2680);
   loginToastTimer = setTimeout(() => {
     const h = document.getElementById("kh-toast-host");
     if (h) h.innerHTML = "";
