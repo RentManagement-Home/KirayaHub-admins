@@ -259,13 +259,15 @@ async function handleUpdateAdminProfile(updates) {
   }
   if (normalizedUpdates.email !== undefined) {
     const cleanedEmail = String(normalizedUpdates.email || "").trim().toLowerCase();
-    let liveUsers = [], emailMatches = [];
-    try {
-      [liveUsers, emailMatches] = await Promise.all([fetchFirebaseUsers(state.users), lookupFirebaseUserByEmail(cleanedEmail)]);
-    } catch {}
-    const pool = [...emailMatches, ...liveUsers, ...state.users, ...loadLocalFallback(STORAGE_KEYS.LOCAL_USERS, [])];
-    if (isEmailTaken(pool, cleanedEmail, targetId, state.session.username)) {
-      return { ok: false, error: "Email ID is already registered with another account." };
+    if (cleanedEmail) {
+      let liveUsers = [], emailMatches = [];
+      try {
+        [liveUsers, emailMatches] = await Promise.all([fetchFirebaseUsers(state.users), lookupFirebaseUserByEmail(cleanedEmail)]);
+      } catch {}
+      const pool = [...emailMatches, ...liveUsers, ...state.users, ...loadLocalFallback(STORAGE_KEYS.LOCAL_USERS, [])];
+      if (isEmailTaken(pool, cleanedEmail, targetId, state.session.username)) {
+        return { ok: false, error: "Email ID is already registered with another account." };
+      }
     }
     normalizedUpdates.email = cleanedEmail;
   }

@@ -98,10 +98,7 @@ function validatePersonalDetailsInput(raw = {}) {
   if (!username || /\s/.test(username)) {
     return { ok: false, error: "Username cannot be empty or contain spaces.", draft };
   }
-  if (!email) {
-    return { ok: false, error: "Email ID is required.", draft };
-  }
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return { ok: false, error: "Please enter a valid Email ID.", draft };
   }
   let cleanedMobile = "";
@@ -867,8 +864,8 @@ function renderInlineProfileSection() {
             <input id="kh-prof-personal-username-input" data-testid="profile-personal-username-input" type="text" required value="${esc(draft.username)}" placeholder="Enter username" class="w-full h-11 rounded-xl border border-white/15 bg-slate-950 px-3.5 text-sm font-mono text-white outline-none focus:border-[#007BFF]" />
           </div>
           <div>
-            <label for="kh-prof-email-input" class="block text-xs font-semibold text-slate-300 mb-1.5">Email ID</label>
-            <input id="kh-prof-email-input" data-testid="profile-email-input" type="email" required value="${esc(draft.email)}" placeholder="Enter email ID (e.g. name@gmail.com)" class="w-full h-11 rounded-xl border border-white/15 bg-slate-950 px-3.5 text-sm text-white outline-none focus:border-[#007BFF]" />
+            <label for="kh-prof-email-input" class="block text-xs font-semibold text-slate-300 mb-1.5">Email ID <span class="font-normal opacity-60">(Optional)</span></label>
+            <input id="kh-prof-email-input" data-testid="profile-email-input" type="email" value="${esc(draft.email)}" placeholder="Optional — enter email ID (e.g. name@gmail.com)" class="w-full h-11 rounded-xl border border-white/15 bg-slate-950 px-3.5 text-sm text-white outline-none focus:border-[#007BFF]" />
           </div>
           <div>
             <label for="kh-prof-mobile-input" class="block text-xs font-semibold text-slate-300 mb-1.5">Mobile No.</label>

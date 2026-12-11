@@ -3227,18 +3227,92 @@ COMPREHENSIVE WHITE MODE (LIGHT THEME) — Dynamic Contrast & Surface System
   color: #c2410c !important;
 }
 /* ============================================================================
- * 23. HOME PAGE GLASS-RIBBON BACKGROUND & FROSTED SURFACE POLISH
+ * 23. HOME PAGE ARCHITECTURAL ATELIER BACKGROUND & FROSTED SURFACE POLISH
  * ========================================================================== */
 body[data-page="home"] {
-  background-color: #f6f8fb;
+  background-color: #f3f6fb;
 }
-.kh-app-shell.kh-home-shell,
-.kh-app-shell[data-theme="light"].kh-home-shell,
-.kh-app-shell[data-theme="dark"].kh-home-shell {
+html[data-theme="dark"] body[data-page="home"] {
+  background-color: #070d19;
+}
+.kh-app-shell.kh-home-shell {
   position: relative;
   isolation: isolate;
-  background-color: #f6f8fb !important;
   background-image: none !important;
+}
+.kh-app-shell[data-theme="light"].kh-home-shell {
+  background-color: #f3f6fb !important;
+  --kh-bg-base: linear-gradient(155deg, #f8fafd 0%, #eef3fb 48%, #f7f3eb 100%);
+  --kh-bg-aura-primary: radial-gradient(ellipse 68% 58% at 86% 10%, rgba(37, 99, 235, 0.16) 0%, rgba(56, 189, 248, 0.10) 38%, rgba(243, 246, 251, 0) 74%);
+  --kh-bg-aura-warm: radial-gradient(ellipse 62% 54% at 10% 90%, rgba(217, 159, 86, 0.17) 0%, rgba(245, 208, 155, 0.10) 42%, rgba(243, 246, 251, 0) 74%);
+  --kh-bg-grid-dot: rgba(30, 64, 175, 0.14);
+  --kh-bg-grid-line: rgba(30, 58, 138, 0.045);
+  --kh-bg-ribbon-a-start: rgba(255, 255, 255, 0.72);
+  --kh-bg-ribbon-a-mid: rgba(219, 234, 254, 0.42);
+  --kh-bg-ribbon-a-end: rgba(147, 197, 253, 0.24);
+  --kh-bg-ribbon-b-start: rgba(254, 243, 199, 0.36);
+  --kh-bg-ribbon-b-mid: rgba(255, 255, 255, 0.46);
+  --kh-bg-ribbon-b-end: rgba(191, 219, 254, 0.22);
+  --kh-bg-ribbon-edge-start: rgba(255, 255, 255, 0.85);
+  --kh-bg-ribbon-edge-mid: rgba(59, 130, 246, 0.34);
+  --kh-bg-ribbon-edge-end: rgba(37, 99, 235, 0.14);
+  --kh-bg-warm-stroke: rgba(180, 125, 58, 0.24);
+  --kh-bg-line-soft: rgba(37, 99, 235, 0.20);
+  --kh-bg-line-faint: rgba(51, 65, 85, 0.11);
+  --kh-bg-line-accent: rgba(37, 99, 235, 0.38);
+  --kh-bg-node-fill: rgba(37, 99, 235, 0.55);
+  --kh-bg-floor-fill: rgba(255, 255, 255, 0.36);
+  --kh-bg-plaza-a: rgba(219, 234, 254, 0.36);
+  --kh-bg-plaza-b: rgba(255, 255, 255, 0.52);
+  --kh-bg-bldg-left-top: rgba(255, 255, 255, 0.76);
+  --kh-bg-bldg-left-bot: rgba(219, 234, 254, 0.46);
+  --kh-bg-bldg-right-top: rgba(191, 219, 254, 0.56);
+  --kh-bg-bldg-right-bot: rgba(147, 197, 253, 0.34);
+  --kh-bg-bldg-top-a: rgba(255, 255, 255, 0.90);
+  --kh-bg-bldg-top-b: rgba(224, 242, 254, 0.72);
+  --kh-bg-bldg-stroke: rgba(37, 99, 235, 0.28);
+  --kh-bg-bldg-stroke-hi: rgba(29, 78, 216, 0.38);
+  --kh-bg-bldg-floor: rgba(37, 99, 235, 0.18);
+  --kh-bg-win-cool: rgba(59, 130, 246, 0.20);
+  --kh-bg-win-warm: rgba(217, 159, 86, 0.28);
+  --kh-bg-grain-opacity: 0.028;
+}
+.kh-app-shell[data-theme="dark"].kh-home-shell {
+  background-color: #070d19 !important;
+  --kh-bg-base: linear-gradient(155deg, #060b16 0%, #0a1426 48%, #0d182b 100%);
+  --kh-bg-aura-primary: radial-gradient(ellipse 68% 58% at 86% 10%, rgba(37, 99, 235, 0.26) 0%, rgba(14, 165, 233, 0.14) 38%, rgba(7, 13, 25, 0) 74%);
+  --kh-bg-aura-warm: radial-gradient(ellipse 60% 52% at 10% 92%, rgba(217, 119, 6, 0.16) 0%, rgba(245, 158, 11, 0.08) 40%, rgba(7, 13, 25, 0) 74%);
+  --kh-bg-grid-dot: rgba(148, 163, 184, 0.16);
+  --kh-bg-grid-line: rgba(56, 189, 248, 0.05);
+  --kh-bg-ribbon-a-start: rgba(30, 58, 138, 0.26);
+  --kh-bg-ribbon-a-mid: rgba(37, 99, 235, 0.18);
+  --kh-bg-ribbon-a-end: rgba(56, 189, 248, 0.12);
+  --kh-bg-ribbon-b-start: rgba(180, 83, 9, 0.14);
+  --kh-bg-ribbon-b-mid: rgba(30, 41, 59, 0.34);
+  --kh-bg-ribbon-b-end: rgba(14, 165, 233, 0.10);
+  --kh-bg-ribbon-edge-start: rgba(96, 165, 250, 0.12);
+  --kh-bg-ribbon-edge-mid: rgba(56, 189, 248, 0.42);
+  --kh-bg-ribbon-edge-end: rgba(125, 211, 252, 0.22);
+  --kh-bg-warm-stroke: rgba(245, 158, 11, 0.24);
+  --kh-bg-line-soft: rgba(96, 165, 250, 0.22);
+  --kh-bg-line-faint: rgba(148, 163, 184, 0.11);
+  --kh-bg-line-accent: rgba(56, 189, 248, 0.46);
+  --kh-bg-node-fill: rgba(56, 189, 248, 0.72);
+  --kh-bg-floor-fill: rgba(15, 23, 42, 0.42);
+  --kh-bg-plaza-a: rgba(30, 58, 138, 0.24);
+  --kh-bg-plaza-b: rgba(15, 23, 42, 0.50);
+  --kh-bg-bldg-left-top: rgba(30, 58, 138, 0.44);
+  --kh-bg-bldg-left-bot: rgba(15, 23, 42, 0.62);
+  --kh-bg-bldg-right-top: rgba(15, 23, 42, 0.78);
+  --kh-bg-bldg-right-bot: rgba(7, 13, 25, 0.88);
+  --kh-bg-bldg-top-a: rgba(56, 189, 248, 0.26);
+  --kh-bg-bldg-top-b: rgba(37, 99, 235, 0.16);
+  --kh-bg-bldg-stroke: rgba(96, 165, 250, 0.34);
+  --kh-bg-bldg-stroke-hi: rgba(56, 189, 248, 0.50);
+  --kh-bg-bldg-floor: rgba(96, 165, 250, 0.20);
+  --kh-bg-win-cool: rgba(56, 189, 248, 0.24);
+  --kh-bg-win-warm: rgba(251, 191, 36, 0.24);
+  --kh-bg-grain-opacity: 0.04;
 }
 .kh-home-bg-layer {
   position: fixed;
@@ -3246,70 +3320,119 @@ body[data-page="home"] {
   z-index: 0;
   pointer-events: none;
   overflow: hidden;
-  background-color: #f6f8fb;
+  background: var(--kh-bg-base);
+}
+.kh-home-bg-aura {
+  position: absolute;
+  inset: -6%;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+.kh-home-bg-aura-primary {
+  background: var(--kh-bg-aura-primary);
+  animation: khHomeAuraDriftA 22s ease-in-out infinite alternate;
+}
+.kh-home-bg-aura-warm {
+  background: var(--kh-bg-aura-warm);
+  animation: khHomeAuraDriftB 26s ease-in-out infinite alternate;
+}
+@keyframes khHomeAuraDriftA {
+  0% { transform: translate3d(0, 0, 0) scale(1); opacity: 0.94; }
+  100% { transform: translate3d(-1.8%, 1.4%, 0) scale(1.04); opacity: 1; }
+}
+@keyframes khHomeAuraDriftB {
+  0% { transform: translate3d(0, 0, 0) scale(1); opacity: 0.9; }
+  100% { transform: translate3d(1.6%, -1.5%, 0) scale(1.05); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kh-home-bg-aura-primary,
+  .kh-home-bg-aura-warm {
+    animation: none !important;
+  }
+}
+.kh-home-bg-grid {
+  position: absolute;
+  inset: 0;
   background-image:
-    radial-gradient(circle 92px at 96.8% 93.8%, #f3f6fa 0%, rgba(243, 246, 250, 0.96) 44%, rgba(243, 246, 250, 0) 100%),
-    url("../public/assets/aistudio/image_cefd508b_cf691375.jpg"),
-    radial-gradient(ellipse 60% 50% at 88% 12%, rgba(56, 130, 246, 0.14), transparent 68%),
-    radial-gradient(ellipse 55% 48% at 14% 88%, rgba(217, 170, 110, 0.14), transparent 68%);
-  background-size: 100% 100%, cover, 100% 100%, 100% 100%;
-  background-position: center, center center, center, center;
-  background-repeat: no-repeat;
+    radial-gradient(circle at 1px 1px, var(--kh-bg-grid-dot) 1px, transparent 0),
+    linear-gradient(to right, var(--kh-bg-grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--kh-bg-grid-line) 1px, transparent 1px);
+  background-size: 36px 36px, 144px 144px, 144px 144px;
+  -webkit-mask-image: radial-gradient(ellipse 84% 78% at 54% 52%, rgba(0, 0, 0, 0.95) 20%, rgba(0, 0, 0, 0.45) 66%, transparent 100%);
+  mask-image: radial-gradient(ellipse 84% 78% at 54% 52%, rgba(0, 0, 0, 0.95) 20%, rgba(0, 0, 0, 0.45) 66%, transparent 100%);
+}
+.kh-home-bg-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.kh-home-bg-grain {
+  position: absolute;
+  inset: 0;
+  opacity: var(--kh-bg-grain-opacity);
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 180px 180px;
 }
 .kh-home-shell > main#kh-main-content {
   position: relative;
   z-index: 10;
 }
-/* Frosted glass elevation for home page property & flat cards over glass-ribbon canvas */
+/* Frosted glass elevation for home page property & flat cards over architectural canvas */
 .kh-home-shell [data-testid^="property-card-"],
 .kh-home-shell .kh-flat-card {
   backdrop-filter: blur(14px) saturate(145%) !important;
   -webkit-backdrop-filter: blur(14px) saturate(145%) !important;
 }
 .kh-home-shell[data-theme="light"] .kh-floating-topbar {
-  background: rgba(255, 255, 255, 0.80) !important;
-  border-color: rgba(15, 23, 42, 0.10) !important;
-  box-shadow: 0 12px 32px -12px rgba(15, 23, 42, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.92) !important;
+  background: rgba(255, 255, 255, 0.82) !important;
+  border-color: rgba(37, 99, 235, 0.14) !important;
+  box-shadow: 0 12px 32px -12px rgba(15, 23, 42, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.94) !important;
 }
 .kh-home-shell[data-theme="light"] [data-testid^="property-card-"] {
-  background-color: rgba(255, 255, 255, 0.82) !important;
-  border-color: rgba(15, 23, 42, 0.10) !important;
-  box-shadow: 0 10px 26px -8px rgba(15, 23, 42, 0.09), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  background-color: rgba(255, 255, 255, 0.86) !important;
+  border-width: 1.5px !important;
+  border-color: #60a5fa !important;
+  box-shadow: 0 10px 26px -8px rgba(37, 99, 235, 0.13), inset 0 1px 0 rgba(255, 255, 255, 0.90);
 }
 .kh-home-shell[data-theme="light"] [data-testid^="property-card-"]:hover {
-  background-color: rgba(255, 255, 255, 0.92) !important;
-  border-color: rgba(0, 123, 255, 0.35) !important;
+  background-color: rgba(255, 255, 255, 0.95) !important;
+  border-color: #2563eb !important;
 }
 .kh-home-shell[data-theme="light"] [data-testid^="property-card-"][class*="ring-1"] {
-  background-color: rgba(239, 246, 255, 0.92) !important;
-  border-color: #007bff !important;
-  box-shadow: 0 12px 28px -6px rgba(0, 123, 255, 0.20) !important;
+  background-color: rgba(239, 246, 255, 0.95) !important;
+  border-width: 1.5px !important;
+  border-color: #1d4ed8 !important;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.24), 0 12px 28px -6px rgba(37, 99, 235, 0.24) !important;
 }
 .kh-home-shell[data-theme="light"] .kh-flat-card[data-flat-status="vacant"] {
-  background-color: rgba(255, 255, 255, 0.84) !important;
-  border-color: rgba(148, 163, 184, 0.48) !important;
+  background-color: rgba(255, 255, 255, 0.86) !important;
+  border-color: rgba(148, 163, 184, 0.50) !important;
   box-shadow: 0 10px 24px -8px rgba(15, 23, 42, 0.09) !important;
 }
 .kh-home-shell[data-theme="dark"] [data-testid^="property-card-"] {
-  background-color: rgba(15, 23, 42, 0.84) !important;
-  border-color: rgba(15, 23, 42, 0.16) !important;
-  box-shadow: 0 12px 28px -8px rgba(15, 23, 42, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  background-color: rgba(12, 22, 42, 0.82) !important;
+  border-width: 1.5px !important;
+  border-color: rgba(96, 165, 250, 0.92) !important;
+  box-shadow: 0 12px 28px -8px rgba(2, 6, 23, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 .kh-home-shell[data-theme="dark"] [data-testid^="property-card-"]:hover {
-  background-color: rgba(15, 23, 42, 0.92) !important;
-  border-color: rgba(56, 189, 248, 0.45) !important;
+  background-color: rgba(15, 28, 52, 0.92) !important;
+  border-color: #38bdf8 !important;
 }
 .kh-home-shell[data-theme="dark"] [data-testid^="property-card-"][class*="ring-1"] {
-  background-color: rgba(15, 23, 42, 0.92) !important;
-  border-color: #007bff !important;
-  box-shadow: 0 14px 32px -6px rgba(0, 123, 255, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
+  background-color: rgba(17, 34, 64, 0.94) !important;
+  border-width: 1.5px !important;
+  border-color: #38bdf8 !important;
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.36), 0 14px 32px -6px rgba(0, 123, 255, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
 }
 .kh-home-shell[data-theme="dark"] .kh-flat-card {
-  box-shadow: 0 12px 28px -8px rgba(15, 23, 42, 0.16) !important;
+  box-shadow: 0 14px 30px -8px rgba(2, 6, 23, 0.46) !important;
 }
 .kh-home-shell[data-theme="dark"] .kh-flat-card[data-flat-status="vacant"] {
-  background-color: rgba(255, 255, 255, 0.86) !important;
-  border-color: rgba(148, 163, 184, 0.52) !important;
+  background-color: rgba(255, 255, 255, 0.90) !important;
+  border-color: rgba(148, 163, 184, 0.55) !important;
   color: #0f172a !important;
 }
 .kh-home-shell[data-theme="dark"] .kh-flat-card[data-flat-status="vacant"] .text-slate-900 {
@@ -3350,11 +3473,18 @@ body[data-page="home"] {
   color: #78350f !important;
 }
 .kh-home-shell[data-theme="dark"] .kh-flat-card [data-testid^="flat-renter-avatar-wrap-"] {
-  background-color: rgba(255, 255, 255, 0.90) !important;
-  border-color: rgba(255, 255, 255, 0.95) !important;
+  background-color: rgba(255, 255, 255, 0.92) !important;
+  border-color: rgba(255, 255, 255, 0.96) !important;
 }
 .kh-home-shell[data-theme="dark"] .kh-floating-topbar {
-  box-shadow: 0 16px 36px -12px rgba(15, 23, 42, 0.32), 0 4px 12px -4px rgba(0, 123, 255, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
+  background: rgba(11, 20, 38, 0.82) !important;
+  border-color: rgba(96, 165, 250, 0.24) !important;
+  box-shadow: 0 18px 38px -12px rgba(2, 6, 23, 0.64), 0 4px 14px -4px rgba(37, 99, 235, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
+}
+@media (max-width: 640px) {
+  .kh-home-bg-art {
+    opacity: 0.84;
+  }
 }
 @media (max-width: 420px) {
   .kh-home-shell .kh-floating-topbar {

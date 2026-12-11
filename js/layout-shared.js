@@ -1781,6 +1781,207 @@ function renderInitialBootSkeleton(page, isDark) {
     </div>`;
 }
 
+function renderHomeBackgroundLayer() {
+  return `
+    <div class="kh-home-bg-layer" data-testid="home-bg-layer" aria-hidden="true">
+      <div class="kh-home-bg-aura kh-home-bg-aura-primary"></div>
+      <div class="kh-home-bg-aura kh-home-bg-aura-warm"></div>
+      <div class="kh-home-bg-grid"></div>
+      <svg class="kh-home-bg-art" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg" focusable="false">
+        <defs>
+          <linearGradient id="khBgRibbonA" x1="0%" y1="100%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="var(--kh-bg-ribbon-a-start)" />
+            <stop offset="52%" stop-color="var(--kh-bg-ribbon-a-mid)" />
+            <stop offset="100%" stop-color="var(--kh-bg-ribbon-a-end)" />
+          </linearGradient>
+          <linearGradient id="khBgRibbonB" x1="0%" y1="80%" x2="100%" y2="10%">
+            <stop offset="0%" stop-color="var(--kh-bg-ribbon-b-start)" />
+            <stop offset="55%" stop-color="var(--kh-bg-ribbon-b-mid)" />
+            <stop offset="100%" stop-color="var(--kh-bg-ribbon-b-end)" />
+          </linearGradient>
+          <linearGradient id="khBgRibbonEdge" x1="0%" y1="100%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="var(--kh-bg-ribbon-edge-start)" />
+            <stop offset="50%" stop-color="var(--kh-bg-ribbon-edge-mid)" />
+            <stop offset="100%" stop-color="var(--kh-bg-ribbon-edge-end)" />
+          </linearGradient>
+          <linearGradient id="khBldgLeft" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="var(--kh-bg-bldg-left-top)" />
+            <stop offset="100%" stop-color="var(--kh-bg-bldg-left-bot)" />
+          </linearGradient>
+          <linearGradient id="khBldgRight" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="var(--kh-bg-bldg-right-top)" />
+            <stop offset="100%" stop-color="var(--kh-bg-bldg-right-bot)" />
+          </linearGradient>
+          <linearGradient id="khBldgTop" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="var(--kh-bg-bldg-top-a)" />
+            <stop offset="100%" stop-color="var(--kh-bg-bldg-top-b)" />
+          </linearGradient>
+          <linearGradient id="khPlazaGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="var(--kh-bg-plaza-a)" />
+            <stop offset="100%" stop-color="var(--kh-bg-plaza-b)" />
+          </linearGradient>
+        </defs>
+
+        <!-- Sculpted Architectural Glass Ribbons -->
+        <g class="kh-bg-ribbons">
+          <path d="M-120 770 C 210 690, 490 560, 770 390 C 1020 238, 1245 148, 1560 72 L 1560 220 C 1270 292, 1055 385, 810 532 C 520 706, 225 832, -120 895 Z" fill="url(#khBgRibbonA)" />
+          <path d="M-120 770 C 210 690, 490 560, 770 390 C 1020 238, 1245 148, 1560 72" fill="none" stroke="url(#khBgRibbonEdge)" stroke-width="1.35" />
+          <path d="M-90 880 C 260 810, 560 675, 860 500 C 1110 355, 1300 265, 1560 205 L 1560 300 C 1315 360, 1130 448, 888 588 C 585 764, 275 896, -90 950 Z" fill="url(#khBgRibbonB)" />
+          <path d="M-90 880 C 260 810, 560 675, 860 500 C 1110 355, 1300 265, 1560 205" fill="none" stroke="var(--kh-bg-warm-stroke)" stroke-width="1.05" />
+        </g>
+
+        <!-- Upper-Left Architectural Compass & Elevation Arcs -->
+        <g class="kh-bg-drafting" fill="none">
+          <circle cx="96" cy="112" r="148" stroke="var(--kh-bg-line-soft)" stroke-width="1" />
+          <circle cx="96" cy="112" r="244" stroke="var(--kh-bg-line-faint)" stroke-width="1" stroke-dasharray="4 7" />
+          <circle cx="96" cy="112" r="352" stroke="var(--kh-bg-line-faint)" stroke-width="0.9" />
+          <line x1="96" y1="112" x2="468" y2="326" stroke="var(--kh-bg-line-faint)" stroke-width="0.9" />
+          <line x1="96" y1="112" x2="540" y2="112" stroke="var(--kh-bg-line-faint)" stroke-width="0.9" stroke-dasharray="2 6" />
+          <!-- Registration Datum Crosshairs -->
+          <g stroke="var(--kh-bg-line-accent)" stroke-width="1.15" stroke-linecap="round">
+            <path d="M332 238 v12 M326 244 h12" />
+            <path d="M684 188 v10 M679 193 h10" />
+            <path d="M1274 166 v12 M1268 172 h12" />
+            <path d="M582 778 v12 M576 784 h12" />
+          </g>
+        </g>
+
+        <!-- Bottom-Left Isometric Floor-Plan Blueprint Echo -->
+        <g class="kh-bg-floorplan" fill="none" stroke="var(--kh-bg-line-soft)" stroke-width="1">
+          <polygon points="48,798 188,718 358,816 218,896" fill="var(--kh-bg-floor-fill)" stroke="var(--kh-bg-line-soft)" />
+          <line x1="118" y1="758" x2="288" y2="856" stroke="var(--kh-bg-line-faint)" />
+          <line x1="132" y1="846" x2="272" y2="766" stroke="var(--kh-bg-line-faint)" />
+          <path d="M188 718 L 244 686 L 392 772 L 358 816" stroke="var(--kh-bg-line-faint)" stroke-dasharray="4 5" />
+          <!-- Architectural door-swing arcs -->
+          <path d="M168 790 A 30 30 0 0 1 196 774" stroke="var(--kh-bg-line-accent)" stroke-width="1.1" />
+          <path d="M254 812 A 26 26 0 0 0 280 826" stroke="var(--kh-bg-line-accent)" stroke-width="1.1" />
+          <!-- Subtle concentric site contour arcs -->
+          <path d="M-30 715 Q 115 665, 224 720 T 454 862" stroke="var(--kh-bg-warm-stroke)" stroke-width="1" />
+          <path d="M-30 742 Q 105 696, 208 748 T 418 892" stroke="var(--kh-bg-line-faint)" stroke-width="0.9" />
+        </g>
+
+        <!-- Bottom-Right Hero Motif: Isometric Modern Residential Estate Skyline -->
+        <g class="kh-bg-skyline">
+          <!-- Terraced Estate Podium & Isometric Site Grid -->
+          <polygon points="1170,928 824,728 1170,528 1516,728" fill="url(#khPlazaGrad)" stroke="var(--kh-bg-line-soft)" stroke-width="1" />
+          <g stroke="var(--kh-bg-line-faint)" stroke-width="0.85">
+            <line x1="910" y1="678" x2="1256" y2="878" />
+            <line x1="996" y1="628" x2="1342" y2="828" />
+            <line x1="1084" y1="578" x2="1430" y2="778" />
+            <line x1="910" y1="778" x2="1256" y2="578" />
+            <line x1="996" y1="828" x2="1342" y2="628" />
+            <line x1="1084" y1="878" x2="1430" y2="678" />
+          </g>
+
+          <!-- Elevation Dimension Guide Lines (Drafting Studio Polish) -->
+          <g stroke="var(--kh-bg-line-accent)" stroke-width="0.95" stroke-dasharray="3 5" fill="none">
+            <line x1="1192" y1="364" x2="1192" y2="416" />
+            <line x1="1010" y1="510" x2="1010" y2="556" />
+            <line x1="1364" y1="448" x2="1364" y2="494" />
+          </g>
+          <g stroke="var(--kh-bg-line-accent)" stroke-width="1.1" fill="none">
+            <path d="M1186 376 h12 M1004 522 h12 M1358 460 h12" />
+            <circle cx="1192" cy="364" r="3" fill="var(--kh-bg-node-fill)" />
+            <circle cx="1010" cy="510" r="2.5" fill="var(--kh-bg-node-fill)" />
+            <circle cx="1364" cy="448" r="2.5" fill="var(--kh-bg-node-fill)" />
+          </g>
+
+          <!-- Tower C (Far Right High-Rise Wing) -->
+          <g>
+            <!-- Left Face -->
+            <polygon points="1276,544 1364,595 1364,845 1276,794" fill="url(#khBldgLeft)" stroke="var(--kh-bg-bldg-stroke)" stroke-width="1.1" />
+            <!-- Right Face -->
+            <polygon points="1364,595 1452,544 1452,794 1364,845" fill="url(#khBldgRight)" stroke="var(--kh-bg-bldg-stroke)" stroke-width="1.1" />
+            <!-- Roof Plane -->
+            <polygon points="1364,494 1452,544 1364,595 1276,544" fill="url(#khBldgTop)" stroke="var(--kh-bg-bldg-stroke-hi)" stroke-width="1.15" />
+            <!-- Rooftop Setback Crown -->
+            <polygon points="1322,520 1364,544 1364,568 1322,544" fill="url(#khBldgLeft)" stroke="var(--kh-bg-bldg-stroke)" stroke-width="0.95" />
+            <polygon points="1364,544 1406,520 1406,544 1364,568" fill="url(#khBldgRight)" stroke="var(--kh-bg-bldg-stroke)" stroke-width="0.95" />
+            <polygon points="1364,496 1406,520 1364,544 1322,520" fill="url(#khBldgTop)" stroke="var(--kh-bg-bldg-stroke-hi)" stroke-width="1" />
+            <!-- Isometric Balcony Floor Slabs -->
+            <g stroke="var(--kh-bg-bldg-floor)" stroke-width="0.9" fill="none">
+              <polyline points="1276,584 1364,635 1452,584" />
+              <polyline points="1276,624 1364,675 1452,624" />
+              <polyline points="1276,664 1364,715 1452,664" />
+              <polyline points="1276,704 1364,755 1452,704" />
+              <polyline points="1276,744 1364,795 1452,744" />
+            </g>
+            <!-- Curated Luminous Window Strips -->
+            <polygon points="1290,602 1350,636 1350,650 1290,616" fill="var(--kh-bg-win-cool)" />
+            <polygon points="1378,656 1436,622 1436,636 1378,670" fill="var(--kh-bg-win-warm)" />
+            <polygon points="1290,682 1350,716 1350,730 1290,696" fill="var(--kh-bg-win-warm)" />
+            <polygon points="1378,736 1436,702 1436,716 1378,750" fill="var(--kh-bg-win-cool)" />
+          </g>
+
+          <!-- Tower A (Signature Tall Central Modern Residence) -->
+          <g>
+            <!-- Main Tower Body -->
+            <polygon points="1096,472 1192,528 1192,832 1096,776" fill="url(#khBldgLeft)" stroke="var(--kh-bg-bldg-stroke)" stroke-width="1.2" />
+            <polygon points="1192,528 1288,472 1288,776 1192,832" fill="url(#khBldgRight)" stroke="var(--kh-bg-bldg-stroke)" stroke-width="1.2" />
+            <polygon points="1192,416 1288,472 1192,528 1096,472" fill="url(#khBldgTop)" stroke="var(--kh-bg-bldg-stroke-hi)" stroke-width="1.25" />
+            <!-- Stepped Penthouse Crown -->
+            <polygon points="1136,448 1192,480 1192,510 1136,478" fill="url(#khBldgLeft)" stroke="var(--kh-bg-bldg-stroke)" stroke-width="1" />
+            <polygon points="1192,480 1248,448 1248,478 1192,510" fill="url(#khBldgRight)" stroke="var(--kh-bg-bldg-stroke)" stroke-width="1" />
+            <polygon points="1192,416 1248,448 1192,480 1136,448" fill="url(#khBldgTop)" stroke="var(--kh-bg-bldg-stroke-hi)" stroke-width="1.1" />
+            <!-- Vertical Architectural Mullions -->
+            <g stroke="var(--kh-bg-bldg-floor)" stroke-width="0.85">
+              <line x1="1128" y1="491" x2="1128" y2="795" />
+              <line x1="1160" y1="509" x2="1160" y2="813" />
+              <line x1="1224" y1="509" x2="1224" y2="813" />
+              <line x1="1256" y1="491" x2="1256" y2="795" />
+            </g>
+            <!-- Horizontal Cantilevered Floor Plates -->
+            <g stroke="var(--kh-bg-bldg-stroke-hi)" stroke-width="0.95" fill="none" opacity="0.72">
+              <polyline points="1096,514 1192,570 1288,514" />
+              <polyline points="1096,556 1192,612 1288,556" />
+              <polyline points="1096,598 1192,654 1288,598" />
+              <polyline points="1096,640 1192,696 1288,640" />
+              <polyline points="1096,682 1192,738 1288,682" />
+              <polyline points="1096,724 1192,780 1288,724" />
+            </g>
+            <!-- Illuminated Residential Suite Windows -->
+            <polygon points="1108,532 1178,572 1178,588 1108,548" fill="var(--kh-bg-win-cool)" />
+            <polygon points="1206,574 1276,534 1276,550 1206,590" fill="var(--kh-bg-win-warm)" />
+            <polygon points="1108,616 1152,642 1152,658 1108,632" fill="var(--kh-bg-win-warm)" />
+            <polygon points="1206,658 1276,618 1276,634 1206,674" fill="var(--kh-bg-win-cool)" />
+            <polygon points="1136,718 1178,742 1178,758 1136,734" fill="var(--kh-bg-win-cool)" />
+            <polygon points="1206,742 1248,718 1248,734 1206,758" fill="var(--kh-bg-win-warm)" />
+          </g>
+
+          <!-- Tower B (Mid-Height Left Terraced Apartment Block) -->
+          <g>
+            <polygon points="928,604 1010,652 1010,858 928,810" fill="url(#khBldgLeft)" stroke="var(--kh-bg-bldg-stroke)" stroke-width="1.15" />
+            <polygon points="1010,652 1092,604 1092,810 1010,858" fill="url(#khBldgRight)" stroke="var(--kh-bg-bldg-stroke)" stroke-width="1.15" />
+            <polygon points="1010,556 1092,604 1010,652 928,604" fill="url(#khBldgTop)" stroke="var(--kh-bg-bldg-stroke-hi)" stroke-width="1.2" />
+            <!-- Rooftop Terrace Parapet Inset -->
+            <polygon points="1010,570 1068,604 1010,638 952,604" fill="none" stroke="var(--kh-bg-line-accent)" stroke-width="0.9" />
+            <!-- Floor Plates -->
+            <g stroke="var(--kh-bg-bldg-floor)" stroke-width="0.9" fill="none">
+              <polyline points="928,644 1010,692 1092,644" />
+              <polyline points="928,684 1010,732 1092,684" />
+              <polyline points="928,724 1010,772 1092,724" />
+              <polyline points="928,764 1010,812 1092,764" />
+            </g>
+            <!-- Suite Glass Bands -->
+            <polygon points="942,662 996,694 996,708 942,676" fill="var(--kh-bg-win-warm)" />
+            <polygon points="1024,694 1078,662 1078,676 1024,708" fill="var(--kh-bg-win-cool)" />
+            <polygon points="942,742 996,774 996,788 942,756" fill="var(--kh-bg-win-cool)" />
+          </g>
+
+          <!-- Foreground Low-Rise Glass Courtyard Pavilion -->
+          <g>
+            <polygon points="1044,792 1126,840 1126,906 1044,858" fill="url(#khBldgLeft)" stroke="var(--kh-bg-bldg-stroke)" stroke-width="1.1" />
+            <polygon points="1126,840 1208,792 1208,858 1126,906" fill="url(#khBldgRight)" stroke="var(--kh-bg-bldg-stroke)" stroke-width="1.1" />
+            <polygon points="1126,744 1208,792 1126,840 1044,792" fill="url(#khBldgTop)" stroke="var(--kh-bg-bldg-stroke-hi)" stroke-width="1.2" />
+            <polygon points="1058,814 1114,846 1114,864 1058,832" fill="var(--kh-bg-win-cool)" />
+            <polygon points="1138,846 1194,814 1194,832 1138,864" fill="var(--kh-bg-win-warm)" />
+          </g>
+        </g>
+      </svg>
+      <div class="kh-home-bg-grain"></div>
+    </div>`;
+}
+
 function renderApp() {
   const root = document.getElementById("root");
   if (!root) return;
@@ -1800,8 +2001,8 @@ function renderApp() {
     }
     if (state.loginVerifying || state.pendingBootSession) {
       const isHomeBoot = page === "home";
-      document.body.style.backgroundColor = isHomeBoot ? "#f6f8fb" : (isDark ? "#020617" : "#f8fafc");
-      root.innerHTML = `<div class="kh-app-shell ${isHomeBoot ? "kh-home-shell" : ""} relative min-h-screen w-full ${isDark ? "bg-slate-950 text-white" : "bg-slate-50 text-slate-900"}" data-theme="${resolvedTheme}">${isHomeBoot ? '<div class="kh-home-bg-layer" data-testid="home-bg-layer" aria-hidden="true"></div>' : ""}<div class="relative z-10">${renderInitialBootSkeleton(page, isDark)}</div><div id="kh-toast-host"></div></div>`;
+      document.body.style.backgroundColor = isHomeBoot ? (isDark ? "#070d19" : "#f3f6fb") : (isDark ? "#020617" : "#f8fafc");
+      root.innerHTML = `<div class="kh-app-shell ${isHomeBoot ? "kh-home-shell" : ""} relative min-h-screen w-full ${isDark ? "bg-slate-950 text-white" : "bg-slate-50 text-slate-900"}" data-theme="${resolvedTheme}">${isHomeBoot ? renderHomeBackgroundLayer() : ""}<div class="relative z-10">${renderInitialBootSkeleton(page, isDark)}</div><div id="kh-toast-host"></div></div>`;
       refreshIcons();
     }
     return;
@@ -1847,7 +2048,7 @@ function renderApp() {
       : 0;
 
   const isHomePage = page === "home";
-  document.body.style.backgroundColor = isHomePage ? "#f6f8fb" : (resolvedTheme === "light" ? "#ffffff" : "#020617");
+  document.body.style.backgroundColor = isHomePage ? (isDark ? "#070d19" : "#f3f6fb") : (resolvedTheme === "light" ? "#ffffff" : "#020617");
 
   const prevApTabsBar = document.getElementById("kh-admin-panel-tabs-bar");
   if (prevApTabsBar) state.adminPanelTabsScrollLeft = prevApTabsBar.scrollLeft;
@@ -1871,7 +2072,7 @@ function renderApp() {
 
   root.innerHTML = `
     <div class="kh-app-shell relative min-h-screen w-full ${isHomePage ? "kh-home-shell" : ""} ${inlineViewMode ? "kh-inline-view-shell" : ""} ${isFlatFullScreen ? "kh-flat-shell" : ""} overflow-x-clip ${resolvedTheme === "light" ? "theme-light bg-white text-slate-900" : "theme-dark bg-slate-950 text-white"}" data-theme="${resolvedTheme}" data-theme-preference="${state.activeTheme}"${isHardLocked ? ' data-hard-locked="true"' : ""}>
-      ${isHomePage ? '<div class="kh-home-bg-layer" data-testid="home-bg-layer" aria-hidden="true"></div>' : ""}
+      ${isHomePage ? renderHomeBackgroundLayer() : ""}
       ${isFlatFullScreen ? "" : renderTopHeader(pnl)}
       <main id="kh-main-content" ${inlineViewMode ? `data-inline-view-mode="${inlineViewMode}" data-inline-view-key="${esc(inlineViewKey)}"` : ""} class="${isFlatFullScreen ? `w-full max-w-none min-h-screen p-0 m-0 ${resolvedTheme === "light" ? "bg-white text-slate-900" : "bg-slate-950 text-white"}` : inlineViewMode ? "kh-dashboard-main-pad kh-inline-bounded-main w-full max-w-none" : "kh-dashboard-main-pad mx-auto max-w-[1440px] px-4 sm:px-6 pt-5 pb-28"} ${isHardLocked ? "pointer-events-none select-none" : ""}">${mainHtml}</main>
       ${isFlatFullScreen ? "" : renderMobileBottomNav()}
