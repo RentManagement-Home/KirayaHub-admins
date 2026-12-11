@@ -1915,75 +1915,7 @@ function renderTabProfile(property, flat) {
 }
 
 function renderTabRenterHistory(property, flat) {
-  const flatHistory = state.workspace.renterHistory.filter((r) => r.flatId === flat.id);
-  const hasActiveOccupant =
-    Boolean(String(flat.renterName || "").trim()) &&
-    flat.renterStatus !== "Vacant" &&
-    flat.renterStatus !== "Left";
-  const activeFlatUid = String(flat.uniqueId || flat.renterId || "").trim();
-  const alreadyInHistory =
-    hasActiveOccupant &&
-    flatHistory.some((r) => {
-      const hUid = String(r.uniqueId || r.renterId || "").trim();
-      if (activeFlatUid && hUid) return hUid === activeFlatUid && r.status === "Active";
-      return (
-        r.status === "Active" &&
-        String(r.renterName || "").trim().toLowerCase() === String(flat.renterName || "").trim().toLowerCase()
-      );
-    });
-  const merged =
-    !hasActiveOccupant || alreadyInHistory
-      ? flatHistory
-      : [
-          {
-            id: `live_${flat.id}`,
-            renterId: flat.renterId || flat.uniqueId || `RNT-${flat.flatName}`,
-            uniqueId: flat.uniqueId || flat.renterId || "",
-            propertyId: property.id,
-            flatId: flat.id,
-            flatName: flat.flatName,
-            propertyName: property.name,
-            renterName: flat.renterName,
-            status: flat.renterStatus || "Active",
-            mobileNumber: flat.mobileNumber,
-            altMobileNumber: flat.altMobileNumber,
-            aadhaarNumber: flat.aadhaarNumber,
-            address: flat.address,
-            joinDate: flat.joinDate,
-            endDate: flat.endDate,
-            rentPaymentMode: flat.rentPaymentMode,
-            totalFamilyMembers: flat.totalFamilyMembers,
-            familyMembers: Array.isArray(flat.familyMembers) ? [...flat.familyMembers] : [],
-            renterPhotoUrl: flat.renterPhotoUrl,
-            aadhaarFrontUrl: flat.aadhaarFrontUrl,
-            aadhaarBackUrl: flat.aadhaarBackUrl,
-            rentAmount: flat.rentAmount,
-            electricityFixedRate: flat.electricityFixedRate,
-            pngFixedRate: flat.pngFixedRate,
-            waterFixedRate: flat.waterFixedRate,
-            electricityMeterNumber: flat.electricityMeterNumber,
-            pngMeterNumber: flat.pngMeterNumber,
-            waterMeterNumber: flat.waterMeterNumber,
-            shiftText: flat.shiftText || "",
-            openingDue: Number(flat.openingDue ?? flat.carriedForwardDue) || 0,
-            openingAdvance: Number(flat.openingAdvance ?? flat.carriedForwardAdvance) || 0,
-            due: Number(flat.due ?? flat.openingDue ?? flat.carriedForwardDue) || 0,
-            advance: Number(flat.advance ?? flat.openingAdvance ?? flat.carriedForwardAdvance) || 0,
-            shiftedFromFlatId: flat.shiftedFromFlatId || "",
-            shiftedFromFlatName: flat.shiftedFromFlatName || "",
-            shiftedFromPropertyName: flat.shiftedFromPropertyName || "",
-            shiftedDate: flat.shiftedDate || "",
-            shiftedFromDate: flat.shiftedFromDate || "",
-            shiftedToFlatId: flat.shiftedToFlatId || "",
-            shiftedToFlatName: flat.shiftedToFlatName || "",
-            shiftedToPropertyName: flat.shiftedToPropertyName || "",
-            carriedForwardDue: Number(flat.openingDue ?? flat.carriedForwardDue) || 0,
-            carriedForwardAdvance: Number(flat.openingAdvance ?? flat.carriedForwardAdvance) || 0,
-            carriedForwardAmount: Number(flat.carriedForwardAmount) || 0,
-            carriedForwardType: flat.carriedForwardType || "",
-          },
-          ...flatHistory,
-        ];
+  const merged = buildOrderedRenterHistoryEntries(property, flat, state.workspace.renterHistory);
   const q = state.rhSearch.trim().toLowerCase();
   const filtered = merged.filter((p) =>
     !q

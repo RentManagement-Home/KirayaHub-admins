@@ -6605,3 +6605,145 @@ function buildFlatGraphChartModel(
   };
 }
 
+function parseRenterHistoryDateMs(raw) {
+  if (typeof raw === "number") return Number.isFinite(raw) && raw > 0 ? raw : 0;
+  const s = String(raw || "").trim();
+  if (!s) return 0;
+  if (/^\d{10,13}$/.test(s)) {
+    const n = Number(s);
+    return s.length === 10 ? n * 1000 : n;
+  }
+  const ymd = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:[T\s].*)?$/);
+  if (ymd) {
+    const y = Number(ymd[1]);
+    const m = Number(ymd[2]);
+    const d = Number(ymd[3]);
+    if (m >= 1 && m <= 12 && d >= 1 && d <= 31) {
+      const fullMs = s.length > 10 ? Date.parse(s) : NaN;
+      return Number.isFinite(fullMs) ? fullMs : Date.UTC(y, m - 1, d);
+    }
+  }
+  const dmy = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
+  if (dmy) {
+    const d = Number(dmy[1]);
+    const m = Number(dmy[2]);
+    const y = Number(dmy[3]);
+    if (m >= 1 && m <= 12 && d >= 1 && d <= 31) {
+      return Date.UTC(y, m - 1, d);
+    }
+  }
+  const parsed = Date.parse(s);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+}
+
+function buildOrderedRenterHistoryEntries(property, flat, renterHistory = []) {
+  if (!flat) return [];
+  const flatHistory = (Array.isArray(renterHistory) ? renterHistory : []).filter(
+    (r) => r && r.flatId === flat.id
+  );
+  const hasActiveOccupant =
+    Boolean(String(flat.renterName || "").trim()) &&
+    flat.renterStatus !== "Vacant" &&
+    flat.renterStatus !== "Left";
+  const activeFlatUid = String(flat.uniqueId || flat.renterId || "").trim();
+  const activeNameLower = String(flat.renterName || "").trim().toLowerCase();
+  const isActiveRecordStatus = (rec) =>
+    String(rec?.status || "").trim().toLowerCase() === "active";
+
+  const alreadyInHistory =
+    hasActiveOccupant &&
+    flatHistory.some((r) => {
+      if (!isActiveRecordStatus(r)) return false;
+      const hUid = String(r.uniqueId || r.renterId || "").trim();
+      if (activeFlatUid && hUid) return hUid === activeFlatUid;
+      return String(r.renterName || "").trim().toLowerCase() === activeNameLower;
+    });
+
+  const merged =
+    !hasActiveOccupant || alreadyInHistory
+      ? [...flatHistory]
+      : [
+          {
+            id: `live_${flat.id}`,
+            renterId: flat.renterId || flat.uniqueId || `RNT-${flat.flatName}`,
+            uniqueId: flat.uniqueId || flat.renterId || "",
+            propertyId: property?.id || flat.propertyId || "",
+            flatId: flat.id,
+            flatName: flat.flatName,
+            propertyName: property?.name || "",
+            renterName: flat.renterName,
+            status: flat.renterStatus || "Active",
+            mobileNumber: flat.mobileNumber,
+            altMobileNumber: flat.altMobileNumber,
+            aadhaarNumber: flat.aadhaarNumber,
+            address: flat.address,
+            joinDate: flat.joinDate,
+            endDate: flat.endDate,
+            rentPaymentMode: flat.rentPaymentMode,
+            totalFamilyMembers: flat.totalFamilyMembers,
+            familyMembers: Array.isArray(flat.familyMembers) ? [...flat.familyMembers] : [],
+            renterPhotoUrl: flat.renterPhotoUrl,
+            aadhaarFrontUrl: flat.aadhaarFrontUrl,
+            aadhaarBackUrl: flat.aadhaarBackUrl,
+            rentAmount: flat.rentAmount,
+            electricityFixedRate: flat.electricityFixedRate,
+            pngFixedRate: flat.pngFixedRate,
+            waterFixedRate: flat.waterFixedRate,
+            electricityMeterNumber: flat.electricityMeterNumber,
+            pngMeterNumber: flat.pngMeterNumber,
+            waterMeterNumber: flat.waterMeterNumber,
+            shiftText: flat.shiftText || "",
+            openingDue: Number(flat.openingDue ?? flat.carriedForwardDue) || 0,
+            openingAdvance: Number(flat.openingAdvance ?? flat.carriedForwardAdvance) || 0,
+            due: Number(flat.due ?? flat.openingDue ?? flat.carriedForwardDue) || 0,
+            advance: Number(flat.advance ?? flat.openingAdvance ?? flat.carriedForwardAdvance) || 0,
+            shiftedFromFlatId: flat.shiftedFromFlatId || "",
+            shiftedFromFlatName: flat.shiftedFromFlatName || "",
+            shiftedFromPropertyName: flat.shiftedFromPropertyName || "",
+            shiftedDate: flat.shiftedDate || "",
+            shiftedFromDate: flat.shiftedFromDate || "",
+            shiftedToFlatId: flat.shiftedToFlatId || "",
+            shiftedToFlatName: flat.shiftedToFlatName || "",
+            shiftedToPropertyName: flat.shiftedToPropertyName || "",
+            carriedForwardDue: Number(flat.openingDue ?? flat.carriedForwardDue) || 0,
+            carriedForwardAdvance: Number(flat.openingAdvance ?? flat.carriedForwardAdvance) || 0,
+            carriedForwardAmount: Number(flat.carriedForwardAmount) || 0,
+            carriedForwardType: flat.carriedForwardType || "",
+          },
+          ...flatHistory,
+        ];
+
+  const getRank = (rec) => {
+    if (!isActiveRecordStatus(rec)) return 2;
+    if (!hasActiveOccupant) return 1;
+    if (rec.id === `live_${flat.id}`) return 0;
+    const rUid = String(rec.uniqueId || rec.renterId || "").trim();
+    if (activeFlatUid && rUid && rUid === activeFlatUid) return 0;
+    if (activeNameLower && String(rec.renterName || "").trim().toLowerCase() === activeNameLower) return 0;
+    return 1;
+  };
+
+  const getChronoMeta = (rec) => {
+    const endMs = parseRenterHistoryDateMs(rec?.endDate || rec?.shiftedDate);
+    const joinMs = parseRenterHistoryDateMs(rec?.joinDate);
+    const primaryMs = Math.max(endMs, joinMs);
+    const archivedMs = Math.max(
+      Number(rec?.archivedAtMs) || 0,
+      Number(rec?.assignedAtMs) || 0,
+      parseRenterHistoryDateMs(rec?.updatedAt || rec?.createdAt)
+    );
+    return { primaryMs, endMs, joinMs, archivedMs };
+  };
+
+  return merged
+    .map((item, idx) => ({ item, idx, rank: getRank(item), ...getChronoMeta(item) }))
+    .sort((a, b) => {
+      if (a.rank !== b.rank) return a.rank - b.rank;
+      if (b.primaryMs !== a.primaryMs) return b.primaryMs - a.primaryMs;
+      if (b.endMs !== a.endMs) return b.endMs - a.endMs;
+      if (b.joinMs !== a.joinMs) return b.joinMs - a.joinMs;
+      if (b.archivedMs !== a.archivedMs) return b.archivedMs - a.archivedMs;
+      return a.idx - b.idx;
+    })
+    .map((entry) => entry.item);
+}
