@@ -695,14 +695,14 @@ function renderInsideFlatView(property, flat) {
   else if (state.flatActiveTab === "graph") panelHtml = renderTabGraph(flatBills, flat, state.workspace.renterHistory);
   return `
     <div class="kh-flat-fullscreen-page w-full min-h-screen max-w-none bg-white text-slate-900 flex flex-col" data-testid="inside-flat-view">
-      <div class="kh-flat-sticky-header sticky top-0 z-30 w-full bg-white border-b border-slate-200 px-5 sm:px-8 pt-3.5 pb-2.5 sm:py-3 flex flex-wrap items-center justify-between gap-3" data-testid="flat-sticky-header">
-        <button type="button" data-action="back-to-flats" data-testid="back-to-flats-btn" class="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-slate-100 hover:bg-slate-200 px-4 py-2 text-sm font-bold text-slate-900 transition cursor-pointer shrink-0">
-          ${iconHtml("arrow-left", "h-4 w-4")}
+      <div class="kh-flat-sticky-header sticky top-0 z-30 w-full bg-white border-b border-slate-200 px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2" data-testid="flat-sticky-header">
+        <button type="button" data-action="back-to-flats" data-testid="back-to-flats-btn" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-100 hover:bg-slate-200 px-3 py-1.5 text-xs font-bold text-slate-900 transition cursor-pointer shrink-0">
+          ${iconHtml("arrow-left", "h-3.5 w-3.5")}
           <span>Back to Flats</span>
         </button>
         <div class="min-w-0 text-right">
-          <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight truncate">${esc(property.name)} – ${esc(flat.flatName)}</h2>
-          <p class="text-xs sm:text-sm font-semibold mt-0.5 truncate text-amber-400">${esc(property.name)} - ${esc(flat.renterName || "Vacant Unit")}</p>
+          <h2 class="text-base sm:text-lg font-extrabold text-slate-900 tracking-tight leading-tight truncate">${esc(property.name)} – ${esc(flat.flatName)}</h2>
+          <p class="text-xs font-semibold leading-tight mt-0.5 truncate text-amber-400" data-testid="flat-header-renter-name">${esc(isFlatVacantForShift(flat) ? "Vacant Unit" : String(flat.renterName || "").trim() || "Vacant Unit")}</p>
         </div>
       </div>
       <div class="w-full flex-1 bg-white px-5 sm:px-8 pt-5 pb-12 space-y-5">
