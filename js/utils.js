@@ -911,6 +911,30 @@ function isFlatVacantForShift(flat) {
   return !cleanName || status === "vacant" || status === "left" || status === "shifted";
 }
 
+const RENTER_PROFILE_LOCKED_FIELDS = new Set([
+  "renterName",
+  "aadhaarNumber",
+  "mobileNumber",
+  "altMobileNumber",
+  "address",
+  "totalFamilyMembers",
+  "renterStatus",
+  "joinDate",
+  "endDate",
+]);
+
+function getRenterProfileAccessState(flat) {
+  const isVacant = !flat || isFlatVacantForShift(flat);
+  return {
+    isVacant,
+    isActive: !isVacant,
+    fieldsDisabled: isVacant,
+    statusLocked: isVacant,
+    statusOptions: isVacant ? ["Vacant"] : ["Active", "Left"],
+    canSaveRenterProfile: !isVacant,
+  };
+}
+
 function buildVacantFlatsByProperty(properties, flats, currentFlatId) {
   const safeProps = Array.isArray(properties) ? properties : [];
   const safeFlats = Array.isArray(flats) ? flats : [];

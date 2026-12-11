@@ -222,7 +222,7 @@ function mergeEditedBillRecord({ originalBill, draft, touchedFields = {} }) {
   const nextStatus = nextClosingBalance > 0 ? "Due" : nextClosingBalance < 0 ? "Advance" : "Paid";
   const billingDateChanged = strChanged("billingDate", orig.billingDate || "", draft.billingDate || "");
   const paymentDateChanged = strChanged("paymentDate", orig.paymentDate || "", draft.paymentDate || "");
-  const paymentModeChanged = strChanged("paymentMode", orig.paymentMode || "UPI", draft.paymentMode || "UPI");
+  const paymentModeChanged = strChanged("paymentMode", orig.paymentMode || "", draft.paymentMode || "");
   const notesChanged = strChanged("notes", orig.notes || "", draft.notes || "");
   const proofChanged = strChanged("paymentProofUrl", orig.paymentProofUrl || "", draft.paymentProofUrl || "");
   const installmentsChanged =
@@ -263,8 +263,8 @@ function mergeEditedBillRecord({ originalBill, draft, touchedFields = {} }) {
     totalAmountPaid: nextTotalPaid,
     closingBalance: nextClosingBalance,
     status: nextStatus,
-    paymentDate: paymentDateChanged ? String(draft.paymentDate || orig.paymentDate || "") : String(orig.paymentDate || ""),
-    paymentMode: paymentModeChanged ? String(draft.paymentMode || orig.paymentMode || "UPI") : String(orig.paymentMode || "UPI"),
+    paymentDate: paymentDateChanged ? String(draft.paymentDate || "").trim() : String(orig.paymentDate || "").trim(),
+    paymentMode: paymentModeChanged ? String(draft.paymentMode || "").trim() : String(orig.paymentMode || "").trim(),
     installments: installmentsChanged ? [...(draft.installments || [])] : [...(orig.installments || [])],
     notes: notesChanged ? String(draft.notes || "") : String(orig.notes || ""),
     locked: true,
@@ -344,7 +344,7 @@ function buildCalcDraftFromSavedBill(flat, savedBill, fallbackMonthKey, unlocked
     carryAmountEdited: false,
     totalPaid: Number(src.totalAmountPaid) || 0,
     paymentDate: src.paymentDate || "",
-    paymentMode: src.paymentMode || "UPI",
+    paymentMode: String(src.paymentMode || "").trim(),
     installments: [...(src.installments || [])],
     notes: src.notes || "",
     touchedFields: {},
@@ -426,8 +426,8 @@ function buildFreshCalcDraftForUnbilledMonth(flat, flatBills, targetMonthKey) {
     carryAmount: carryInfo.carryAmount,
     carryAmountEdited: false,
     totalPaid: 0,
-    paymentDate: istToday,
-    paymentMode: "UPI",
+    paymentDate: "",
+    paymentMode: "",
     installments: [],
     notes: "",
     touchedFields: {},
@@ -489,7 +489,7 @@ function initCalcDraft(flat, editingBill) {
 }
 
 function initProfileDraft(flat, property) {
-  const isVacant = !String(flat.renterName || "").trim() || flat.renterStatus === "Vacant";
+  const isVacant = isFlatVacantForShift(flat);
   const isFreshBlank = Boolean(flat.freshFinancialReset);
   const isBlankVal = (v) => v === "" || v === null || v === undefined;
   const resolvedRates = getProfileFixedUtilityRates(flat, loadFlatUtilityRates(flat));
@@ -501,10 +501,10 @@ function initProfileDraft(flat, property) {
     mobileNumber: isVacant ? "" : flat.mobileNumber || "",
     altMobileNumber: isVacant ? "" : flat.altMobileNumber || "",
     address: isVacant ? "" : flat.address || "",
-    rentPaymentMode: flat.rentPaymentMode || "Advance",
+    rentPaymentMode: isVacant ? "" : flat.rentPaymentMode || "Advance",
     totalFamilyMembers: isVacant ? "" : flat.totalFamilyMembers || 1,
     familyMembers: isVacant ? [] : [...(flat.familyMembers || [])],
-    renterStatus: isVacant ? "Vacant" : flat.renterStatus || "Active",
+    renterStatus: isVacant ? "Vacant" : "Active",
     joinDate: isVacant ? "" : flat.joinDate || "",
     endDate: isVacant ? "" : flat.endDate || "",
     renterPhotoUrl: isVacant ? "" : flat.renterPhotoUrl || "",
@@ -1105,12 +1105,13 @@ function renderTabCalculation(property, flat, flatBills) {
             </div>
             <div>
               <label class="block text-[11px] text-slate-300 mb-1">Payment Date (IST)</label>
-              <input type="date" data-calc-field="paymentDate" data-testid="calc-payment-date-input" value="${esc(d.paymentDate)}" ${lockInputAttr} class="w-full h-10 rounded-xl border px-3 text-sm font-mono outline-none ${isSavedReceiptLocked ? "border-white/15 bg-white/5 text-white/90 cursor-not-allowed" : "border-white/20 bg-slate-900/80 text-white focus:border-[#007BFF]"}" />
+              <input type="date" data-calc-field="paymentDate" data-testid="calc-payment-date-input" value="${esc(d.paymentDate || "")}" ${lockInputAttr} class="w-full h-10 rounded-xl border px-3 text-sm font-mono outline-none ${isSavedReceiptLocked ? "border-white/15 bg-white/5 text-white/90 cursor-not-allowed" : "border-white/20 bg-slate-900/80 text-white focus:border-[#007BFF]"}" />
               ${d.paymentDate ? `<div class="mt-0.5 text-[10px] font-mono text-slate-400" data-testid="calc-payment-date-formatted">${esc(formatDisplayDateDDMMYYYY(d.paymentDate))}</div>` : ""}
             </div>
             <div>
               <label class="block text-[11px] text-slate-300 mb-1">Payment Mode</label>
               <select data-calc-field="paymentMode" data-testid="calc-payment-mode-select" ${lockDisableAttr} class="w-full h-10 rounded-xl border px-3 text-sm outline-none ${isSavedReceiptLocked ? "border-white/15 bg-white/5 text-white/90 cursor-not-allowed" : "border-white/20 bg-slate-900/80 text-white focus:border-[#007BFF]"}">
+                <option value="" ${!d.paymentMode ? "selected" : ""} class="bg-slate-900">Select Payment Mode</option>
                 ${["UPI", "Cash", "Bank", "Split"].map((m) => `<option value="${m}" ${d.paymentMode === m ? "selected" : ""} class="bg-slate-900">${m}</option>`).join("")}
               </select>
             </div>
@@ -1366,7 +1367,7 @@ function formatPaymentCellDetails(bill) {
   const rawPaid = Number(b.totalAmountPaid);
   const paid = Number.isFinite(rawPaid) && rawPaid > 0 ? rawPaid : 0;
   const rawMode = String(b.paymentMode || "").trim();
-  const modeDisplay = paid > 0 ? rawMode || "UPI" : rawMode || "—";
+  const modeDisplay = rawMode || "—";
   let rawDate = String(b.paymentDate || "").trim();
   if (!rawDate && Array.isArray(b.installments) && b.installments.length > 0) {
     const dated = b.installments
@@ -1514,6 +1515,15 @@ function renderTabProfile(property, flat) {
     initProfileDraft(flat, property);
   }
   const p = state.profileDraft;
+  const profileAccess = getRenterProfileAccessState(flat);
+  const isVacantProfile = profileAccess.isVacant;
+  const effectiveStatusVal = isVacantProfile
+    ? "Vacant"
+    : p.renterStatus === "Left"
+    ? "Left"
+    : "Active";
+  const lockedAttr = isVacantProfile ? 'disabled aria-disabled="true"' : "";
+  const lockedFieldCls = isVacantProfile ? "opacity-55 cursor-not-allowed" : "";
   const aadhaarCheck = checkAadhaarRenterStatus(p.aadhaarNumber, state.workspace.renterHistory, flat.id);
   const shiftVacantData = buildVacantFlatsByProperty(state.workspace.properties, state.workspace.flats, flat.id);
   const visibleShiftGroups =
@@ -1544,43 +1554,49 @@ function renderTabProfile(property, flat) {
               <label for="kh-profile-unique-id" class="kh-unique-id-readonly-label inline-flex items-center text-[10px] font-bold uppercase tracking-wider text-sky-300 shrink-0">
                 <span>ID</span>
               </label>
-              <input id="kh-profile-unique-id" type="text" readonly tabindex="-1" aria-readonly="true" aria-label="Unique ID (Lifetime Locked, Read-Only)" autocomplete="off" data-testid="profile-unique-id-input" value="${esc(flat.uniqueId || flat.renterId || "—")}" title="Important Lifetime Unique ID — read-only and permanently locked. ${UNIQUE_ID_HELPER_NOTE}" class="kh-unique-id-readonly-input w-[90px] sm:w-28 h-7 rounded-lg border border-sky-400/40 bg-sky-500/10 px-2 font-mono text-xs font-bold tracking-wide text-center text-sky-300 outline-none cursor-not-allowed select-none" />
+              <input id="kh-profile-unique-id" type="text" readonly tabindex="-1" aria-readonly="true" aria-label="Unique ID (Lifetime Locked, Read-Only)" autocomplete="off" data-testid="profile-unique-id-input" value="${esc(isVacantProfile ? "—" : flat.uniqueId || flat.renterId || "—")}" title="Important Lifetime Unique ID — read-only and permanently locked. ${UNIQUE_ID_HELPER_NOTE}" class="kh-unique-id-readonly-input w-[90px] sm:w-28 h-7 rounded-lg border border-sky-400/40 bg-sky-500/10 px-2 font-mono text-xs font-bold tracking-wide text-center text-sky-300 outline-none cursor-not-allowed select-none" />
             </div>
           </div>
           <div class="space-y-2.5 text-sm">
             <div>
               <label class="block text-[11px] text-slate-300 mb-1">Renter Name *</label>
-              <input type="text" data-prof-field="renterName" value="${esc(p.renterName)}" class="w-full h-9 rounded-lg border border-white/20 bg-slate-900/80 px-3 text-white outline-none focus:border-[#007BFF]" />
+              <input type="text" data-prof-field="renterName" data-testid="profile-renter-name-input" value="${esc(isVacantProfile ? "" : p.renterName)}" placeholder="${isVacantProfile ? "Vacant — add renter from Add Renter section" : ""}" ${lockedAttr} class="w-full h-9 rounded-lg border border-white/20 bg-slate-900/80 px-3 text-white outline-none focus:border-[#007BFF] ${lockedFieldCls}" />
               ${
-                (flat.shiftText || flat.shiftedFromFlatName) && p.renterStatus !== "Vacant" && p.renterStatus !== "Left"
-                  ? `<div data-testid="profile-shifted-from-tag" class="kh-shifted-from-tag mt-1.5 inline-flex items-center gap-1.5 rounded-lg border border-sky-400/35 bg-sky-500/15 px-2.5 py-1 text-[11px] font-semibold text-sky-200">${iconHtml("arrow-right-left", "h-3 w-3 shrink-0")}<span>${esc(flat.shiftText || `Shifted from ${flat.shiftedFromFlatName} -> Present: ${formatShiftFlatLabel(prop?.name || "", flat.flatName || "")}`)}</span></div>`
+                !isVacantProfile && (flat.shiftText || flat.shiftedFromFlatName) && effectiveStatusVal !== "Left"
+                  ? `<div data-testid="profile-shifted-from-tag" class="kh-shifted-from-tag mt-1.5 inline-flex items-center gap-1.5 rounded-lg border border-sky-400/35 bg-sky-500/15 px-2.5 py-1 text-[11px] font-semibold text-sky-200">${iconHtml("arrow-right-left", "h-3 w-3 shrink-0")}<span>${esc(flat.shiftText || `Shifted from ${flat.shiftedFromFlatName} -> Present: ${formatShiftFlatLabel(property?.name || "", flat.flatName || "")}`)}</span></div>`
                   : ""
               }
             </div>
             <div>
               <label class="block text-[11px] text-slate-300 mb-1">Aadhaar Card Number (12 Digits: XXXX-XXXX-XXXX)</label>
-              <input type="text" inputmode="numeric" maxlength="14" autocomplete="off" data-prof-field="aadhaarNumber" data-testid="profile-aadhaar-input" value="${esc(formatAadhaarNumber(p.aadhaarNumber))}" placeholder="XXXX-XXXX-XXXX" class="w-full h-9 rounded-lg border border-white/20 bg-slate-900/80 px-3 font-mono text-white outline-none focus:border-[#007BFF]" />
+              <input type="text" inputmode="numeric" maxlength="14" autocomplete="off" data-prof-field="aadhaarNumber" data-testid="profile-aadhaar-input" value="${esc(isVacantProfile ? "" : formatAadhaarNumber(p.aadhaarNumber))}" placeholder="XXXX-XXXX-XXXX" ${lockedAttr} class="w-full h-9 rounded-lg border border-white/20 bg-slate-900/80 px-3 font-mono text-white outline-none focus:border-[#007BFF] ${lockedFieldCls}" />
             </div>
             <div class="grid grid-cols-2 gap-2.5">
               <div>
                 <label class="block text-[11px] text-slate-300 mb-1">Mobile Number (+91)</label>
-                <input type="tel" inputmode="numeric" maxlength="18" autocomplete="tel" data-kh-phone-input="true" data-prof-field="mobileNumber" data-testid="profile-mobile-input" value="${esc(formatIndianPhoneDisplay(p.mobileNumber))}" placeholder="+91 9876543210" class="w-full h-9 rounded-lg border border-white/20 bg-slate-900/80 px-3 font-mono text-xs text-white outline-none focus:border-[#007BFF]" />
+                <input type="tel" inputmode="numeric" maxlength="18" autocomplete="tel" data-kh-phone-input="true" data-prof-field="mobileNumber" data-testid="profile-mobile-input" value="${esc(isVacantProfile ? "" : formatIndianPhoneDisplay(p.mobileNumber))}" placeholder="+91 9876543210" ${lockedAttr} class="w-full h-9 rounded-lg border border-white/20 bg-slate-900/80 px-3 font-mono text-xs text-white outline-none focus:border-[#007BFF] ${lockedFieldCls}" />
               </div>
               <div>
                 <label class="block text-[11px] text-slate-300 mb-1">Alternative Mobile</label>
-                <input type="tel" inputmode="numeric" maxlength="18" autocomplete="tel" data-kh-phone-input="true" data-prof-field="altMobileNumber" data-testid="profile-alt-mobile-input" value="${esc(formatIndianPhoneDisplay(p.altMobileNumber))}" placeholder="+91 9876543210" class="w-full h-9 rounded-lg border border-white/20 bg-slate-900/80 px-3 font-mono text-xs text-white outline-none focus:border-[#007BFF]" />
+                <input type="tel" inputmode="numeric" maxlength="18" autocomplete="tel" data-kh-phone-input="true" data-prof-field="altMobileNumber" data-testid="profile-alt-mobile-input" value="${esc(isVacantProfile ? "" : formatIndianPhoneDisplay(p.altMobileNumber))}" placeholder="+91 9876543210" ${lockedAttr} class="w-full h-9 rounded-lg border border-white/20 bg-slate-900/80 px-3 font-mono text-xs text-white outline-none focus:border-[#007BFF] ${lockedFieldCls}" />
               </div>
             </div>
             <div>
               <label class="block text-[11px] text-slate-300 mb-1">Address</label>
-              <textarea rows="2" data-prof-field="address" class="w-full rounded-lg border border-white/20 bg-slate-900/80 px-3 py-1.5 text-xs text-white outline-none focus:border-[#007BFF]">${esc(p.address)}</textarea>
+              <textarea rows="2" data-prof-field="address" data-testid="profile-address-input" ${lockedAttr} class="w-full rounded-lg border border-white/20 bg-slate-900/80 px-3 py-1.5 text-xs text-white outline-none focus:border-[#007BFF] ${lockedFieldCls}">${esc(isVacantProfile ? "" : p.address)}</textarea>
             </div>
             <div>
               <label class="block text-[11px] text-slate-300 mb-1">Rent Payment Mode</label>
               <div class="grid grid-cols-2 gap-2">
                 ${["Advance", "Rent in Arrears"]
                   .map(
-                    (m) => `<button type="button" data-prof-mode="${m}" class="h-9 rounded-lg text-xs font-bold border transition cursor-pointer ${p.rentPaymentMode === m ? "border-[#007BFF] bg-[#007BFF]/30 text-white" : "border-white/15 bg-white/5 text-slate-300 hover:bg-white/10"}">${m}</button>`
+                    (m) => `<button type="button" data-prof-mode="${m}" ${lockedAttr} class="h-9 rounded-lg text-xs font-bold border transition ${
+                      isVacantProfile
+                        ? "border-white/15 bg-white/5 text-slate-400 opacity-55 cursor-not-allowed"
+                        : p.rentPaymentMode === m
+                        ? "border-[#007BFF] bg-[#007BFF]/30 text-white cursor-pointer"
+                        : "border-white/15 bg-white/5 text-slate-300 hover:bg-white/10 cursor-pointer"
+                    }">${m}</button>`
                   )
                   .join("")}
               </div>
@@ -1588,35 +1604,42 @@ function renderTabProfile(property, flat) {
             <div>
               <label class="block text-[11px] text-slate-300 mb-1">Total Family Member (Click (+) to add member details)</label>
               <div class="flex items-center gap-2">
-                <input type="number" min="0" data-prof-field="totalFamilyMembers" value="${p.totalFamilyMembers === "" ? "" : p.totalFamilyMembers}" placeholder="0" class="w-full h-9 rounded-lg border border-white/20 bg-slate-900/80 px-3 font-mono text-white" />
-                <button type="button" data-action="open-family-modal" class="h-9 w-9 shrink-0 rounded-lg bg-[#007BFF] hover:bg-blue-500 text-white flex items-center justify-center cursor-pointer transition">${iconHtml("plus", "h-4 w-4")}</button>
+                <input type="number" min="0" data-prof-field="totalFamilyMembers" data-testid="profile-family-count-input" value="${isVacantProfile || p.totalFamilyMembers === "" ? "" : p.totalFamilyMembers}" placeholder="0" ${lockedAttr} class="w-full h-9 rounded-lg border border-white/20 bg-slate-900/80 px-3 font-mono text-white ${lockedFieldCls}" />
+                <button type="button" data-action="open-family-modal" data-testid="open-family-modal-btn" aria-label="Add family member details" ${lockedAttr} class="h-9 w-9 shrink-0 rounded-lg bg-[#007BFF] hover:bg-blue-500 disabled:opacity-45 disabled:cursor-not-allowed text-white flex items-center justify-center cursor-pointer transition">${iconHtml("plus", "h-4 w-4")}</button>
               </div>
-              ${p.familyMembers.length > 0 ? `<p class="mt-1 text-[11px] text-sky-300">${p.familyMembers.length} member profile(s) recorded</p>` : ""}
+              ${!isVacantProfile && p.familyMembers.length > 0 ? `<p class="mt-1 text-[11px] text-sky-300">${p.familyMembers.length} member profile(s) recorded</p>` : ""}
             </div>
             <div class="grid grid-cols-3 gap-2">
               <div>
                 <label class="block text-[11px] text-slate-300 mb-1">Renter Status</label>
-                <select data-prof-field="renterStatus" class="w-full h-9 rounded-lg border border-white/20 bg-slate-900/80 px-2 text-xs text-white">
-                  <option value="Vacant" ${p.renterStatus === "Vacant" ? "selected" : ""}>Vacant</option>
-                  <option value="Active" ${p.renterStatus === "Active" ? "selected" : ""}>Active</option>
-                  <option value="Left" ${p.renterStatus === "Left" ? "selected" : ""}>Left</option>
+                <select data-prof-field="renterStatus" data-testid="profile-renter-status-select" aria-label="Renter Status" ${profileAccess.statusLocked ? 'disabled aria-disabled="true"' : ""} class="w-full h-9 rounded-lg border border-white/20 bg-slate-900/80 px-2 text-xs text-white ${profileAccess.statusLocked ? "opacity-75 cursor-not-allowed" : "cursor-pointer"}">
+                  ${profileAccess.statusOptions
+                    .map(
+                      (st) => `<option value="${esc(st)}" ${effectiveStatusVal === st ? "selected" : ""}>${esc(st)}</option>`
+                    )
+                    .join("")}
                 </select>
               </div>
               <div>
                 <label class="block text-[11px] text-slate-300 mb-1">Join Date</label>
-                <input type="date" data-prof-field="joinDate" value="${esc(p.joinDate)}" class="w-full h-9 rounded-lg border border-white/20 bg-slate-900/80 px-2 font-mono text-[11px] text-white" />
-                ${p.joinDate ? `<div class="mt-0.5 text-[10px] font-mono text-slate-400" data-testid="profile-join-date-formatted">${esc(formatDisplayDateDDMMYYYY(p.joinDate))}</div>` : ""}
+                <input type="date" data-prof-field="joinDate" data-testid="profile-join-date-input" value="${esc(isVacantProfile ? "" : p.joinDate)}" ${lockedAttr} class="w-full h-9 rounded-lg border border-white/20 bg-slate-900/80 px-2 font-mono text-[11px] text-white ${lockedFieldCls}" />
+                ${!isVacantProfile && p.joinDate ? `<div class="mt-0.5 text-[10px] font-mono text-slate-400" data-testid="profile-join-date-formatted">${esc(formatDisplayDateDDMMYYYY(p.joinDate))}</div>` : ""}
               </div>
               <div>
                 <label class="block text-[11px] text-slate-300 mb-1">End Date</label>
-                <input type="date" data-prof-field="endDate" value="${esc(p.endDate)}" class="w-full h-9 rounded-lg border border-white/20 bg-slate-900/80 px-2 font-mono text-[11px] text-white" />
-                ${p.endDate ? `<div class="mt-0.5 text-[10px] font-mono text-slate-400" data-testid="profile-end-date-formatted">${esc(formatDisplayDateDDMMYYYY(p.endDate))}</div>` : ""}
+                <input type="date" data-prof-field="endDate" data-testid="profile-end-date-input" value="${esc(isVacantProfile ? "" : p.endDate)}" ${lockedAttr} class="w-full h-9 rounded-lg border border-white/20 bg-slate-900/80 px-2 font-mono text-[11px] text-white ${lockedFieldCls}" />
+                ${!isVacantProfile && p.endDate ? `<div class="mt-0.5 text-[10px] font-mono text-slate-400" data-testid="profile-end-date-formatted">${esc(formatDisplayDateDDMMYYYY(p.endDate))}</div>` : ""}
               </div>
             </div>
             <div class="pt-2 flex flex-wrap gap-2">
-              <button type="button" data-action="save-renter-profile" data-testid="save-renter-record-btn" ${state.profileSaving ? "disabled" : ""} class="flex-1 h-10 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 disabled:cursor-not-allowed text-xs font-bold text-white flex items-center justify-center gap-1.5 cursor-pointer transition">${state.profileSaving ? iconHtml("loader-2", "h-4 w-4 animate-spin") : iconHtml("save", "h-4 w-4")}<span>${state.profileSaving ? "Saving..." : "Save Renter Record"}</span></button>
-              <button type="button" data-action="open-shift-modal" data-testid="open-shift-modal-btn" class="h-10 rounded-xl border border-amber-400/40 bg-amber-500/20 hover:bg-amber-500/30 px-3 text-xs font-bold text-amber-200 flex items-center gap-1.5 cursor-pointer transition">${iconHtml("arrow-right-left", "h-3.5 w-3.5")}<span>Shift to another flat</span></button>
+              <button type="button" data-action="save-renter-profile" data-testid="save-renter-record-btn" ${isVacantProfile ? 'disabled aria-disabled="true"' : state.profileSaving ? "disabled" : ""} class="flex-1 h-10 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 disabled:cursor-not-allowed text-xs font-bold text-white flex items-center justify-center gap-1.5 cursor-pointer transition">${state.profileSaving ? iconHtml("loader-2", "h-4 w-4 animate-spin") : iconHtml("save", "h-4 w-4")}<span>${state.profileSaving ? "Saving..." : "Save Renter Record"}</span></button>
+              <button type="button" data-action="open-shift-modal" data-testid="open-shift-modal-btn" ${lockedAttr} class="h-10 rounded-xl border border-amber-400/40 bg-amber-500/20 hover:bg-amber-500/30 disabled:opacity-45 disabled:cursor-not-allowed px-3 text-xs font-bold text-amber-200 flex items-center gap-1.5 cursor-pointer transition">${iconHtml("arrow-right-left", "h-3.5 w-3.5")}<span>Shift to another flat</span></button>
             </div>
+            ${
+              isVacantProfile
+                ? `<div data-testid="profile-vacant-lock-notice" class="rounded-xl border border-amber-400/35 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-200 leading-relaxed">This flat is currently <span class="font-bold">Vacant</span>. Renter fields and status are locked here — add a new renter from the dedicated <span class="font-semibold">Add Renter</span> section.</div>`
+                : ""
+            }
           </div>
         </div>
         <div class="rounded-2xl border border-white/20 bg-slate-950/65 backdrop-blur-xl p-5 space-y-3.5">

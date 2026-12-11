@@ -611,7 +611,7 @@ function buildBillFormData({ bill, flat = null, files = {}, isEdit = false, chan
   appendFormField(fd, "totalAmountPaid", Number(bill.totalAmountPaid) || 0);
   appendFormField(fd, "closingBalance", Number(bill.closingBalance) || 0);
   appendFormField(fd, "status", sanitizeBillScalarForSheet(bill.status || "Due"));
-  appendFormField(fd, "paymentMode", sanitizeBillScalarForSheet(bill.paymentMode || "UPI"));
+  appendFormField(fd, "paymentMode", sanitizeBillScalarForSheet(bill.paymentMode || ""));
   appendFormField(fd, "paymentDate", sanitizeBillScalarForSheet(bill.paymentDate || ""));
   appendFormField(fd, "notes", sanitizeBillScalarForSheet(bill.notes || ""));
   appendFormField(fd, "upiId", sanitizeBillScalarForSheet(bill.upiId || ""));
@@ -687,7 +687,7 @@ function extractBillSheetColumnsMap(bill) {
     Amount_Paid: Number(b.totalAmountPaid) || 0,
     Closing_Balance: Number(b.closingBalance) || 0,
     Status: sanitizeBillScalarForSheet(b.status || "Due"),
-    Payment_Mode: sanitizeBillScalarForSheet(b.paymentMode || "UPI"),
+    Payment_Mode: sanitizeBillScalarForSheet(b.paymentMode || ""),
     Payment_Date: sanitizeBillScalarForSheet(b.paymentDate || ""),
     Payment_Proof_URL: safeRemoteUrl(b.paymentProofUrl),
     Payment_Proof_Drive_Link: safeRemoteUrl(b.paymentProofDriveLink || b.paymentProofUrl),

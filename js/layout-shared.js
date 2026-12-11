@@ -142,9 +142,10 @@ function startButtonLoading(btn, customLabel) {
       } catch {}
     }
     for (const el of targets) {
+      const lockedByState = el.getAttribute("aria-disabled") === "true";
       el.removeAttribute("data-kh-loading");
       el.removeAttribute("aria-busy");
-      if ("disabled" in el) el.disabled = entry ? entry.origDisabled : false;
+      if ("disabled" in el) el.disabled = lockedByState ? true : entry ? entry.origDisabled : false;
       if (entry && entry.origHtml) {
         el.innerHTML = entry.origHtml;
       }
@@ -597,7 +598,7 @@ function renderGlobalSearchProfileModal() {
                                 <span class="text-slate-300">•</span>
                                 <span>Total Billed: <strong>₹${formatINR(b.grandTotalBilled || 0)}</strong></span>
                                 <span class="text-slate-300">•</span>
-                                <span class="text-emerald-700">Paid: <strong>₹${formatINR(b.totalAmountPaid || 0)}</strong> (${esc(b.paymentMode || "UPI")})</span>
+                                <span class="text-emerald-700">Paid: <strong>₹${formatINR(b.totalAmountPaid || 0)}</strong>${b.paymentMode ? ` (${esc(b.paymentMode)})` : ""}</span>
                               </div>
                               <div class="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] font-mono text-slate-500">
                                 <span>${esc(formatUtilitySummaryLine("Elec", b.electricity))}</span>
@@ -708,8 +709,8 @@ function buildReceiptWhatsAppItems(b) {
     {
       key: "amountPaid",
       label: "Amount Paid & Mode",
-      preview: `₹${formatINR(b.totalAmountPaid)} (${b.paymentMode || "UPI"})`,
-      line: `Paid: ₹${formatINR(b.totalAmountPaid)} (${b.paymentMode || "UPI"})`,
+      preview: `₹${formatINR(b.totalAmountPaid)}${b.paymentMode ? ` (${b.paymentMode})` : ""}`,
+      line: `Paid: ₹${formatINR(b.totalAmountPaid)}${b.paymentMode ? ` (${b.paymentMode})` : ""}`,
     },
     {
       key: "closingBalance",
@@ -1121,7 +1122,7 @@ function renderReceiptModal() {
           </div>
           <div class="sm:col-span-2 min-w-0">
             <div class="text-[11px] font-medium text-slate-500">Payment Mode</div>
-            <div class="font-semibold text-sm truncate mt-0.5 text-slate-900">${esc(bill.paymentMode || "UPI")}</div>
+            <div class="font-semibold text-sm truncate mt-0.5 text-slate-900">${esc(bill.paymentMode || "—")}</div>
           </div>
           <div class="sm:col-span-3 min-w-0 sm:text-right">
             <div class="text-[11px] font-medium text-slate-500">Account Status</div>
@@ -1194,7 +1195,7 @@ function renderReceiptModal() {
                   <span class="font-mono tabular-nums text-slate-900" data-testid="receipt-grand-total">₹${formatINR(bill.grandTotalBilled)}</span>
                 </div>
                 <div class="flex items-baseline justify-between text-sm font-semibold">
-                  <span class="text-slate-700">Amount Paid (${esc(bill.paymentMode || "UPI")})</span>
+                  <span class="text-slate-700">Amount Paid${bill.paymentMode ? ` (${esc(bill.paymentMode)})` : ""}</span>
                   <span class="font-mono tabular-nums text-emerald-700">₹${formatINR(bill.totalAmountPaid)}</span>
                 </div>
                 <div class="rounded-xl px-3.5 py-2.5 flex items-center justify-between text-sm font-bold border ${bill.closingBalance > 0 ? "bg-rose-50 border-rose-200 text-rose-800" : bill.closingBalance < 0 ? "bg-sky-50 border-sky-200 text-sky-800" : "bg-emerald-50 border-emerald-200 text-emerald-800"}">
