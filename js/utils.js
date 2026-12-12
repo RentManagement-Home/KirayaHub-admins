@@ -7057,3 +7057,251 @@ function restoreNestedScrollPositions(rootEl, snapshot) {
   }
 }
 
+function buildStandaloneReceiptHtml(rawBill, qrUrl = "") {
+  const b = typeof getImmutableReceiptData === "function" ? getImmutableReceiptData(rawBill) : rawBill || {};
+  const payable = b.closingBalance > 0 ? b.closingBalance : b.grandTotalBilled;
+  const receiptRef = String(b.id || "REC")
+    .replace(/[^a-zA-Z0-9]/g, "")
+    .slice(-8)
+    .toUpperCase();
+  const statusText =
+    b.closingBalance > 0
+      ? `Pending Due · ₹${formatINR(b.closingBalance)}`
+      : b.closingBalance < 0
+      ? `Advance Credit · ₹${formatINR(Math.abs(b.closingBalance))}`
+      : "Paid in Full (₹0 Due)";
+  const statusShort =
+    b.closingBalance > 0 ? "Balance Due" : b.closingBalance < 0 ? "Advance Paid" : "Paid in Full";
+  const statusColor = b.closingBalance > 0 ? "#b91c1c" : b.closingBalance < 0 ? "#0369a1" : "#15803d";
+  const statusBg = b.closingBalance > 0 ? "#fef2f2" : b.closingBalance < 0 ? "#f0f9ff" : "#f0fdf4";
+  const issuedDate = b.billingDate
+    ? formatDisplayDateDDMMYYYY(b.billingDate)
+    : b.createdAtMs
+    ? formatDisplayDateDDMMYYYY(Number(b.createdAtMs))
+    : "—";
+  const fmtMeter = (m) => {
+    const prev = Number(m?.prevReading) || 0;
+    const curr = Number(m?.currentReading) || 0;
+    const units = Number(m?.units) || 0;
+    const rate = Number(m?.ratePerUnit) || 0;
+    const add = Number(m?.additionalCharge) || 0;
+    const readingPart = prev > 0 || curr > 0 ? `${prev} → ${curr}` : "—";
+    const unitPart = `${units} u × ₹${formatINR(rate)}`;
+    return add > 0 ? `${readingPart} · ${unitPart} + ₹${formatINR(add)}` : `${readingPart} · ${unitPart}`;
+  };
+  const safeQr =
+    typeof qrUrl === "string" && (/^data:image\/[a-z0-9.+-]+;base64,/i.test(qrUrl.trim()) || /^https?:\/\//i.test(qrUrl.trim()))
+      ? qrUrl.trim()
+      : "";
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Rent Receipt - ${esc(b.flatName || "Flat")} ${esc(b.billingMonth || "")}</title>
+<style>
+  @page { size: auto; margin: 10mm; }
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+  html, body { margin: 0; padding: 0; background: #f1f5f9; color: #0f172a; font-family: "DM Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  body { padding: 24px; }
+  .sheet { max-width: 760px; margin: 0 auto; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 16px; overflow: hidden; page-break-inside: avoid; break-inside: avoid; }
+  .head { background: #0f172a; color: #ffffff; padding: 20px 24px; display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+  .brand { font-size: 20px; font-weight: 800; line-height: 1.15; }
+  .sub { color: #cbd5e1; font-size: 12px; margin-top: 4px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .strip { background: #f8fafc; border-bottom: 1px solid #e2e8f0; padding: 14px 24px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; font-size: 12px; }
+  .lbl { color: #64748b; font-size: 11px; }
+  .val { font-weight: 700; margin-top: 2px; font-size: 13px; color: #0f172a; }
+  .grid { display: grid; grid-template-columns: 7fr 5fr; }
+  .left { padding: 22px 24px; display: flex; flex-direction: column; justify-content: space-between; gap: 16px; }
+  .right { padding: 22px 24px; border-left: 1px solid #e2e8f0; background: #f8fafc; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 12px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; color: #64748b; font-size: 11px; padding-bottom: 8px; border-bottom: 1px solid #cbd5e1; }
+  td { padding: 8px 0; border-bottom: 1px solid #f1f5f9; vertical-align: top; }
+  .r { text-align: right; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 600; white-space: nowrap; }
+  .muted { font-size: 11px; color: #64748b; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; margin-top: 2px; }
+  .tot { margin-top: 12px; padding-top: 12px; border-top: 2px solid #cbd5e1; display: flex; flex-direction: column; gap: 8px; }
+  .row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 13px; }
+  .grand { font-size: 15px; font-weight: 800; }
+  .status { margin-top: 4px; padding: 10px 12px; border-radius: 10px; background: ${statusBg}; color: ${statusColor}; border: 1px solid ${statusColor}33; font-weight: 700; display: flex; justify-content: space-between; gap: 10px; font-size: 13px; }
+  .note { font-size: 12px; color: #334155; padding-top: 4px; }
+  .qr { display: inline-flex; align-items: center; justify-content: center; padding: 10px; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 12px; }
+  .qr img { display: block; width: 172px; height: 172px; object-fit: contain; }
+  .pay { font-size: 22px; font-weight: 800; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; margin-top: 2px; color: #0f172a; }
+  .meta { width: 100%; border-top: 1px solid #e2e8f0; padding-top: 12px; text-align: left; font-size: 12px; display: flex; flex-direction: column; gap: 6px; }
+  .disc { border-top: 1px solid #e2e8f0; padding: 12px 24px; text-align: center; font-size: 11px; color: #64748b; background: #ffffff; }
+  @media print {
+    html, body { background: #ffffff !important; padding: 0 !important; margin: 0 !important; }
+    .sheet { max-width: 100% !important; width: 100% !important; margin: 0 !important; border: 1px solid #cbd5e1 !important; border-radius: 10px !important; box-shadow: none !important; }
+  }
+</style>
+</head>
+<body>
+  <div class="sheet">
+    <div class="head">
+      <div>
+        <div class="brand">Monthly Rent Statement</div>
+        <div class="sub">Receipt #${esc(receiptRef)}</div>
+      </div>
+      <div style="text-align:right">
+        <div style="font-weight:700;font-size:15px">${esc(b.billingMonth || "—")}</div>
+        <div class="sub">Issued ${esc(issuedDate)}</div>
+      </div>
+    </div>
+    <div class="strip">
+      <div><div class="lbl">Tenant</div><div class="val">${esc(b.renterName || "—")}</div></div>
+      <div><div class="lbl">Property &amp; Unit</div><div class="val">${esc(b.propertyName || "—")} · ${esc(b.flatName || "—")}</div></div>
+      <div><div class="lbl">Payment Mode</div><div class="val">${esc(b.paymentMode || "—")}</div></div>
+      <div style="text-align:right"><div class="lbl">Account Status</div><div class="val" style="color:${statusColor}">${esc(statusShort)}</div></div>
+    </div>
+    <div class="grid">
+      <div class="left">
+        <table>
+          <tr><th>Description</th><th class="r">Amount (₹)</th></tr>
+          <tr><td><strong>Base Monthly Rent</strong></td><td class="r">₹${formatINR(b.baseRent)}</td></tr>
+          <tr><td><strong>Electricity</strong><div class="muted">${esc(fmtMeter(b.electricity))}</div></td><td class="r">₹${formatINR(b.electricity?.charge)}</td></tr>
+          <tr><td><strong>PNG Gas</strong><div class="muted">${esc(fmtMeter(b.pngGas))}</div></td><td class="r">₹${formatINR(b.pngGas?.charge)}</td></tr>
+          <tr><td><strong>Water</strong><div class="muted">${esc(fmtMeter(b.water))}</div></td><td class="r">₹${formatINR(b.water?.charge)}</td></tr>
+          ${b.netAdditional ? `<tr><td><strong>${esc(b.customChargeName || "Additional / Late Fee")}</strong></td><td class="r">${b.netAdditional >= 0 ? "+" : "-"}₹${formatINR(Math.abs(b.netAdditional))}</td></tr>` : ""}
+          ${b.carryForwardAmount ? `<tr><td><strong>Carry-Forward (${b.carryForwardType === "advance" ? "Advance" : "Pending Due"})</strong></td><td class="r">${b.carryForwardType === "advance" ? "-" : "+"}₹${formatINR(b.carryForwardAmount)}</td></tr>` : ""}
+        </table>
+        <div class="tot">
+          <div class="row grand"><span>Grand Total Billed</span><span class="r">₹${formatINR(b.grandTotalBilled)}</span></div>
+          <div class="row"><span>Amount Paid${b.paymentMode ? ` (${esc(b.paymentMode)})` : ""}</span><span class="r" style="color:#15803d">₹${formatINR(b.totalAmountPaid)}</span></div>
+          <div class="status"><span>Closing Balance</span><span style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace">${esc(statusText)}</span></div>
+          ${b.notes ? `<div class="note"><strong>Note:</strong> ${esc(b.notes)}</div>` : ""}
+        </div>
+      </div>
+      <div class="right">
+        <div>
+          <div style="font-size:12px;font-weight:700;color:#334155">Scan to Pay via UPI</div>
+          <div style="font-size:11px;color:#64748b;margin-top:2px">Works with GPay, PhonePe, Paytm &amp; BHIM</div>
+        </div>
+        ${safeQr ? `<div class="qr"><img src="${safeQr}" alt="UPI QR Code" /></div>` : ""}
+        <div>
+          <div class="lbl">${b.closingBalance > 0 ? "Amount Payable Now" : "Billed Statement Total"}</div>
+          <div class="pay">₹${formatINR(payable)}</div>
+        </div>
+        <div class="meta">
+          <div class="row"><span class="lbl">UPI ID</span><span style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-weight:600;color:#0369a1">${esc(b.upiId || "Not configured")}</span></div>
+          <div class="row"><span class="lbl">Payee Name</span><strong>${esc(b.upiDisplayName || b.propertyName || "—")}</strong></div>
+          <div class="row"><span class="lbl">Contact</span><span style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace">${esc(b.ownerPhone || "—")}</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="disc">This receipt is for personal use only and is not valid for government or official purposes.</div>
+  </div>
+</body>
+</html>`;
+}
+
+function buildReceiptPdfFileName(rawBill) {
+  const b = typeof getImmutableReceiptData === "function" ? getImmutableReceiptData(rawBill) : rawBill || {};
+  const safeFlat = String(b.flatName || "Flat").replace(/[^a-zA-Z0-9_-]+/g, "_").replace(/^_+|_+$/g, "") || "Flat";
+  const safeMonth =
+    String(b.billingMonthKey || b.billingMonth || "Receipt")
+      .replace(/[^a-zA-Z0-9_-]+/g, "_")
+      .replace(/^_+|_+$/g, "") || "Receipt";
+  return `Rent_Receipt_${safeFlat}_${safeMonth}.pdf`;
+}
+
+function decodeBase64ToUint8Array(base64Str) {
+  const clean = String(base64Str || "").replace(/^data:[^;]+;base64,/i, "").trim();
+  if (!clean) return new Uint8Array(0);
+  if (typeof atob === "function") {
+    const bin = atob(clean);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i += 1) {
+      out[i] = bin.charCodeAt(i) & 0xff;
+    }
+    return out;
+  }
+  if (typeof Buffer !== "undefined") {
+    return new Uint8Array(Buffer.from(clean, "base64"));
+  }
+  return new Uint8Array(0);
+}
+
+function buildSinglePagePdfFromJpeg(jpegBytes, imgWidthPx, imgHeightPx, opts = {}) {
+  const bytes = jpegBytes instanceof Uint8Array ? jpegBytes : new Uint8Array(jpegBytes || []);
+  const wPx = Math.max(1, Math.round(Number(imgWidthPx) || 1));
+  const hPx = Math.max(1, Math.round(Number(imgHeightPx) || 1));
+  const pageW = Number(opts.pageWidthPt) > 0 ? Number(opts.pageWidthPt) : 595.28;
+  const pageH = Number(opts.pageHeightPt) > 0 ? Number(opts.pageHeightPt) : 841.89;
+  const margin = Number(opts.marginPt) >= 0 ? Number(opts.marginPt) : 24;
+
+  const availW = Math.max(10, pageW - margin * 2);
+  const availH = Math.max(10, pageH - margin * 2);
+  const scale = Math.min(availW / wPx, availH / hPx);
+  const drawW = wPx * scale;
+  const drawH = hPx * scale;
+  const drawX = (pageW - drawW) / 2;
+  const drawY = pageH - margin - drawH;
+
+  const encAscii = (str) => {
+    const arr = new Uint8Array(str.length);
+    for (let i = 0; i < str.length; i += 1) {
+      arr[i] = str.charCodeAt(i) & 0xff;
+    }
+    return arr;
+  };
+
+  const parts = [];
+  let offset = 0;
+  const pushBytes = (chunk) => {
+    parts.push(chunk);
+    offset += chunk.length;
+  };
+  const pushText = (txt) => pushBytes(encAscii(txt));
+
+  // PDF 1.4 header + binary marker comment
+  pushBytes(new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x34, 0x0a, 0x25, 0xe2, 0xe3, 0xcf, 0xd3, 0x0a]));
+
+  const objOffsets = [0]; // index 0 unused; objects 1..5
+
+  // 1: Catalog
+  objOffsets.push(offset);
+  pushText("1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");
+
+  // 2: Pages
+  objOffsets.push(offset);
+  pushText("2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n");
+
+  // 3: Page
+  objOffsets.push(offset);
+  pushText(
+    `3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageW.toFixed(2)} ${pageH.toFixed(2)}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>\nendobj\n`
+  );
+
+  // 4: Image XObject (DCTDecode / JPEG)
+  objOffsets.push(offset);
+  pushText(
+    `4 0 obj\n<< /Type /XObject /Subtype /Image /Width ${wPx} /Height ${hPx} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${bytes.length} >>\nstream\n`
+  );
+  pushBytes(bytes);
+  pushText("\nendstream\nendobj\n");
+
+  // 5: Page Content Stream
+  const contentStream = `q\n${drawW.toFixed(2)} 0 0 ${drawH.toFixed(2)} ${drawX.toFixed(2)} ${drawY.toFixed(2)} cm\n/Im0 Do\nQ\n`;
+  objOffsets.push(offset);
+  pushText(`5 0 obj\n<< /Length ${contentStream.length} >>\nstream\n${contentStream}endstream\nendobj\n`);
+
+  // Cross-reference table
+  const xrefOffset = offset;
+  pushText("xref\n0 6\n0000000000 65535 f \n");
+  for (let i = 1; i <= 5; i += 1) {
+    const padded = String(objOffsets[i]).padStart(10, "0");
+    pushText(`${padded} 00000 n \n`);
+  }
+  pushText(`trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF\n`);
+
+  const finalBytes = new Uint8Array(offset);
+  let cursor = 0;
+  for (let i = 0; i < parts.length; i += 1) {
+    finalBytes.set(parts[i], cursor);
+    cursor += parts[i].length;
+  }
+  return finalBytes;
+}
+
+
+

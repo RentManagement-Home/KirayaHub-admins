@@ -1144,7 +1144,7 @@ function renderReceiptModal() {
           </div>
         </div>
 
-        <div class="max-h-[68vh] overflow-y-auto">
+        <div class="kh-receipt-scroll-body max-h-[68vh] overflow-y-auto">
           <div class="grid grid-cols-1 md:grid-cols-12">
             <div class="md:col-span-7 p-6 flex flex-col justify-between gap-5">
               <div>
@@ -1269,8 +1269,8 @@ function renderReceiptModal() {
           <button type="button" data-action="close-receipt" class="rounded-lg border border-slate-300 bg-white hover:bg-slate-100 px-4 py-2 text-xs font-semibold text-slate-800 transition cursor-pointer whitespace-nowrap shrink-0">Close</button>
           <div class="flex flex-wrap items-center gap-2">
             <button type="button" data-action="receipt-whatsapp" data-testid="receipt-whatsapp-btn" class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 px-4 py-2 text-xs font-semibold text-white transition cursor-pointer whitespace-nowrap shrink-0">${iconHtml("share-2", "h-3.5 w-3.5")}<span>WhatsApp</span></button>
-            <button type="button" data-action="receipt-download" class="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 px-4 py-2 text-xs font-semibold text-white transition cursor-pointer whitespace-nowrap shrink-0">${iconHtml("download", "h-3.5 w-3.5")}<span>Download</span></button>
-            <button type="button" data-action="receipt-print" class="kh-receipt-btn-primary inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0">${iconHtml("printer", "h-3.5 w-3.5")}<span>Print / Save</span></button>
+            <button type="button" data-action="receipt-download" data-testid="receipt-download-btn" class="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 px-4 py-2 text-xs font-semibold text-white transition cursor-pointer whitespace-nowrap shrink-0">${iconHtml("download", "h-3.5 w-3.5")}<span>Download</span></button>
+            <button type="button" data-action="receipt-print" data-testid="receipt-print-btn" class="kh-receipt-btn-primary inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0">${iconHtml("printer", "h-3.5 w-3.5")}<span>Print / Save</span></button>
           </div>
         </div>
         ${
@@ -1353,6 +1353,21 @@ async function openReceiptModal(rawBill) {
   state.receiptWhatsAppMenuOpen = false;
   state.receiptWhatsAppSelected = {};
   renderApp();
+  const url = await ensureReceiptQrDataUrl(bill);
+  if (url && state.receiptBill && state.receiptBill.id === bill.id) {
+    state.receiptQrUrl = url;
+    const box = document.getElementById("kh-receipt-qr-box");
+    if (box) {
+      box.innerHTML = `<img src="${url}" alt="UPI QR Code" class="h-44 w-44 object-contain" data-testid="receipt-qr-img" />`;
+    }
+  }
+}
+
+async function ensureReceiptQrDataUrl(rawBill) {
+  const bill = getImmutableReceiptData(rawBill);
+  if (state.receiptBill && state.receiptBill.id === bill.id && state.receiptQrUrl) {
+    return state.receiptQrUrl;
+  }
   const payable = bill.closingBalance > 0 ? bill.closingBalance : bill.grandTotalBilled;
   const uri = buildUpiPaymentUri({
     upiId: bill.upiId || "",
@@ -1360,22 +1375,564 @@ async function openReceiptModal(rawBill) {
     amount: payable,
     note: `${bill.flatName} ${bill.billingMonth} Rent`,
   });
-  const qrLib = QRCode && typeof QRCode.toDataURL === "function" ? QRCode : window.QRCode;
-  if (qrLib && typeof qrLib.toDataURL === "function") {
+  const qrLib = typeof QRCode !== "undefined" && QRCode && typeof QRCode.toDataURL === "function"
+    ? QRCode
+    : window.QRCode;
+  if (!qrLib || typeof qrLib.toDataURL !== "function") return "";
+  try {
+    const url = await qrLib.toDataURL(uri, {
+      width: 240,
+      margin: 2,
+      color: { dark: "#0f172a", light: "#ffffff" },
+    });
+    if (url && state.receiptBill && state.receiptBill.id === bill.id) {
+      state.receiptQrUrl = url;
+    }
+    return url || "";
+  } catch {
+    return "";
+  }
+}
+
+function downloadReceiptHtmlFile(rawBill, qrUrl = "") {
+  const b = getImmutableReceiptData(rawBill);
+  const html = buildStandaloneReceiptHtml(b, qrUrl || state.receiptQrUrl || "");
+  const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const safeFlat = String(b.flatName || "Flat").replace(/[^a-zA-Z0-9_-]+/g, "_");
+  const safeMonth = String(b.billingMonthKey || b.billingMonth || "Receipt").replace(/[^a-zA-Z0-9_-]+/g, "_");
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `Rent_Receipt_${safeFlat}_${safeMonth}.html`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+
+async function renderReceiptPdfCanvas(rawBill, qrUrl = "") {
+  const b = getImmutableReceiptData(rawBill);
+  const payable = b.closingBalance > 0 ? b.closingBalance : b.grandTotalBilled;
+  const receiptRef = String(b.id || "REC")
+    .replace(/[^a-zA-Z0-9]/g, "")
+    .slice(-8)
+    .toUpperCase();
+  const statusText =
+    b.closingBalance > 0
+      ? `Pending Due · ₹${formatINR(b.closingBalance)}`
+      : b.closingBalance < 0
+      ? `Advance Credit · ₹${formatINR(Math.abs(b.closingBalance))}`
+      : "Paid in Full (₹0 Due)";
+  const statusShort =
+    b.closingBalance > 0 ? "Balance Due" : b.closingBalance < 0 ? "Advance Paid" : "Paid in Full";
+  const statusColor = b.closingBalance > 0 ? "#b91c1c" : b.closingBalance < 0 ? "#0369a1" : "#15803d";
+  const statusBg = b.closingBalance > 0 ? "#fef2f2" : b.closingBalance < 0 ? "#f0f9ff" : "#f0fdf4";
+  const statusBorder = b.closingBalance > 0 ? "#fecaca" : b.closingBalance < 0 ? "#bae6fd" : "#bbf7d0";
+  const issuedDate = b.billingDate
+    ? formatDisplayDateDDMMYYYY(b.billingDate)
+    : b.createdAtMs
+    ? formatDisplayDateDDMMYYYY(Number(b.createdAtMs))
+    : "—";
+
+  const fmtMeter = (m) => {
+    const prev = Number(m?.prevReading) || 0;
+    const curr = Number(m?.currentReading) || 0;
+    const units = Number(m?.units) || 0;
+    const rate = Number(m?.ratePerUnit) || 0;
+    const add = Number(m?.additionalCharge) || 0;
+    const readingPart = prev > 0 || curr > 0 ? `${prev} → ${curr}` : "—";
+    const unitPart = `${units} u × ₹${formatINR(rate)}`;
+    return add > 0 ? `${readingPart} · ${unitPart} + ₹${formatINR(add)}` : `${readingPart} · ${unitPart}`;
+  };
+
+  const qrImg = qrUrl ? await loadImageFromDataUrl(qrUrl) : null;
+
+  const W = 820;
+  const SCALE = 2;
+  const LEFT_W = 492;
+  const RIGHT_W = W - LEFT_W;
+  const PAD = 26;
+
+  const measureCanvas = document.createElement("canvas");
+  const mctx = measureCanvas.getContext("2d");
+
+  const chargeRows = [
+    { title: "Base Monthly Rent", sub: "", amount: `₹${formatINR(b.baseRent)}`, color: "#0f172a" },
+    { title: "Electricity", sub: fmtMeter(b.electricity), amount: `₹${formatINR(b.electricity?.charge)}`, color: "#0f172a" },
+    { title: "PNG Gas", sub: fmtMeter(b.pngGas), amount: `₹${formatINR(b.pngGas?.charge)}`, color: "#0f172a" },
+    { title: "Water", sub: fmtMeter(b.water), amount: `₹${formatINR(b.water?.charge)}`, color: "#0f172a" },
+  ];
+  if (b.netAdditional) {
+    chargeRows.push({
+      title: String(b.customChargeName || "Additional / Late Fee"),
+      sub: "",
+      amount: `${b.netAdditional >= 0 ? "+" : "-"}₹${formatINR(Math.abs(b.netAdditional))}`,
+      color: "#0f172a",
+    });
+  }
+  if (b.carryForwardAmount) {
+    chargeRows.push({
+      title: `Carry-Forward (${b.carryForwardType === "advance" ? "Advance" : "Pending Due"})`,
+      sub: "",
+      amount: `${b.carryForwardType === "advance" ? "-" : "+"}₹${formatINR(b.carryForwardAmount)}`,
+      color: b.carryForwardType === "advance" ? "#0369a1" : "#b91c1c",
+    });
+  }
+
+  mctx.font = "500 12px system-ui, -apple-system, sans-serif";
+  const noteLines = b.notes ? wrapCanvasLines(mctx, `Note: ${b.notes}`, LEFT_W - PAD * 2) : [];
+
+  const headerH = 82;
+  const stripH = 66;
+  const tableHeaderH = 28;
+  const rowsTotalH = chargeRows.reduce((sum, r) => sum + (r.sub ? 48 : 34), 0);
+  const totalsH = 118 + (noteLines.length ? 12 + noteLines.length * 17 : 0);
+  const leftBodyH = PAD + tableHeaderH + rowsTotalH + 18 + totalsH + PAD;
+  const rightBodyH = PAD + 44 + (qrImg ? 202 : 24) + 64 + 102 + PAD;
+  const bodyH = Math.max(leftBodyH, rightBodyH);
+  const disclaimerH = 42;
+  const H = headerH + stripH + bodyH + disclaimerH;
+
+  const canvas = document.createElement("canvas");
+  canvas.width = W * SCALE;
+  canvas.height = H * SCALE;
+  const ctx = canvas.getContext("2d");
+  ctx.scale(SCALE, SCALE);
+
+  // Pure white background
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, W, H);
+
+  // Outer subtle card border
+  ctx.strokeStyle = "#cbd5e1";
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(0.75, 0.75, W - 1.5, H - 1.5);
+
+  // 1. Header bar
+  ctx.fillStyle = "#0f172a";
+  ctx.fillRect(0, 0, W, headerH);
+
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "800 22px system-ui, -apple-system, sans-serif";
+  ctx.fillText("Monthly Rent Statement", PAD, 37);
+
+  ctx.fillStyle = "#cbd5e1";
+  ctx.font = "500 12px ui-monospace, SFMono-Regular, Menlo, monospace";
+  ctx.fillText(`Receipt #${receiptRef}`, PAD, 59);
+
+  ctx.textAlign = "right";
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "700 16px system-ui, -apple-system, sans-serif";
+  ctx.fillText(String(b.billingMonth || "—"), W - PAD, 37);
+
+  ctx.fillStyle = "#cbd5e1";
+  ctx.font = "500 12px ui-monospace, SFMono-Regular, Menlo, monospace";
+  ctx.fillText(`Issued ${issuedDate}`, W - PAD, 59);
+  ctx.textAlign = "left";
+
+  // 2. Summary Strip
+  const stripY = headerH;
+  ctx.fillStyle = "#f8fafc";
+  ctx.fillRect(1, stripY, W - 2, stripH);
+  ctx.strokeStyle = "#e2e8f0";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(0, stripY + stripH);
+  ctx.lineTo(W, stripY + stripH);
+  ctx.stroke();
+
+  const drawStripField = (x, label, value, opts = {}) => {
+    const align = opts.align || "left";
+    const maxWidth = opts.maxWidth || 180;
+    ctx.textAlign = align;
+    ctx.fillStyle = "#64748b";
+    ctx.font = "500 11px system-ui, -apple-system, sans-serif";
+    ctx.fillText(label, x, stripY + 25);
+
+    ctx.fillStyle = opts.color || "#0f172a";
+    ctx.font = "700 13px system-ui, -apple-system, sans-serif";
+    let text = String(value || "—");
+    while (text.length > 3 && ctx.measureText(text).width > maxWidth) {
+      text = `${text.slice(0, -2)}…`;
+    }
+    ctx.fillText(text, x, stripY + 45);
+    ctx.textAlign = "left";
+  };
+
+  drawStripField(PAD, "Tenant", b.renterName || "—", { maxWidth: 175 });
+  drawStripField(PAD + 190, "Property & Unit", `${b.propertyName || "—"} · ${b.flatName || "—"}`, { maxWidth: 235 });
+  drawStripField(PAD + 445, "Payment Mode", b.paymentMode || "—", { maxWidth: 145 });
+  drawStripField(W - PAD, "Account Status", statusShort, { align: "right", color: statusColor, maxWidth: 155 });
+
+  // 3. Two-column main section
+  const bodyY = stripY + stripH;
+
+  // Right column tinted backdrop + vertical divider
+  ctx.fillStyle = "#f8fafc";
+  ctx.fillRect(LEFT_W, bodyY, RIGHT_W - 1, bodyH);
+  ctx.strokeStyle = "#e2e8f0";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(LEFT_W, bodyY);
+  ctx.lineTo(LEFT_W, bodyY + bodyH);
+  ctx.stroke();
+
+  // Left column: Itemized table
+  let ly = bodyY + PAD;
+  ctx.fillStyle = "#64748b";
+  ctx.font = "600 11px system-ui, -apple-system, sans-serif";
+  ctx.fillText("Description", PAD, ly + 12);
+  ctx.textAlign = "right";
+  ctx.fillText("Amount (₹)", LEFT_W - PAD, ly + 12);
+  ctx.textAlign = "left";
+
+  ly += tableHeaderH;
+  ctx.strokeStyle = "#cbd5e1";
+  ctx.beginPath();
+  ctx.moveTo(PAD, ly - 6);
+  ctx.lineTo(LEFT_W - PAD, ly - 6);
+  ctx.stroke();
+
+  for (let i = 0; i < chargeRows.length; i += 1) {
+    const r = chargeRows[i];
+    const rowH = r.sub ? 48 : 34;
+
+    ctx.fillStyle = "#0f172a";
+    ctx.font = "700 13px system-ui, -apple-system, sans-serif";
+    ctx.fillText(r.title, PAD, ly + 15);
+
+    if (r.sub) {
+      ctx.fillStyle = "#64748b";
+      ctx.font = "500 11px ui-monospace, SFMono-Regular, Menlo, monospace";
+      ctx.fillText(r.sub, PAD, ly + 32);
+    }
+
+    ctx.textAlign = "right";
+    ctx.fillStyle = r.color;
+    ctx.font = "700 13px ui-monospace, SFMono-Regular, Menlo, monospace";
+    ctx.fillText(r.amount, LEFT_W - PAD, ly + 15);
+    ctx.textAlign = "left";
+
+    ly += rowH;
+    ctx.strokeStyle = "#f1f5f9";
+    ctx.beginPath();
+    ctx.moveTo(PAD, ly - 4);
+    ctx.lineTo(LEFT_W - PAD, ly - 4);
+    ctx.stroke();
+  }
+
+  // Totals block
+  ly += 10;
+  ctx.strokeStyle = "#cbd5e1";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(PAD, ly);
+  ctx.lineTo(LEFT_W - PAD, ly);
+  ctx.stroke();
+  ctx.lineWidth = 1;
+
+  ly += 24;
+  ctx.fillStyle = "#0f172a";
+  ctx.font = "800 15px system-ui, -apple-system, sans-serif";
+  ctx.fillText("Grand Total Billed", PAD, ly);
+  ctx.textAlign = "right";
+  ctx.font = "800 15px ui-monospace, SFMono-Regular, Menlo, monospace";
+  ctx.fillText(`₹${formatINR(b.grandTotalBilled)}`, LEFT_W - PAD, ly);
+  ctx.textAlign = "left";
+
+  ly += 24;
+  ctx.fillStyle = "#334155";
+  ctx.font = "600 13px system-ui, -apple-system, sans-serif";
+  ctx.fillText(`Amount Paid${b.paymentMode ? ` (${b.paymentMode})` : ""}`, PAD, ly);
+  ctx.textAlign = "right";
+  ctx.fillStyle = "#15803d";
+  ctx.font = "700 13px ui-monospace, SFMono-Regular, Menlo, monospace";
+  ctx.fillText(`₹${formatINR(b.totalAmountPaid)}`, LEFT_W - PAD, ly);
+  ctx.textAlign = "left";
+
+  // Closing Balance pill box
+  ly += 14;
+  const pillH = 38;
+  ctx.fillStyle = statusBg;
+  ctx.strokeStyle = statusBorder;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.roundRect(PAD, ly, LEFT_W - PAD * 2, pillH, 9);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = statusColor;
+  ctx.font = "700 13px system-ui, -apple-system, sans-serif";
+  ctx.fillText("Closing Balance", PAD + 12, ly + 24);
+  ctx.textAlign = "right";
+  ctx.font = "700 13px ui-monospace, SFMono-Regular, Menlo, monospace";
+  ctx.fillText(statusText, LEFT_W - PAD - 12, ly + 24);
+  ctx.textAlign = "left";
+
+  ly += pillH;
+  if (noteLines.length) {
+    ly += 18;
+    ctx.fillStyle = "#334155";
+    ctx.font = "500 12px system-ui, -apple-system, sans-serif";
+    noteLines.forEach((ln, idx) => {
+      ctx.fillText(ln, PAD, ly + idx * 17);
+    });
+  }
+
+  // Right column: UPI QR & payee info
+  const rxCenter = LEFT_W + RIGHT_W / 2;
+  let ry = bodyY + PAD;
+
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#334155";
+  ctx.font = "700 13px system-ui, -apple-system, sans-serif";
+  ctx.fillText("Scan to Pay via UPI", rxCenter, ry + 14);
+  ctx.fillStyle = "#64748b";
+  ctx.font = "500 11px system-ui, -apple-system, sans-serif";
+  ctx.fillText("Works with GPay, PhonePe, Paytm & BHIM", rxCenter, ry + 32);
+
+  ry += 48;
+  if (qrImg) {
+    const qrBox = 186;
+    const qrX = rxCenter - qrBox / 2;
+    ctx.fillStyle = "#ffffff";
+    ctx.strokeStyle = "#cbd5e1";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(qrX, ry, qrBox, qrBox, 12);
+    ctx.fill();
+    ctx.stroke();
+    ctx.drawImage(qrImg, qrX + 10, ry + 10, qrBox - 20, qrBox - 20);
+    ry += qrBox + 20;
+  } else {
+    ry += 16;
+  }
+
+  ctx.fillStyle = "#64748b";
+  ctx.font = "500 11px system-ui, -apple-system, sans-serif";
+  ctx.fillText(b.closingBalance > 0 ? "Amount Payable Now" : "Billed Statement Total", rxCenter, ry + 10);
+
+  ctx.fillStyle = "#0f172a";
+  ctx.font = "800 24px ui-monospace, SFMono-Regular, Menlo, monospace";
+  ctx.fillText(`₹${formatINR(payable)}`, rxCenter, ry + 38);
+  ctx.textAlign = "left";
+
+  // Payee metadata pinned near bottom of right column
+  const metaY = bodyY + bodyH - PAD - 68;
+  ctx.strokeStyle = "#e2e8f0";
+  ctx.beginPath();
+  ctx.moveTo(LEFT_W + PAD, metaY - 12);
+  ctx.lineTo(W - PAD, metaY - 12);
+  ctx.stroke();
+
+  const drawMetaRow = (yPos, label, val, opts = {}) => {
+    ctx.fillStyle = "#64748b";
+    ctx.font = "500 12px system-ui, -apple-system, sans-serif";
+    ctx.fillText(label, LEFT_W + PAD, yPos);
+
+    ctx.textAlign = "right";
+    ctx.fillStyle = opts.color || "#0f172a";
+    ctx.font = opts.font || "700 12px system-ui, -apple-system, sans-serif";
+    let t = String(val || "—");
+    const maxW = RIGHT_W - PAD * 2 - 74;
+    while (t.length > 3 && ctx.measureText(t).width > maxW) {
+      t = `${t.slice(0, -2)}…`;
+    }
+    ctx.fillText(t, W - PAD, yPos);
+    ctx.textAlign = "left";
+  };
+
+  drawMetaRow(metaY + 8, "UPI ID", b.upiId || "Not configured", {
+    color: "#0369a1",
+    font: "600 12px ui-monospace, SFMono-Regular, Menlo, monospace",
+  });
+  drawMetaRow(metaY + 32, "Payee Name", b.upiDisplayName || b.propertyName || "—", {
+    color: "#0f172a",
+    font: "700 12px system-ui, -apple-system, sans-serif",
+  });
+  drawMetaRow(metaY + 56, "Contact", b.ownerPhone || "—", {
+    color: "#0f172a",
+    font: "500 12px ui-monospace, SFMono-Regular, Menlo, monospace",
+  });
+
+  // 4. Footer disclaimer
+  const discY = bodyY + bodyH;
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(1, discY, W - 2, disclaimerH - 1);
+  ctx.strokeStyle = "#e2e8f0";
+  ctx.beginPath();
+  ctx.moveTo(0, discY);
+  ctx.lineTo(W, discY);
+  ctx.stroke();
+
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#64748b";
+  ctx.font = "500 11px system-ui, -apple-system, sans-serif";
+  ctx.fillText("This receipt is for personal use only and is not valid for government or official purposes.", W / 2, discY + 25);
+  ctx.textAlign = "left";
+
+  return canvas;
+}
+
+async function downloadReceiptPdfFile(rawBill, qrUrl = "") {
+  if (!rawBill) {
+    if (typeof showToast === "function") showToast("No receipt is open to download.");
+    return { ok: false };
+  }
+  const b = getImmutableReceiptData(rawBill);
+  const resolvedQr = qrUrl || (await ensureReceiptQrDataUrl(b));
+  const canvas = await renderReceiptPdfCanvas(b, resolvedQr);
+  const jpegDataUrl = canvas.toDataURL("image/jpeg", 0.96);
+  const jpegBytes = decodeBase64ToUint8Array(jpegDataUrl);
+  const pdfBytes = buildSinglePagePdfFromJpeg(jpegBytes, canvas.width, canvas.height);
+  const fileName = buildReceiptPdfFileName(b);
+
+  const blob = new Blob([pdfBytes], { type: "application/pdf" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = fileName;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2500);
+  if (typeof showToast === "function") {
+    showToast(`Downloaded ${fileName}`);
+  }
+  return { ok: true, fileName, byteLength: pdfBytes.length };
+}
+
+async function printReceiptDocument(rawBill) {
+  if (!rawBill) {
+    if (typeof showToast === "function") showToast("No receipt is open to print.");
+    return { ok: false, mode: "none" };
+  }
+  const bill = getImmutableReceiptData(rawBill);
+  const qrUrl = await ensureReceiptQrDataUrl(bill);
+  const html = buildStandaloneReceiptHtml(bill, qrUrl);
+
+  const prevFrame = document.getElementById("kh-receipt-print-frame");
+  if (prevFrame) prevFrame.remove();
+
+  const iframe = document.createElement("iframe");
+  iframe.id = "kh-receipt-print-frame";
+  iframe.setAttribute("aria-hidden", "true");
+  iframe.setAttribute("tabindex", "-1");
+  iframe.style.position = "fixed";
+  iframe.style.left = "-9999px";
+  iframe.style.top = "0";
+  iframe.style.width = "820px";
+  iframe.style.height = "1120px";
+  iframe.style.border = "0";
+  iframe.style.opacity = "0";
+  iframe.style.pointerEvents = "none";
+  document.body.appendChild(iframe);
+
+  let cleanedUp = false;
+  let fallbackTimer = null;
+  const cleanupFrame = () => {
+    if (cleanedUp) return;
+    cleanedUp = true;
+    if (fallbackTimer) {
+      clearTimeout(fallbackTimer);
+      fallbackTimer = null;
+    }
     try {
-      const url = await qrLib.toDataURL(uri, {
-        width: 240,
-        margin: 2,
-        color: { dark: "#0f172a", light: "#ffffff" },
-      });
-      if (state.receiptBill && state.receiptBill.id === bill.id) {
-        state.receiptQrUrl = url;
-        const box = document.getElementById("kh-receipt-qr-box");
-        if (box) {
-          box.innerHTML = `<img src="${url}" alt="UPI QR Code" class="h-44 w-44 object-contain" data-testid="receipt-qr-img" />`;
-        }
-      }
+      if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
     } catch {}
+  };
+
+  try {
+    await new Promise((resolve) => {
+      let settled = false;
+      const done = () => {
+        if (settled) return;
+        settled = true;
+        resolve();
+      };
+      const loadTimeout = setTimeout(done, 1500);
+      iframe.onload = () => {
+        clearTimeout(loadTimeout);
+        done();
+      };
+      if ("srcdoc" in iframe) {
+        iframe.srcdoc = html;
+      } else if (iframe.contentDocument) {
+        iframe.contentDocument.open();
+        iframe.contentDocument.write(html);
+        iframe.contentDocument.close();
+        clearTimeout(loadTimeout);
+        done();
+      } else {
+        clearTimeout(loadTimeout);
+        done();
+      }
+    });
+
+    const frameWin = iframe.contentWindow;
+    const frameDoc = iframe.contentDocument;
+    if (!frameWin || !frameDoc) {
+      throw new Error("Print frame unavailable");
+    }
+
+    const imgs = Array.from(frameDoc.querySelectorAll("img"));
+    if (imgs.length > 0) {
+      await Promise.race([
+        Promise.all(
+          imgs.map((img) =>
+            img.complete
+              ? Promise.resolve()
+              : new Promise((res) => {
+                  img.addEventListener("load", res, { once: true });
+                  img.addEventListener("error", res, { once: true });
+                })
+          )
+        ),
+        new Promise((res) => setTimeout(res, 1200)),
+      ]);
+    }
+
+    let beforePrintFired = false;
+    frameWin.addEventListener("beforeprint", () => {
+      beforePrintFired = true;
+    }, { once: true });
+    frameWin.addEventListener("afterprint", () => {
+      setTimeout(cleanupFrame, 300);
+    }, { once: true });
+    fallbackTimer = setTimeout(cleanupFrame, 300000);
+
+    const startMs = Date.now();
+    frameWin.focus();
+    frameWin.print();
+    const elapsedMs = Date.now() - startMs;
+
+    let inEmbeddedFrame = false;
+    try {
+      inEmbeddedFrame = window.self !== window.top;
+    } catch {
+      inEmbeddedFrame = true;
+    }
+    if (!beforePrintFired && elapsedMs < 25 && inEmbeddedFrame) {
+      cleanupFrame();
+      downloadReceiptHtmlFile(bill, qrUrl);
+      if (typeof showToast === "function") {
+        showToast("Print popup is blocked in preview mode — downloaded printable receipt file instead.");
+      }
+      return { ok: true, mode: "download-fallback" };
+    }
+    return { ok: true, mode: "iframe-print" };
+  } catch {
+    cleanupFrame();
+    try {
+      window.print();
+      return { ok: true, mode: "window-print" };
+    } catch {
+      downloadReceiptHtmlFile(bill, qrUrl);
+      if (typeof showToast === "function") {
+        showToast("Direct printing unavailable — downloaded printable receipt file instead.");
+      }
+      return { ok: true, mode: "download-fallback" };
+    }
   }
 }
 
