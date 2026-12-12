@@ -1901,7 +1901,8 @@ COMPREHENSIVE WHITE MODE (LIGHT THEME) — Dynamic Contrast & Surface System
   -webkit-backdrop-filter: none !important;
 }
 .kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .kh-calc-grand-card,
-.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .kh-calc-panel-card {
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .kh-calc-panel-card,
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .kh-rh-panel-card {
   border-color: #3b82f6 !important;
 }
 .kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .kh-calc-grand-card {
@@ -2480,7 +2481,8 @@ COMPREHENSIVE WHITE MODE (LIGHT THEME) — Dynamic Contrast & Surface System
   box-shadow: 0 8px 24px rgba(2, 6, 23, 0.45) !important;
   color: #f8fafc !important;
 }
-.kh-app-shell[data-theme="dark"] .kh-flat-fullscreen-page .kh-calc-panel-card {
+.kh-app-shell[data-theme="dark"] .kh-flat-fullscreen-page .kh-calc-panel-card,
+.kh-app-shell[data-theme="dark"] .kh-flat-fullscreen-page .kh-rh-panel-card {
   border-color: #3b82f6 !important;
 }
 .kh-app-shell[data-theme="dark"] .kh-flat-fullscreen-page .kh-flat-back-btn,

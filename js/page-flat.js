@@ -1961,7 +1961,7 @@ function renderTabRenterHistory(property, flat) {
   const editing = state.rhEditingDraft;
   return `
     <div class="space-y-4" data-testid="tab-renter-history">
-      <div class="rounded-2xl border border-white/20 bg-slate-950/65 backdrop-blur-xl p-4 flex flex-wrap items-center justify-between gap-3">
+      <div class="kh-rh-panel-card rounded-2xl border border-blue-500 bg-slate-950/65 backdrop-blur-xl p-4 flex flex-wrap items-center justify-between gap-3">
         <div class="relative flex-1 min-w-[240px]">
           ${iconHtml("search", "pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400")}
           <input id="kh-rh-search" type="text" value="${esc(state.rhSearch)}" placeholder="Search active or left tenant name" class="w-full h-10 rounded-xl border border-white/20 bg-slate-900/80 pl-10 pr-4 text-sm text-white placeholder:text-slate-400 outline-none focus:border-[#007BFF]" />
@@ -2082,7 +2082,7 @@ function renderTabRenterHistory(property, flat) {
                 ? "border-orange-400/40 bg-orange-500/15 text-orange-200"
                 : "border-sky-400/35 bg-sky-500/15 text-sky-200";
               return `
-                <div class="rounded-2xl border border-white/20 bg-slate-950/65 backdrop-blur-xl p-4 sm:p-5 space-y-4" data-testid="rh-card-${esc(prof.id)}">
+                <div class="kh-rh-panel-card rounded-2xl border border-blue-500 bg-slate-950/65 backdrop-blur-xl p-4 sm:p-5 space-y-4" data-testid="rh-card-${esc(prof.id)}">
                   <div class="flex flex-wrap items-start justify-between gap-3">
                     <div class="space-y-1">
                       <div class="flex flex-wrap items-center gap-2">
@@ -2169,7 +2169,7 @@ function renderTabRenterHistory(property, flat) {
                   </div>
                 </div>`;
             })
-            .join("") || `<div class="rounded-2xl border border-white/15 bg-slate-950/65 p-8 text-center text-sm text-slate-300">No active or left tenants matched your search.</div>`
+            .join("") || `<div class="kh-rh-panel-card rounded-2xl border border-blue-500 bg-slate-950/65 p-8 text-center text-sm text-slate-300">No active or left tenants matched your search.</div>`
         }
       </div>
       ${
