@@ -1038,13 +1038,8 @@ function renderAdminControlOverlayPanel(properties, flats) {
             <span class="h-9 w-9 rounded-xl bg-blue-900 kh-ap-solid-text flex items-center justify-center shadow-sm">${iconHtml("building-2", "h-4.5 w-4.5")}</span>
             <div>
               <h3 class="text-sm font-extrabold text-slate-900 leading-tight">Contact Info &amp; Helpdesk Settings</h3>
-              <p class="text-[11px] text-slate-500">Displayed in the tenant portal support directory</p>
             </div>
           </div>
-          <button type="button" data-ap-action="refresh-contact" class="h-9 px-3 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-xs font-bold text-slate-700 inline-flex items-center gap-1.5 cursor-pointer">
-            ${iconHtml("refresh-cw", `h-3.5 w-3.5 ${ap.sheetLoading ? "animate-spin" : ""}`)}
-            <span>Reload</span>
-          </button>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
