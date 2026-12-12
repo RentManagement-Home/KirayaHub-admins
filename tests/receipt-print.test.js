@@ -30,6 +30,7 @@ function loadUtilsContext() {
     decodeURIComponent,
     atob,
     Buffer,
+    URLSearchParams,
     IST_OFFSET_MS: 5.5 * 60 * 60 * 1000,
     IST_TIMEZONE: "Asia/Kolkata",
     window: {},
@@ -267,3 +268,36 @@ test("receipt Download button is wired exclusively to PDF export", () => {
   assert.match(layout, /async function downloadReceiptPdfFile\(/);
   assert.match(layout, /new Blob\(\[pdfBytes\],\s*\{\s*type:\s*"application\/pdf"\s*\}\)/);
 });
+
+test("hasConfiguredUpiId and buildUpiPaymentUri suppress QR/URI when UPI ID is empty or not configured", () => {
+  assert.equal(utils.hasConfiguredUpiId(""), false);
+  assert.equal(utils.hasConfiguredUpiId("   "), false);
+  assert.equal(utils.hasConfiguredUpiId("Not configured"), false);
+  assert.equal(utils.hasConfiguredUpiId("—"), false);
+  assert.equal(utils.hasConfiguredUpiId({ upiId: "" }), false);
+  assert.equal(utils.hasConfiguredUpiId("owner@okaxis"), true);
+  assert.equal(utils.hasConfiguredUpiId({ upiId: "owner@okaxis" }), true);
+
+  assert.equal(utils.buildUpiPaymentUri({ upiId: "", upiName: "Owner", amount: 5000, note: "Rent" }), "");
+  assert.match(utils.buildUpiPaymentUri({ upiId: "owner@okaxis", upiName: "Owner", amount: 5000, note: "Rent" }), /^upi:\/\/pay\?pa=owner%40okaxis/);
+
+  const noUpiHtml = utils.buildStandaloneReceiptHtml(
+    {
+      id: "bill_noupi01",
+      propertyName: "Sunrise Heights",
+      flatName: "Flat 302",
+      renterName: "Aarav Sharma",
+      billingMonth: "April 2026",
+      baseRent: 5000,
+      grandTotalBilled: 5000,
+      totalAmountPaid: 0,
+      closingBalance: 5000,
+      upiId: "",
+    },
+    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB"
+  );
+  assert.doesNotMatch(noUpiHtml, /Scan to Pay via UPI/);
+  assert.doesNotMatch(noUpiHtml, /<img /);
+  assert.match(noUpiHtml, /No UPI ID configured for this property/);
+});
+

@@ -2719,7 +2719,19 @@ function collectCascadingDeleteArtifacts(workspaceOrParams, options = {}) {
   };
 }
 
+function hasConfiguredUpiId(rawBillOrUpi) {
+  const raw =
+    typeof rawBillOrUpi === "string"
+      ? rawBillOrUpi
+      : rawBillOrUpi && typeof rawBillOrUpi === "object"
+      ? rawBillOrUpi.upiId
+      : "";
+  const trimmed = String(raw || "").trim();
+  return Boolean(trimmed && trimmed.toLowerCase() !== "not configured" && trimmed !== "—");
+}
+
 function buildUpiPaymentUri({ upiId, upiName, amount, note }) {
+  if (!hasConfiguredUpiId(upiId)) return "";
   const pa = String(upiId || "").trim();
   const pn = String(upiName || "Landlord").trim() || "Landlord";
   const am = Math.max(0, roundMoney(Number(amount) || 0)).toFixed(2);
@@ -7100,6 +7112,7 @@ function buildStandaloneReceiptHtml(rawBill, qrUrl = "") {
   const itemizedTotal = computeReceiptItemizedTotal(b);
   const receiptNo = buildUniqueReceiptNumber(b);
   const isPaidInFull = roundMoney(Number(b.closingBalance) || 0) === 0;
+  const hasUpi = hasConfiguredUpiId(b);
   const statusText =
     b.closingBalance > 0
       ? `Pending Due · ₹${formatINR(b.closingBalance)}`
@@ -7127,6 +7140,7 @@ function buildStandaloneReceiptHtml(rawBill, qrUrl = "") {
   };
   const safeQr =
     !isPaidInFull &&
+    hasUpi &&
     typeof qrUrl === "string" &&
     (/^data:image\/[a-z0-9.+-]+;base64,/i.test(qrUrl.trim()) || /^https?:\/\//i.test(qrUrl.trim()))
       ? qrUrl.trim()
@@ -7231,12 +7245,19 @@ function buildStandaloneReceiptHtml(rawBill, qrUrl = "") {
                 <div class="paid-badge-sub">Paid in Full · ₹0 Due</div>
               </div>
             `
-            : `
+            : hasUpi
+            ? `
               <div>
                 <div style="font-size:12px;font-weight:700;color:#334155">Scan to Pay via UPI</div>
                 <div style="font-size:11px;color:#64748b;margin-top:2px">Works with GPay, PhonePe, Paytm &amp; BHIM</div>
               </div>
               ${safeQr ? `<div class="qr"><img src="${safeQr}" alt="UPI QR Code" /></div>` : ""}
+            `
+            : `
+              <div>
+                <div style="font-size:12px;font-weight:700;color:#475569">UPI Payment Unavailable</div>
+                <div style="font-size:11px;color:#64748b;margin-top:2px">No UPI ID configured for this property</div>
+              </div>
             `
         }
         <div>

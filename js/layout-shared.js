@@ -1081,6 +1081,7 @@ function renderReceiptModal() {
       ? { label: `Advance Credit · ₹${formatINR(Math.abs(bill.closingBalance))}`, short: "Advance Paid" }
       : { label: "Paid in Full (₹0 Due)", short: "Paid in Full" };
   const isPaidInFull = statusMeta.short === "Paid in Full";
+  const hasUpi = hasConfiguredUpiId(bill);
   const formatMeterDetail = (m) => {
     const prev = Number(m?.prevReading) || 0;
     const curr = Number(m?.currentReading) || 0;
@@ -1254,7 +1255,8 @@ function renderReceiptModal() {
                       <div class="text-[11px] font-semibold">Paid in Full · ₹0 Due</div>
                     </div>
                   `
-                  : `
+                  : hasUpi
+                  ? `
                     <div class="w-full space-y-1">
                       <div class="text-xs font-semibold text-slate-700">Scan to Pay via UPI</div>
                       <div class="text-[11px] text-slate-500">Works with GPay, PhonePe, Paytm &amp; BHIM</div>
@@ -1266,6 +1268,20 @@ function renderReceiptModal() {
                           ? `<img src="${state.receiptQrUrl}" alt="UPI QR Code" class="h-44 w-44 object-contain" data-testid="receipt-qr-img" />`
                           : `<div class="h-44 w-44 flex items-center justify-center text-xs text-slate-500">Generating QR...</div>`
                       }
+                    </div>
+                  `
+                  : `
+                    <div class="w-full space-y-1">
+                      <div class="text-xs font-semibold text-slate-600">UPI QR Unavailable</div>
+                      <div class="text-[11px] text-slate-500">No UPI ID set for this property</div>
+                    </div>
+
+                    <div class="w-full rounded-xl border border-dashed border-slate-300 bg-white/80 px-4 py-5 text-center space-y-1.5" data-testid="receipt-upi-not-configured">
+                      <div class="inline-flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-slate-500 mx-auto">
+                        ${iconHtml("qr-code", "h-4 w-4")}
+                      </div>
+                      <div class="text-xs font-semibold text-slate-700">UPI ID Not Configured</div>
+                      <div class="text-[11px] text-slate-500 leading-relaxed">Add a UPI ID in Property Settings to show a scannable payment QR code.</div>
                     </div>
                   `
               }
@@ -1397,6 +1413,9 @@ async function openReceiptModal(rawBill) {
 
 async function ensureReceiptQrDataUrl(rawBill) {
   const bill = getImmutableReceiptData(rawBill);
+  if (!hasConfiguredUpiId(bill) || roundMoney(Number(bill.closingBalance) || 0) === 0) {
+    return "";
+  }
   if (state.receiptBill && state.receiptBill.id === bill.id && state.receiptQrUrl) {
     return state.receiptQrUrl;
   }
@@ -1407,6 +1426,7 @@ async function ensureReceiptQrDataUrl(rawBill) {
     amount: payable,
     note: `${bill.flatName} ${bill.billingMonth} Rent`,
   });
+  if (!uri) return "";
   const qrLib = typeof QRCode !== "undefined" && QRCode && typeof QRCode.toDataURL === "function"
     ? QRCode
     : window.QRCode;
@@ -1448,6 +1468,7 @@ async function renderReceiptPdfCanvas(rawBill, qrUrl = "") {
   const itemizedTotal = computeReceiptItemizedTotal(b);
   const receiptNo = buildUniqueReceiptNumber(b);
   const isPaidInFull = roundMoney(Number(b.closingBalance) || 0) === 0;
+  const hasUpi = hasConfiguredUpiId(b);
   const statusText =
     b.closingBalance > 0
       ? `Pending Due · ₹${formatINR(b.closingBalance)}`
@@ -1476,7 +1497,7 @@ async function renderReceiptPdfCanvas(rawBill, qrUrl = "") {
     return add > 0 ? `${readingPart} · ${unitPart} + ₹${formatINR(add)}` : `${readingPart} · ${unitPart}`;
   };
 
-  const qrImg = !isPaidInFull && qrUrl ? await loadImageFromDataUrl(qrUrl) : null;
+  const qrImg = !isPaidInFull && hasUpi && qrUrl ? await loadImageFromDataUrl(qrUrl) : null;
 
   const W = 820;
   const SCALE = 2;
@@ -1761,7 +1782,7 @@ async function renderReceiptPdfCanvas(rawBill, qrUrl = "") {
     ctx.font = "700 12px system-ui, -apple-system, sans-serif";
     ctx.fillText("Paid in Full · ₹0 Due", rxCenter, ry + 94);
     ry += badgeH + 26;
-  } else {
+  } else if (hasUpi) {
     ctx.fillStyle = "#334155";
     ctx.font = "700 13px system-ui, -apple-system, sans-serif";
     ctx.fillText("Scan to Pay via UPI", rxCenter, ry + 14);
@@ -1785,6 +1806,14 @@ async function renderReceiptPdfCanvas(rawBill, qrUrl = "") {
     } else {
       ry += 16;
     }
+  } else {
+    ctx.fillStyle = "#475569";
+    ctx.font = "700 13px system-ui, -apple-system, sans-serif";
+    ctx.fillText("UPI QR Unavailable", rxCenter, ry + 14);
+    ctx.fillStyle = "#64748b";
+    ctx.font = "500 11px system-ui, -apple-system, sans-serif";
+    ctx.fillText("No UPI ID configured for this property", rxCenter, ry + 32);
+    ry += 74;
   }
 
   ctx.fillStyle = "#64748b";
