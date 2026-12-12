@@ -1806,23 +1806,39 @@ COMPREHENSIVE WHITE MODE (LIGHT THEME) — Dynamic Contrast & Surface System
 @media print {
   @page {
     size: auto;
-    margin: 10mm;
+    margin: 8mm;
   }
   html,
-  body {
+  body,
+  #root,
+  .kh-app-shell {
     height: auto !important;
+    min-height: 0 !important;
     overflow: visible !important;
     background: #ffffff !important;
+    margin: 0 !important;
+    padding: 0 !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }
-  .kh-app-shell > :not([data-testid="receipt-modal"]) {
+  body > :not(#root),
+  .kh-app-shell > :not([data-testid="receipt-modal"]),
+  header,
+  nav,
+  .kh-receipt-no-print,
+  .kh-receipt-footer,
+  .kh-rm-close,
+  [data-testid="whatsapp-share-menu"],
+  [data-testid="kh-toast"] {
     display: none !important;
   }
   [data-testid="receipt-modal"] {
     position: static !important;
     inset: auto !important;
-    background: #ffffff !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    background: transparent !important;
     padding: 0 !important;
     margin: 0 !important;
     display: block !important;
@@ -1830,25 +1846,65 @@ COMPREHENSIVE WHITE MODE (LIGHT THEME) — Dynamic Contrast & Surface System
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
   }
+  [data-testid="receipt-modal"],
+  [data-testid="receipt-modal"] * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    color-adjust: exact !important;
+  }
   .kh-receipt-sheet {
     max-width: 100% !important;
     width: 100% !important;
+    margin: 0 !important;
     box-shadow: none !important;
     border: 1px solid #cbd5e1 !important;
     border-radius: 10px !important;
-    overflow: visible !important;
-    background: #ffffff !important;
-    color: #0f172a !important;
-    page-break-inside: avoid;
-    break-inside: avoid;
+    overflow: hidden !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+  .kh-receipt-masthead {
+    padding: 14px 20px !important;
+  }
+  .kh-receipt-strip {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    padding: 10px 20px !important;
+    gap: 8px 16px !important;
   }
   .kh-receipt-scroll-body {
     max-height: none !important;
     height: auto !important;
     overflow: visible !important;
   }
-  .kh-receipt-no-print {
-    display: none !important;
+  .kh-receipt-body-grid {
+    display: grid !important;
+    grid-template-columns: repeat(12, minmax(0, 1fr)) !important;
+  }
+  .kh-receipt-left-col {
+    grid-column: span 7 / span 7 !important;
+    padding: 14px 18px !important;
+    gap: 12px !important;
+  }
+  .kh-receipt-right-col {
+    grid-column: span 5 / span 5 !important;
+    padding: 14px 18px !important;
+    gap: 12px !important;
+    border-top: 0 !important;
+    border-left: 1px solid #cbd5e1 !important;
+  }
+  #kh-receipt-qr-box,
+  [data-testid="receipt-paid-badge"] {
+    display: flex !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+  [data-testid="receipt-qr-img"] {
+    display: block !important;
+    visibility: visible !important;
+    opacity: 1 !important;
   }
 }
 /* 13. Full-Screen Flat Details & Calculation Page (Theme-Aware: Light Mode Scoped) */

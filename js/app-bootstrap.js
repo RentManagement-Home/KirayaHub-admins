@@ -2156,7 +2156,7 @@ document.addEventListener("click", async (e) => {
       const qrUrl = await ensureReceiptQrDataUrl(state.receiptBill);
       await downloadReceiptPdfFile(state.receiptBill, qrUrl);
     } else if (action === "receipt-print" && state.receiptBill) {
-      await printReceiptDocument(state.receiptBill);
+      window.print();
     }
   } finally { stopClickLoading(); }
 });

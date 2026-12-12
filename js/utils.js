@@ -7057,13 +7057,49 @@ function restoreNestedScrollPositions(rootEl, snapshot) {
   }
 }
 
+function computeReceiptItemizedTotal(rawBill) {
+  const b = typeof getImmutableReceiptData === "function" ? getImmutableReceiptData(rawBill) : rawBill || {};
+  const baseRent = Number(b.baseRent) || 0;
+  const elecCharge = Number(b.electricity?.charge) || 0;
+  const gasCharge = Number(b.pngGas?.charge) || 0;
+  const waterCharge = Number(b.water?.charge) || 0;
+  const netAdditional = Number(b.netAdditional) || 0;
+  const cfAmt = Number(b.carryForwardAmount) || 0;
+  const cfSigned = cfAmt ? (b.carryForwardType === "advance" ? -Math.abs(cfAmt) : Math.abs(cfAmt)) : 0;
+  return roundMoney(baseRent + elecCharge + gasCharge + waterCharge + netAdditional + cfSigned);
+}
+
+function buildUniqueReceiptNumber(rawBill) {
+  const b = typeof getImmutableReceiptData === "function" ? getImmutableReceiptData(rawBill) : rawBill || {};
+  const monthPart = String(b.billingMonthKey || "")
+    .replace(/[^0-9]/g, "")
+    .slice(0, 6);
+  const datePart = String(b.billingDate || "")
+    .replace(/[^0-9]/g, "")
+    .slice(0, 6);
+  const ym = monthPart.length === 6 ? monthPart : datePart.length === 6 ? datePart : "000000";
+  const rawId = String(b.id || "")
+    .replace(/[^a-zA-Z0-9]/g, "")
+    .toUpperCase();
+  let suffix = rawId.slice(-6);
+  if (!suffix) {
+    const seed = `${b.propertyName || ""}|${b.flatName || ""}|${b.renterName || ""}|${b.billingMonth || ""}|${b.billingDate || ""}|${b.grandTotalBilled || 0}`;
+    let h = 2166136261;
+    for (let i = 0; i < seed.length; i += 1) {
+      h ^= seed.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    suffix = (h >>> 0).toString(36).toUpperCase().padStart(6, "0").slice(-6);
+  }
+  return `KH-${ym}-${suffix}`;
+}
+
 function buildStandaloneReceiptHtml(rawBill, qrUrl = "") {
   const b = typeof getImmutableReceiptData === "function" ? getImmutableReceiptData(rawBill) : rawBill || {};
   const payable = b.closingBalance > 0 ? b.closingBalance : b.grandTotalBilled;
-  const receiptRef = String(b.id || "REC")
-    .replace(/[^a-zA-Z0-9]/g, "")
-    .slice(-8)
-    .toUpperCase();
+  const itemizedTotal = computeReceiptItemizedTotal(b);
+  const receiptNo = buildUniqueReceiptNumber(b);
+  const isPaidInFull = roundMoney(Number(b.closingBalance) || 0) === 0;
   const statusText =
     b.closingBalance > 0
       ? `Pending Due · ₹${formatINR(b.closingBalance)}`
@@ -7090,7 +7126,9 @@ function buildStandaloneReceiptHtml(rawBill, qrUrl = "") {
     return add > 0 ? `${readingPart} · ${unitPart} + ₹${formatINR(add)}` : `${readingPart} · ${unitPart}`;
   };
   const safeQr =
-    typeof qrUrl === "string" && (/^data:image\/[a-z0-9.+-]+;base64,/i.test(qrUrl.trim()) || /^https?:\/\//i.test(qrUrl.trim()))
+    !isPaidInFull &&
+    typeof qrUrl === "string" &&
+    (/^data:image\/[a-z0-9.+-]+;base64,/i.test(qrUrl.trim()) || /^https?:\/\//i.test(qrUrl.trim()))
       ? qrUrl.trim()
       : "";
   return `<!doctype html>
@@ -7108,7 +7146,7 @@ function buildStandaloneReceiptHtml(rawBill, qrUrl = "") {
   .head { background: #0f172a; color: #ffffff; padding: 20px 24px; display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
   .brand { font-size: 20px; font-weight: 800; line-height: 1.15; }
   .sub { color: #cbd5e1; font-size: 12px; margin-top: 4px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
-  .strip { background: #f8fafc; border-bottom: 1px solid #e2e8f0; padding: 14px 24px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; font-size: 12px; }
+  .strip { background: #f8fafc; border-bottom: 1px solid #e2e8f0; padding: 14px 24px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 16px; font-size: 12px; }
   .lbl { color: #64748b; font-size: 11px; }
   .val { font-weight: 700; margin-top: 2px; font-size: 13px; color: #0f172a; }
   .grid { display: grid; grid-template-columns: 7fr 5fr; }
@@ -7117,6 +7155,7 @@ function buildStandaloneReceiptHtml(rawBill, qrUrl = "") {
   table { width: 100%; border-collapse: collapse; font-size: 13px; }
   th { text-align: left; color: #64748b; font-size: 11px; padding-bottom: 8px; border-bottom: 1px solid #cbd5e1; }
   td { padding: 8px 0; border-bottom: 1px solid #f1f5f9; vertical-align: top; }
+  tfoot td { border-top: 2px solid #cbd5e1; border-bottom: 1px solid #cbd5e1; font-weight: 800; font-size: 14px; padding: 9px 0; background: #f8fafc; }
   .r { text-align: right; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 600; white-space: nowrap; }
   .muted { font-size: 11px; color: #64748b; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; margin-top: 2px; }
   .tot { margin-top: 12px; padding-top: 12px; border-top: 2px solid #cbd5e1; display: flex; flex-direction: column; gap: 8px; }
@@ -7126,6 +7165,9 @@ function buildStandaloneReceiptHtml(rawBill, qrUrl = "") {
   .note { font-size: 12px; color: #334155; padding-top: 4px; }
   .qr { display: inline-flex; align-items: center; justify-content: center; padding: 10px; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 12px; }
   .qr img { display: block; width: 172px; height: 172px; object-fit: contain; }
+  .paid-badge { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 20px 28px; border-radius: 14px; border: 2px solid #15803d; background: #f0fdf4; color: #15803d; }
+  .paid-badge-title { font-size: 28px; font-weight: 900; letter-spacing: 0.14em; line-height: 1; }
+  .paid-badge-sub { font-size: 11px; font-weight: 700; color: #166534; }
   .pay { font-size: 22px; font-weight: 800; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; margin-top: 2px; color: #0f172a; }
   .meta { width: 100%; border-top: 1px solid #e2e8f0; padding-top: 12px; text-align: left; font-size: 12px; display: flex; flex-direction: column; gap: 6px; }
   .disc { border-top: 1px solid #e2e8f0; padding: 12px 24px; text-align: center; font-size: 11px; color: #64748b; background: #ffffff; }
@@ -7140,18 +7182,20 @@ function buildStandaloneReceiptHtml(rawBill, qrUrl = "") {
     <div class="head">
       <div>
         <div class="brand">Monthly Rent Statement</div>
-        <div class="sub">Receipt #${esc(receiptRef)}</div>
+        <div class="sub">Receipt No. ${esc(receiptNo)}</div>
       </div>
       <div style="text-align:right">
         <div style="font-weight:700;font-size:15px">${esc(b.billingMonth || "—")}</div>
-        <div class="sub">Issued ${esc(issuedDate)}</div>
+        <div class="sub">Receipt Date ${esc(issuedDate)}</div>
       </div>
     </div>
     <div class="strip">
+      <div><div class="lbl">Receipt No.</div><div class="val" style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace">${esc(receiptNo)}</div></div>
+      <div><div class="lbl">Receipt Date</div><div class="val" style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace">${esc(issuedDate)}</div></div>
+      <div style="text-align:right"><div class="lbl">Account Status</div><div class="val" style="color:${statusColor}">${esc(statusShort)}</div></div>
       <div><div class="lbl">Tenant</div><div class="val">${esc(b.renterName || "—")}</div></div>
       <div><div class="lbl">Property &amp; Unit</div><div class="val">${esc(b.propertyName || "—")} · ${esc(b.flatName || "—")}</div></div>
-      <div><div class="lbl">Payment Mode</div><div class="val">${esc(b.paymentMode || "—")}</div></div>
-      <div style="text-align:right"><div class="lbl">Account Status</div><div class="val" style="color:${statusColor}">${esc(statusShort)}</div></div>
+      <div style="text-align:right"><div class="lbl">Payment Mode</div><div class="val">${esc(b.paymentMode || "—")}</div></div>
     </div>
     <div class="grid">
       <div class="left">
@@ -7163,6 +7207,9 @@ function buildStandaloneReceiptHtml(rawBill, qrUrl = "") {
           <tr><td><strong>Water</strong><div class="muted">${esc(fmtMeter(b.water))}</div></td><td class="r">₹${formatINR(b.water?.charge)}</td></tr>
           ${b.netAdditional ? `<tr><td><strong>${esc(b.customChargeName || "Additional / Late Fee")}</strong></td><td class="r">${b.netAdditional >= 0 ? "+" : "-"}₹${formatINR(Math.abs(b.netAdditional))}</td></tr>` : ""}
           ${b.carryForwardAmount ? `<tr><td><strong>Carry-Forward (${b.carryForwardType === "advance" ? "Advance" : "Pending Due"})</strong></td><td class="r">${b.carryForwardType === "advance" ? "-" : "+"}₹${formatINR(b.carryForwardAmount)}</td></tr>` : ""}
+          <tfoot>
+            <tr><td><strong>Total Amount</strong></td><td class="r">${itemizedTotal < 0 ? "-" : ""}₹${formatINR(Math.abs(itemizedTotal))}</td></tr>
+          </tfoot>
         </table>
         <div class="tot">
           <div class="row grand"><span>Grand Total Billed</span><span class="r">₹${formatINR(b.grandTotalBilled)}</span></div>
@@ -7172,11 +7219,26 @@ function buildStandaloneReceiptHtml(rawBill, qrUrl = "") {
         </div>
       </div>
       <div class="right">
-        <div>
-          <div style="font-size:12px;font-weight:700;color:#334155">Scan to Pay via UPI</div>
-          <div style="font-size:11px;color:#64748b;margin-top:2px">Works with GPay, PhonePe, Paytm &amp; BHIM</div>
-        </div>
-        ${safeQr ? `<div class="qr"><img src="${safeQr}" alt="UPI QR Code" /></div>` : ""}
+        ${
+          isPaidInFull
+            ? `
+              <div>
+                <div style="font-size:12px;font-weight:700;color:#15803d">Payment Settled</div>
+                <div style="font-size:11px;color:#64748b;margin-top:2px">No further payment required</div>
+              </div>
+              <div class="paid-badge">
+                <div class="paid-badge-title">PAID</div>
+                <div class="paid-badge-sub">Paid in Full · ₹0 Due</div>
+              </div>
+            `
+            : `
+              <div>
+                <div style="font-size:12px;font-weight:700;color:#334155">Scan to Pay via UPI</div>
+                <div style="font-size:11px;color:#64748b;margin-top:2px">Works with GPay, PhonePe, Paytm &amp; BHIM</div>
+              </div>
+              ${safeQr ? `<div class="qr"><img src="${safeQr}" alt="UPI QR Code" /></div>` : ""}
+            `
+        }
         <div>
           <div class="lbl">${b.closingBalance > 0 ? "Amount Payable Now" : "Billed Statement Total"}</div>
           <div class="pay">₹${formatINR(payable)}</div>

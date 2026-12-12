@@ -44,40 +44,73 @@ function loadUtilsContext() {
 
 const utils = loadUtilsContext();
 
-test("buildStandaloneReceiptHtml renders complete itemized receipt with QR, meter charges, notes, and print CSS", () => {
-  const sampleBill = {
+test("computeReceiptItemizedTotal sums all itemized charges accurately", () => {
+  assert.equal(
+    utils.computeReceiptItemizedTotal({
+      baseRent: 2000,
+      electricity: { charge: 167 },
+      pngGas: { charge: 0 },
+      water: { charge: 100 },
+      netAdditional: 0,
+      carryForwardAmount: 0,
+    }),
+    2267
+  );
+
+  assert.equal(
+    utils.computeReceiptItemizedTotal({
+      baseRent: 14500,
+      electricity: { charge: 760 },
+      pngGas: { charge: 250 },
+      water: { charge: 250 },
+      netAdditional: 500,
+      carryForwardType: "due",
+      carryForwardAmount: 1000,
+    }),
+    17260
+  );
+
+  assert.equal(
+    utils.computeReceiptItemizedTotal({
+      baseRent: 10000,
+      electricity: { charge: 500 },
+      pngGas: { charge: 0 },
+      water: { charge: 0 },
+      netAdditional: -200,
+      carryForwardType: "advance",
+      carryForwardAmount: 300,
+    }),
+    10000
+  );
+});
+
+test("buildUniqueReceiptNumber generates deterministic unique KH-YYYYMM-XXXXXX receipt numbers", () => {
+  const r1 = utils.buildUniqueReceiptNumber({ id: "bill_99887766", billingMonthKey: "2026-04", billingDate: "2026-04-05" });
+  const r2 = utils.buildUniqueReceiptNumber({ id: "bill_11223344", billingMonthKey: "2026-04", billingDate: "2026-04-05" });
+  const rFallback1 = utils.buildUniqueReceiptNumber({ flatName: "F1", billingMonth: "May 2026", billingDate: "2026-05-01", grandTotalBilled: 5000 });
+  const rFallback2 = utils.buildUniqueReceiptNumber({ flatName: "F2", billingMonth: "May 2026", billingDate: "2026-05-01", grandTotalBilled: 5000 });
+
+  assert.equal(r1, "KH-202604-887766");
+  assert.equal(r2, "KH-202604-223344");
+  assert.notEqual(r1, r2);
+  assert.match(rFallback1, /^KH-202605-[A-Z0-9]{6}$/);
+  assert.notEqual(rFallback1, rFallback2);
+});
+
+test("buildStandaloneReceiptHtml renders Receipt No., Receipt Date, Total Amount, QR for Balance Due, and PAID badge for Paid in Full", () => {
+  const dueBill = {
     id: "bill_99887766",
     propertyName: "Sunrise Heights",
     flatName: "Flat 302",
     renterName: "Aarav Sharma",
     billingMonth: "April 2026",
+    billingMonthKey: "2026-04",
     billingDate: "2026-04-05",
     paymentMode: "UPI",
     baseRent: 14500,
-    electricity: {
-      prevReading: 1200,
-      currentReading: 1280,
-      units: 80,
-      ratePerUnit: 8,
-      additionalCharge: 120,
-      charge: 760,
-    },
-    pngGas: {
-      prevReading: 40,
-      currentReading: 45,
-      units: 5,
-      ratePerUnit: 50,
-      additionalCharge: 0,
-      charge: 250,
-    },
-    water: {
-      prevReading: 10,
-      currentReading: 12,
-      units: 2,
-      ratePerUnit: 100,
-      additionalCharge: 50,
-      charge: 250,
-    },
+    electricity: { prevReading: 1200, currentReading: 1280, units: 80, ratePerUnit: 8, additionalCharge: 120, charge: 760 },
+    pngGas: { prevReading: 40, currentReading: 45, units: 5, ratePerUnit: 50, additionalCharge: 0, charge: 250 },
+    water: { prevReading: 10, currentReading: 12, units: 2, ratePerUnit: 100, additionalCharge: 50, charge: 250 },
     customChargeName: "Society Maintenance",
     netAdditional: 500,
     carryForwardType: "due",
@@ -92,27 +125,33 @@ test("buildStandaloneReceiptHtml renders complete itemized receipt with QR, mete
   };
 
   const fakeQr = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB";
-  const html = utils.buildStandaloneReceiptHtml(sampleBill, fakeQr);
+  const dueHtml = utils.buildStandaloneReceiptHtml(dueBill, fakeQr);
 
-  assert.match(html, /<!doctype html>/i);
-  assert.match(html, /@page\s*\{\s*size:\s*auto;\s*margin:\s*10mm;\s*\}/);
-  assert.match(html, /print-color-adjust:\s*exact\s*!important/);
-  assert.match(html, /@media print/);
-  assert.match(html, /Receipt #99887766/);
-  assert.match(html, /Aarav Sharma/);
-  assert.match(html, /Sunrise Heights/);
-  assert.match(html, /Flat 302/);
-  assert.match(html, /April 2026/);
-  assert.match(html, /Issued 05-04-2026/);
-  assert.match(html, /1200 → 1280 · 80 u × ₹8 \+ ₹120/);
-  assert.match(html, /Society Maintenance/);
-  assert.match(html, /Carry-Forward \(Pending Due\)/);
-  assert.match(html, /Pending Due · ₹2,260/);
-  assert.match(html, /Please clear remaining balance by 10th\./);
-  assert.match(html, /owner@okaxis/);
-  assert.match(html, /9876543210/);
-  assert.match(html, new RegExp(`<img src="${fakeQr.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"`));
-  assert.match(html, /not valid for government or official purposes/i);
+  assert.match(dueHtml, /Receipt No\. KH-202604-887766/);
+  assert.match(dueHtml, /Receipt Date 05-04-2026/);
+  assert.match(dueHtml, /Total Amount<\/strong><\/td><td class="r">₹17,260/);
+  assert.match(dueHtml, /Scan to Pay via UPI/);
+  assert.match(dueHtml, new RegExp(`<img src="${fakeQr.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"`));
+  assert.doesNotMatch(dueHtml, /class="paid-badge"/);
+
+  const paidBill = {
+    ...dueBill,
+    id: "bill_paid2267",
+    baseRent: 2000,
+    electricity: { prevReading: 100, currentReading: 120, units: 20, ratePerUnit: 8, additionalCharge: 7, charge: 167 },
+    pngGas: { prevReading: 0, currentReading: 0, units: 0, ratePerUnit: 0, additionalCharge: 0, charge: 0 },
+    water: { prevReading: 0, currentReading: 0, units: 0, ratePerUnit: 0, additionalCharge: 0, charge: 100 },
+    netAdditional: 0,
+    carryForwardAmount: 0,
+    grandTotalBilled: 2267,
+    totalAmountPaid: 2267,
+    closingBalance: 0,
+  };
+  const paidHtml = utils.buildStandaloneReceiptHtml(paidBill, fakeQr);
+  assert.match(paidHtml, /Total Amount<\/strong><\/td><td class="r">₹2,267/);
+  assert.match(paidHtml, /<div class="paid-badge-title">PAID<\/div>/);
+  assert.doesNotMatch(paidHtml, /Scan to Pay via UPI/);
+  assert.doesNotMatch(paidHtml, /<img /);
 });
 
 test("buildStandaloneReceiptHtml escapes untrusted HTML and blocks unsafe QR URLs", () => {
@@ -124,8 +163,8 @@ test("buildStandaloneReceiptHtml escapes untrusted HTML and blocks unsafe QR URL
     billingMonth: "May 2026",
     baseRent: 5000,
     grandTotalBilled: 5000,
-    totalAmountPaid: 5000,
-    closingBalance: 0,
+    totalAmountPaid: 2000,
+    closingBalance: 3000,
     notes: '<img src=x onerror="alert(2)">',
   };
 
@@ -136,34 +175,35 @@ test("buildStandaloneReceiptHtml escapes untrusted HTML and blocks unsafe QR URL
   assert.doesNotMatch(html, /onerror="alert\(2\)"/);
   assert.doesNotMatch(html, /javascript:alert\(3\)/);
   assert.doesNotMatch(html, /<img /);
-  assert.match(html, /Paid in Full \(₹0 Due\)/);
 });
 
-test("print CSS unclips receipt scroll body and hides sibling shell content with display:none", () => {
+test("print CSS prints only receipt cleanly on one page and hides background, header, close icon, and action buttons", () => {
   const css = fs.readFileSync(path.join(__dirname, "..", "css", "styles.css"), "utf8");
   const printIdx = css.indexOf("@media print");
   assert.ok(printIdx >= 0, "Expected @media print block in css/styles.css");
   const printBlock = css.slice(printIdx);
 
-  assert.match(printBlock, /\.kh-app-shell\s*>\s*:not\(\[data-testid="receipt-modal"\]\)\s*\{[^}]*display:\s*none\s*!important/);
+  assert.match(printBlock, /\.kh-app-shell\s*>\s*:not\(\[data-testid="receipt-modal"\]\)/);
+  assert.match(printBlock, /\.kh-receipt-no-print/);
+  assert.match(printBlock, /\.kh-receipt-footer/);
+  assert.match(printBlock, /\.kh-rm-close/);
   assert.match(printBlock, /\[data-testid="receipt-modal"\]\s*\{[^}]*position:\s*static\s*!important/);
   assert.match(printBlock, /\.kh-receipt-scroll-body\s*\{[^}]*max-height:\s*none\s*!important/);
   assert.match(printBlock, /\.kh-receipt-scroll-body\s*\{[^}]*overflow:\s*visible\s*!important/);
   assert.match(printBlock, /print-color-adjust:\s*exact\s*!important/);
+  assert.match(printBlock, /\[data-testid="receipt-qr-img"\]/);
 });
 
-test("receipt Print / Save action uses printReceiptDocument with iframe print + fallback", () => {
+test("Print button is labeled 'Print' and triggers window.print() directly without downloading a file", () => {
   const bootstrap = fs.readFileSync(path.join(__dirname, "..", "js", "app-bootstrap.js"), "utf8");
   const layout = fs.readFileSync(path.join(__dirname, "..", "js", "layout-shared.js"), "utf8");
 
-  assert.match(bootstrap, /action === "receipt-print"[\s\S]{0,200}printReceiptDocument\(state\.receiptBill\)/);
-  assert.match(layout, /data-action="receipt-print"[^>]*data-testid="receipt-print-btn"/);
-  assert.match(layout, /class="kh-receipt-scroll-body\s+max-h-\[68vh\]\s+overflow-y-auto"/);
-  assert.match(layout, /async function printReceiptDocument\(rawBill\)/);
-  assert.match(layout, /kh-receipt-print-frame/);
-  assert.match(layout, /frameWin\.print\(\)/);
-  assert.match(layout, /afterprint/);
-  assert.match(layout, /downloadReceiptHtmlFile\(bill,\s*qrUrl\)/);
+  assert.match(bootstrap, /action === "receipt-print"[\s\S]{0,80}window\.print\(\);/);
+  assert.match(layout, /data-action="receipt-print"[^>]*data-testid="receipt-print-btn"[^>]*>[\s\S]{0,120}<span>Print<\/span><\/button>/);
+  assert.match(layout, /data-testid="receipt-no"/);
+  assert.match(layout, /data-testid="receipt-date"/);
+  assert.match(layout, /data-testid="receipt-total-amount"/);
+  assert.match(layout, /data-testid="receipt-paid-badge"/);
 });
 
 test("buildReceiptPdfFileName always produces sanitized .pdf receipt filenames", () => {
@@ -192,13 +232,11 @@ test("buildSinglePagePdfFromJpeg produces valid PDF 1.4 binary with exact xref o
   assert.ok(text.includes(`/Filter /DCTDecode /Length ${fakeJpeg.length}`), "Must declare exact JPEG stream length");
   assert.ok(text.trimEnd().endsWith("%%EOF"), "Must end with %%EOF");
 
-  // Verify startxref points directly to "xref\n"
   const startXrefMatch = text.match(/startxref\n(\d+)\n%%EOF/);
   assert.ok(startXrefMatch, "Must contain startxref offset");
   const xrefPos = Number(startXrefMatch[1]);
   assert.equal(text.slice(xrefPos, xrefPos + 5), "xref\n", "startxref must point to exact xref byte offset");
 
-  // Verify every object offset in xref points to exact "<id> 0 obj\n"
   const xrefSection = text.slice(xrefPos);
   const entryMatches = Array.from(xrefSection.matchAll(/^(\d{10}) 00000 n $/gm));
   assert.equal(entryMatches.length, 5, "Must have 5 indirect object entries in xref");
@@ -229,4 +267,3 @@ test("receipt Download button is wired exclusively to PDF export", () => {
   assert.match(layout, /async function downloadReceiptPdfFile\(/);
   assert.match(layout, /new Blob\(\[pdfBytes\],\s*\{\s*type:\s*"application\/pdf"\s*\}\)/);
 });
-

@@ -1072,16 +1072,15 @@ function renderReceiptModal() {
   if (!rawBill) return "";
   const bill = getImmutableReceiptData(rawBill);
   const payable = bill.closingBalance > 0 ? bill.closingBalance : bill.grandTotalBilled;
-  const receiptRef = String(bill.id || "REC")
-    .replace(/[^a-zA-Z0-9]/g, "")
-    .slice(-8)
-    .toUpperCase();
+  const receiptNo = buildUniqueReceiptNumber(bill);
+  const itemizedTotal = computeReceiptItemizedTotal(bill);
   const statusMeta =
     bill.closingBalance > 0
       ? { label: `Pending Due · ₹${formatINR(bill.closingBalance)}`, short: "Balance Due" }
       : bill.closingBalance < 0
       ? { label: `Advance Credit · ₹${formatINR(Math.abs(bill.closingBalance))}`, short: "Advance Paid" }
       : { label: "Paid in Full (₹0 Due)", short: "Paid in Full" };
+  const isPaidInFull = statusMeta.short === "Paid in Full";
   const formatMeterDetail = (m) => {
     const prev = Number(m?.prevReading) || 0;
     const curr = Number(m?.currentReading) || 0;
@@ -1113,40 +1112,48 @@ function renderReceiptModal() {
               Monthly Rent Statement
             </div>
             <div class="kh-rm-muted flex flex-wrap items-center gap-2 text-xs font-mono tabular-nums pt-0.5">
-              <span>Receipt #${esc(receiptRef)}</span>
+              <span>Receipt No. ${esc(receiptNo)}</span>
             </div>
           </div>
           <div class="flex items-start gap-3">
             <div class="text-right">
               <div class="kh-rm-title text-base font-bold leading-tight">${esc(bill.billingMonth)}</div>
-              <div class="kh-rm-muted text-xs font-mono tabular-nums mt-0.5">Issued ${esc(issuedDateStr)}</div>
+              <div class="kh-rm-muted text-xs font-mono tabular-nums mt-0.5">Receipt Date ${esc(issuedDateStr)}</div>
             </div>
             <button type="button" data-action="close-receipt" aria-label="Close receipt" class="kh-rm-close kh-receipt-no-print h-8 w-8 rounded-lg border flex items-center justify-center cursor-pointer transition shrink-0">${iconHtml("x", "h-4 w-4")}</button>
           </div>
         </div>
 
-        <div class="kh-receipt-strip px-6 py-3.5 grid grid-cols-2 sm:grid-cols-12 gap-x-5 gap-y-2.5 text-xs">
-          <div class="sm:col-span-3 min-w-0">
+        <div class="kh-receipt-strip px-6 py-3.5 grid grid-cols-2 sm:grid-cols-3 gap-x-5 gap-y-2.5 text-xs">
+          <div class="min-w-0">
+            <div class="text-[11px] font-medium text-slate-500">Receipt No.</div>
+            <div class="font-mono font-bold text-sm truncate mt-0.5 text-slate-900" data-testid="receipt-no">${esc(receiptNo)}</div>
+          </div>
+          <div class="min-w-0">
+            <div class="text-[11px] font-medium text-slate-500">Receipt Date</div>
+            <div class="font-mono font-semibold text-sm truncate mt-0.5 text-slate-900" data-testid="receipt-date">${esc(issuedDateStr)}</div>
+          </div>
+          <div class="min-w-0 sm:text-right">
+            <div class="text-[11px] font-medium text-slate-500">Account Status</div>
+            <div class="font-bold text-sm mt-0.5 ${bill.closingBalance > 0 ? "text-rose-700" : bill.closingBalance < 0 ? "text-sky-700" : "text-emerald-700"}" data-testid="receipt-account-status">${esc(statusMeta.short)}</div>
+          </div>
+          <div class="min-w-0">
             <div class="text-[11px] font-medium text-slate-500">Tenant</div>
             <div class="font-bold text-sm truncate mt-0.5 text-slate-900" data-testid="receipt-tenant-name">${esc(bill.renterName)}</div>
           </div>
-          <div class="sm:col-span-4 min-w-0">
+          <div class="min-w-0">
             <div class="text-[11px] font-medium text-slate-500">Property &amp; Unit</div>
             <div class="font-semibold text-sm truncate mt-0.5 text-slate-900">${esc(bill.propertyName)} · ${esc(bill.flatName)}</div>
           </div>
-          <div class="sm:col-span-2 min-w-0">
+          <div class="min-w-0 sm:text-right">
             <div class="text-[11px] font-medium text-slate-500">Payment Mode</div>
             <div class="font-semibold text-sm truncate mt-0.5 text-slate-900">${esc(bill.paymentMode || "—")}</div>
-          </div>
-          <div class="sm:col-span-3 min-w-0 sm:text-right">
-            <div class="text-[11px] font-medium text-slate-500">Account Status</div>
-            <div class="font-bold text-sm mt-0.5 ${bill.closingBalance > 0 ? "text-rose-700" : bill.closingBalance < 0 ? "text-sky-700" : "text-emerald-700"}">${esc(statusMeta.short)}</div>
           </div>
         </div>
 
         <div class="kh-receipt-scroll-body max-h-[68vh] overflow-y-auto">
-          <div class="grid grid-cols-1 md:grid-cols-12">
-            <div class="md:col-span-7 p-6 flex flex-col justify-between gap-5">
+          <div class="kh-receipt-body-grid grid grid-cols-1 md:grid-cols-12">
+            <div class="kh-receipt-left-col md:col-span-7 p-6 flex flex-col justify-between gap-5">
               <div>
                 <div class="text-xs font-semibold mb-3 text-slate-700">Itemized Charges</div>
                 <table class="w-full text-sm border-collapse">
@@ -1200,6 +1207,12 @@ function renderReceiptModal() {
                       <td class="py-2.5 text-right font-semibold align-top whitespace-nowrap ${bill.carryForwardAmount ? (bill.carryForwardType === "advance" ? "text-sky-700" : "text-rose-700") : "text-slate-900"}" data-testid="receipt-carry-forward">${bill.carryForwardAmount ? `${bill.carryForwardType === "advance" ? "-" : "+"}₹${formatINR(bill.carryForwardAmount)}` : "₹0"}</td>
                     </tr>
                   </tbody>
+                  <tfoot>
+                    <tr class="kh-receipt-total-row border-t-2 border-slate-300 bg-slate-50" data-testid="receipt-total-amount-row">
+                      <td class="py-2.5 pl-2 pr-3 font-sans font-extrabold text-sm text-slate-900">Total Amount</td>
+                      <td class="py-2.5 pr-2 text-right font-mono font-extrabold text-sm tabular-nums whitespace-nowrap text-slate-900" data-testid="receipt-total-amount">${itemizedTotal < 0 ? "-" : ""}₹${formatINR(Math.abs(itemizedTotal))}</td>
+                    </tr>
+                  </tfoot>
                 </table>
               </div>
 
@@ -1224,19 +1237,38 @@ function renderReceiptModal() {
               </div>
             </div>
 
-            <div class="md:col-span-5 p-6 flex flex-col items-center justify-between text-center gap-4 border-t md:border-t-0 md:border-l border-slate-200 bg-slate-50">
-              <div class="w-full space-y-1">
-                <div class="text-xs font-semibold text-slate-700">Scan to Pay via UPI</div>
-                <div class="text-[11px] text-slate-500">Works with GPay, PhonePe, Paytm &amp; BHIM</div>
-              </div>
+            <div class="kh-receipt-right-col md:col-span-5 p-6 flex flex-col items-center justify-between text-center gap-4 border-t md:border-t-0 md:border-l border-slate-200 bg-slate-50">
+              ${
+                isPaidInFull
+                  ? `
+                    <div class="w-full space-y-1">
+                      <div class="text-xs font-semibold text-emerald-700">Payment Settled</div>
+                      <div class="text-[11px] text-slate-500">No further payment required</div>
+                    </div>
 
-              <div class="rounded-xl p-3 bg-white border border-slate-300" id="kh-receipt-qr-box">
-                ${
-                  state.receiptQrUrl
-                    ? `<img src="${state.receiptQrUrl}" alt="UPI QR Code" class="h-44 w-44 object-contain" data-testid="receipt-qr-img" />`
-                    : `<div class="h-44 w-44 flex items-center justify-center text-xs text-slate-500">Generating QR...</div>`
-                }
-              </div>
+                    <div class="kh-receipt-paid-badge flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-emerald-600 bg-emerald-50 px-7 py-6 text-emerald-700" data-testid="receipt-paid-badge">
+                      <div class="inline-flex h-11 w-11 items-center justify-center rounded-full bg-emerald-600 text-white">
+                        ${iconHtml("check", "h-6 w-6")}
+                      </div>
+                      <div class="text-3xl font-extrabold tracking-[0.18em] leading-none">PAID</div>
+                      <div class="text-[11px] font-semibold">Paid in Full · ₹0 Due</div>
+                    </div>
+                  `
+                  : `
+                    <div class="w-full space-y-1">
+                      <div class="text-xs font-semibold text-slate-700">Scan to Pay via UPI</div>
+                      <div class="text-[11px] text-slate-500">Works with GPay, PhonePe, Paytm &amp; BHIM</div>
+                    </div>
+
+                    <div class="rounded-xl p-3 bg-white border border-slate-300" id="kh-receipt-qr-box">
+                      ${
+                        state.receiptQrUrl
+                          ? `<img src="${state.receiptQrUrl}" alt="UPI QR Code" class="h-44 w-44 object-contain" data-testid="receipt-qr-img" />`
+                          : `<div class="h-44 w-44 flex items-center justify-center text-xs text-slate-500">Generating QR...</div>`
+                      }
+                    </div>
+                  `
+              }
 
               <div class="w-full">
                 <div class="text-[11px] font-medium text-slate-500">${bill.closingBalance > 0 ? "Amount Payable Now" : "Billed Statement Total"}</div>
@@ -1270,7 +1302,7 @@ function renderReceiptModal() {
           <div class="flex flex-wrap items-center gap-2">
             <button type="button" data-action="receipt-whatsapp" data-testid="receipt-whatsapp-btn" class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 px-4 py-2 text-xs font-semibold text-white transition cursor-pointer whitespace-nowrap shrink-0">${iconHtml("share-2", "h-3.5 w-3.5")}<span>WhatsApp</span></button>
             <button type="button" data-action="receipt-download" data-testid="receipt-download-btn" class="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 px-4 py-2 text-xs font-semibold text-white transition cursor-pointer whitespace-nowrap shrink-0">${iconHtml("download", "h-3.5 w-3.5")}<span>Download</span></button>
-            <button type="button" data-action="receipt-print" data-testid="receipt-print-btn" class="kh-receipt-btn-primary inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0">${iconHtml("printer", "h-3.5 w-3.5")}<span>Print / Save</span></button>
+            <button type="button" data-action="receipt-print" data-testid="receipt-print-btn" class="kh-receipt-btn-primary inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0">${iconHtml("printer", "h-3.5 w-3.5")}<span>Print</span></button>
           </div>
         </div>
         ${
@@ -1413,10 +1445,9 @@ function downloadReceiptHtmlFile(rawBill, qrUrl = "") {
 async function renderReceiptPdfCanvas(rawBill, qrUrl = "") {
   const b = getImmutableReceiptData(rawBill);
   const payable = b.closingBalance > 0 ? b.closingBalance : b.grandTotalBilled;
-  const receiptRef = String(b.id || "REC")
-    .replace(/[^a-zA-Z0-9]/g, "")
-    .slice(-8)
-    .toUpperCase();
+  const itemizedTotal = computeReceiptItemizedTotal(b);
+  const receiptNo = buildUniqueReceiptNumber(b);
+  const isPaidInFull = roundMoney(Number(b.closingBalance) || 0) === 0;
   const statusText =
     b.closingBalance > 0
       ? `Pending Due · ₹${formatINR(b.closingBalance)}`
@@ -1445,7 +1476,7 @@ async function renderReceiptPdfCanvas(rawBill, qrUrl = "") {
     return add > 0 ? `${readingPart} · ${unitPart} + ₹${formatINR(add)}` : `${readingPart} · ${unitPart}`;
   };
 
-  const qrImg = qrUrl ? await loadImageFromDataUrl(qrUrl) : null;
+  const qrImg = !isPaidInFull && qrUrl ? await loadImageFromDataUrl(qrUrl) : null;
 
   const W = 820;
   const SCALE = 2;
@@ -1483,12 +1514,12 @@ async function renderReceiptPdfCanvas(rawBill, qrUrl = "") {
   const noteLines = b.notes ? wrapCanvasLines(mctx, `Note: ${b.notes}`, LEFT_W - PAD * 2) : [];
 
   const headerH = 82;
-  const stripH = 66;
+  const stripH = 108;
   const tableHeaderH = 28;
-  const rowsTotalH = chargeRows.reduce((sum, r) => sum + (r.sub ? 48 : 34), 0);
+  const rowsTotalH = chargeRows.reduce((sum, r) => sum + (r.sub ? 48 : 34), 0) + 40;
   const totalsH = 118 + (noteLines.length ? 12 + noteLines.length * 17 : 0);
   const leftBodyH = PAD + tableHeaderH + rowsTotalH + 18 + totalsH + PAD;
-  const rightBodyH = PAD + 44 + (qrImg ? 202 : 24) + 64 + 102 + PAD;
+  const rightBodyH = PAD + 44 + (isPaidInFull ? 168 : qrImg ? 202 : 24) + 64 + 102 + PAD;
   const bodyH = Math.max(leftBodyH, rightBodyH);
   const disclaimerH = 42;
   const H = headerH + stripH + bodyH + disclaimerH;
@@ -1499,11 +1530,8 @@ async function renderReceiptPdfCanvas(rawBill, qrUrl = "") {
   const ctx = canvas.getContext("2d");
   ctx.scale(SCALE, SCALE);
 
-  // Pure white background
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, W, H);
-
-  // Outer subtle card border
   ctx.strokeStyle = "#cbd5e1";
   ctx.lineWidth = 1.5;
   ctx.strokeRect(0.75, 0.75, W - 1.5, H - 1.5);
@@ -1518,7 +1546,7 @@ async function renderReceiptPdfCanvas(rawBill, qrUrl = "") {
 
   ctx.fillStyle = "#cbd5e1";
   ctx.font = "500 12px ui-monospace, SFMono-Regular, Menlo, monospace";
-  ctx.fillText(`Receipt #${receiptRef}`, PAD, 59);
+  ctx.fillText(`Receipt No. ${receiptNo}`, PAD, 59);
 
   ctx.textAlign = "right";
   ctx.fillStyle = "#ffffff";
@@ -1527,10 +1555,10 @@ async function renderReceiptPdfCanvas(rawBill, qrUrl = "") {
 
   ctx.fillStyle = "#cbd5e1";
   ctx.font = "500 12px ui-monospace, SFMono-Regular, Menlo, monospace";
-  ctx.fillText(`Issued ${issuedDate}`, W - PAD, 59);
+  ctx.fillText(`Receipt Date ${issuedDate}`, W - PAD, 59);
   ctx.textAlign = "left";
 
-  // 2. Summary Strip
+  // 2. Top Details Strip (3x2 grid)
   const stripY = headerH;
   ctx.fillStyle = "#f8fafc";
   ctx.fillRect(1, stripY, W - 2, stripH);
@@ -1541,33 +1569,34 @@ async function renderReceiptPdfCanvas(rawBill, qrUrl = "") {
   ctx.lineTo(W, stripY + stripH);
   ctx.stroke();
 
-  const drawStripField = (x, label, value, opts = {}) => {
+  const drawStripField = (x, rowIdx, label, value, opts = {}) => {
     const align = opts.align || "left";
-    const maxWidth = opts.maxWidth || 180;
+    const maxWidth = opts.maxWidth || 225;
+    const baseY = stripY + (rowIdx === 0 ? 22 : 68);
     ctx.textAlign = align;
     ctx.fillStyle = "#64748b";
     ctx.font = "500 11px system-ui, -apple-system, sans-serif";
-    ctx.fillText(label, x, stripY + 25);
+    ctx.fillText(label, x, baseY);
 
     ctx.fillStyle = opts.color || "#0f172a";
-    ctx.font = "700 13px system-ui, -apple-system, sans-serif";
+    ctx.font = opts.font || "700 13px system-ui, -apple-system, sans-serif";
     let text = String(value || "—");
     while (text.length > 3 && ctx.measureText(text).width > maxWidth) {
       text = `${text.slice(0, -2)}…`;
     }
-    ctx.fillText(text, x, stripY + 45);
+    ctx.fillText(text, x, baseY + 19);
     ctx.textAlign = "left";
   };
 
-  drawStripField(PAD, "Tenant", b.renterName || "—", { maxWidth: 175 });
-  drawStripField(PAD + 190, "Property & Unit", `${b.propertyName || "—"} · ${b.flatName || "—"}`, { maxWidth: 235 });
-  drawStripField(PAD + 445, "Payment Mode", b.paymentMode || "—", { maxWidth: 145 });
-  drawStripField(W - PAD, "Account Status", statusShort, { align: "right", color: statusColor, maxWidth: 155 });
+  drawStripField(PAD, 0, "Receipt No.", receiptNo, { font: "700 13px ui-monospace, SFMono-Regular, Menlo, monospace" });
+  drawStripField(PAD + 260, 0, "Receipt Date", issuedDate, { font: "700 13px ui-monospace, SFMono-Regular, Menlo, monospace" });
+  drawStripField(W - PAD, 0, "Account Status", statusShort, { align: "right", color: statusColor });
+  drawStripField(PAD, 1, "Tenant", b.renterName || "—");
+  drawStripField(PAD + 260, 1, "Property & Unit", `${b.propertyName || "—"} · ${b.flatName || "—"}`);
+  drawStripField(W - PAD, 1, "Payment Mode", b.paymentMode || "—", { align: "right" });
 
   // 3. Two-column main section
   const bodyY = stripY + stripH;
-
-  // Right column tinted backdrop + vertical divider
   ctx.fillStyle = "#f8fafc";
   ctx.fillRect(LEFT_W, bodyY, RIGHT_W - 1, bodyH);
   ctx.strokeStyle = "#e2e8f0";
@@ -1577,7 +1606,6 @@ async function renderReceiptPdfCanvas(rawBill, qrUrl = "") {
   ctx.lineTo(LEFT_W, bodyY + bodyH);
   ctx.stroke();
 
-  // Left column: Itemized table
   let ly = bodyY + PAD;
   ctx.fillStyle = "#64748b";
   ctx.font = "600 11px system-ui, -apple-system, sans-serif";
@@ -1620,6 +1648,26 @@ async function renderReceiptPdfCanvas(rawBill, qrUrl = "") {
     ctx.lineTo(LEFT_W - PAD, ly - 4);
     ctx.stroke();
   }
+
+  // Bold Total Amount row at bottom of itemized charges
+  ctx.fillStyle = "#f8fafc";
+  ctx.fillRect(PAD, ly, LEFT_W - PAD * 2, 34);
+  ctx.strokeStyle = "#cbd5e1";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(PAD, ly);
+  ctx.lineTo(LEFT_W - PAD, ly);
+  ctx.stroke();
+  ctx.lineWidth = 1;
+
+  ctx.fillStyle = "#0f172a";
+  ctx.font = "800 14px system-ui, -apple-system, sans-serif";
+  ctx.fillText("Total Amount", PAD + 8, ly + 22);
+  ctx.textAlign = "right";
+  ctx.font = "800 14px ui-monospace, SFMono-Regular, Menlo, monospace";
+  ctx.fillText(`${itemizedTotal < 0 ? "-" : ""}₹${formatINR(Math.abs(itemizedTotal))}`, LEFT_W - PAD - 8, ly + 22);
+  ctx.textAlign = "left";
+  ly += 40;
 
   // Totals block
   ly += 10;
@@ -1679,33 +1727,64 @@ async function renderReceiptPdfCanvas(rawBill, qrUrl = "") {
     });
   }
 
-  // Right column: UPI QR & payee info
+  // Right column: PAID badge when Paid in Full, else UPI QR
   const rxCenter = LEFT_W + RIGHT_W / 2;
   let ry = bodyY + PAD;
 
   ctx.textAlign = "center";
-  ctx.fillStyle = "#334155";
-  ctx.font = "700 13px system-ui, -apple-system, sans-serif";
-  ctx.fillText("Scan to Pay via UPI", rxCenter, ry + 14);
-  ctx.fillStyle = "#64748b";
-  ctx.font = "500 11px system-ui, -apple-system, sans-serif";
-  ctx.fillText("Works with GPay, PhonePe, Paytm & BHIM", rxCenter, ry + 32);
+  if (isPaidInFull) {
+    ctx.fillStyle = "#15803d";
+    ctx.font = "700 13px system-ui, -apple-system, sans-serif";
+    ctx.fillText("Payment Settled", rxCenter, ry + 14);
+    ctx.fillStyle = "#64748b";
+    ctx.font = "500 11px system-ui, -apple-system, sans-serif";
+    ctx.fillText("No further payment required", rxCenter, ry + 32);
 
-  ry += 48;
-  if (qrImg) {
-    const qrBox = 186;
-    const qrX = rxCenter - qrBox / 2;
-    ctx.fillStyle = "#ffffff";
-    ctx.strokeStyle = "#cbd5e1";
-    ctx.lineWidth = 1;
+    ry += 56;
+    const badgeW = 196;
+    const badgeH = 124;
+    const badgeX = rxCenter - badgeW / 2;
+    ctx.fillStyle = "#f0fdf4";
+    ctx.strokeStyle = "#15803d";
+    ctx.lineWidth = 2.5;
     ctx.beginPath();
-    ctx.roundRect(qrX, ry, qrBox, qrBox, 12);
+    ctx.roundRect(badgeX, ry, badgeW, badgeH, 16);
     ctx.fill();
     ctx.stroke();
-    ctx.drawImage(qrImg, qrX + 10, ry + 10, qrBox - 20, qrBox - 20);
-    ry += qrBox + 20;
+    ctx.lineWidth = 1;
+
+    ctx.fillStyle = "#15803d";
+    ctx.font = "900 34px system-ui, -apple-system, sans-serif";
+    ctx.fillText("PAID", rxCenter, ry + 64);
+
+    ctx.fillStyle = "#166534";
+    ctx.font = "700 12px system-ui, -apple-system, sans-serif";
+    ctx.fillText("Paid in Full · ₹0 Due", rxCenter, ry + 94);
+    ry += badgeH + 26;
   } else {
-    ry += 16;
+    ctx.fillStyle = "#334155";
+    ctx.font = "700 13px system-ui, -apple-system, sans-serif";
+    ctx.fillText("Scan to Pay via UPI", rxCenter, ry + 14);
+    ctx.fillStyle = "#64748b";
+    ctx.font = "500 11px system-ui, -apple-system, sans-serif";
+    ctx.fillText("Works with GPay, PhonePe, Paytm & BHIM", rxCenter, ry + 32);
+
+    ry += 48;
+    if (qrImg) {
+      const qrBox = 186;
+      const qrX = rxCenter - qrBox / 2;
+      ctx.fillStyle = "#ffffff";
+      ctx.strokeStyle = "#cbd5e1";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.roundRect(qrX, ry, qrBox, qrBox, 12);
+      ctx.fill();
+      ctx.stroke();
+      ctx.drawImage(qrImg, qrX + 10, ry + 10, qrBox - 20, qrBox - 20);
+      ry += qrBox + 20;
+    } else {
+      ry += 16;
+    }
   }
 
   ctx.fillStyle = "#64748b";
