@@ -87,8 +87,11 @@ async function refreshWorkspaceFromSheets(silent = true) {
     const res = await fetchAppsScriptWorkspace();
     if (res.ok) {
       state.lastSheetSyncMs = Date.now();
+      const prevWsSnap = serializeForChangeCheck(state.workspace);
       applyLiveWorkspace(res.data);
-      renderApp();
+      if (hasSerializedDataChanged(prevWsSnap, state.workspace)) {
+        renderApp();
+      }
       return true;
     }
     if (!silent && res.error) showToast(`Sync warning: ${res.error}`);
@@ -336,28 +339,48 @@ async function startSessionMonitors() {
     renderApp();
   });
   state.unsubAdminNotifs = subscribeFirebaseNotifications((items) => {
+    const prevSnap = serializeForChangeCheck(state.adminPanel.notifications);
     state.adminPanel.notifications = items;
-    if (state.currentPage === "alerts") renderApp();
+    if (state.currentPage === "alerts" && hasSerializedDataChanged(prevSnap, items)) renderApp();
   });
   state.unsubAdminMedia = subscribeFirebaseMediaVerification({
-    onGlobalUpdate: (globalMap) => { state.adminPanel.mediaGlobalByMonth = globalMap; if (state.currentPage === "alerts") renderApp(); },
-    onRentersUpdate: (renterDocs) => { state.adminPanel.mediaRenterDocs = renterDocs; if (state.currentPage === "alerts") renderApp(); },
-    onHistoryUpdate: (historyPhotos) => { state.adminPanel.mediaHistoryPhotos = historyPhotos; if (state.currentPage === "alerts") renderApp(); },
-    onReadingLogsUpdate: (readingLogs) => { state.adminPanel.mediaReadingLogs = readingLogs; if (state.currentPage === "alerts") renderApp(); },
+    onGlobalUpdate: (globalMap) => {
+      const prevSnap = serializeForChangeCheck(state.adminPanel.mediaGlobalByMonth);
+      state.adminPanel.mediaGlobalByMonth = globalMap;
+      if (state.currentPage === "alerts" && hasSerializedDataChanged(prevSnap, globalMap)) renderApp();
+    },
+    onRentersUpdate: (renterDocs) => {
+      const prevSnap = serializeForChangeCheck(state.adminPanel.mediaRenterDocs);
+      state.adminPanel.mediaRenterDocs = renterDocs;
+      if (state.currentPage === "alerts" && hasSerializedDataChanged(prevSnap, renterDocs)) renderApp();
+    },
+    onHistoryUpdate: (historyPhotos) => {
+      const prevSnap = serializeForChangeCheck(state.adminPanel.mediaHistoryPhotos);
+      state.adminPanel.mediaHistoryPhotos = historyPhotos;
+      if (state.currentPage === "alerts" && hasSerializedDataChanged(prevSnap, historyPhotos)) renderApp();
+    },
+    onReadingLogsUpdate: (readingLogs) => {
+      const prevSnap = serializeForChangeCheck(state.adminPanel.mediaReadingLogs);
+      state.adminPanel.mediaReadingLogs = readingLogs;
+      if (state.currentPage === "alerts" && hasSerializedDataChanged(prevSnap, readingLogs)) renderApp();
+    },
   });
   state.unsubAdminUtr = subscribeFirebaseUtrPayments((fbRows) => {
+    const prevSnap = serializeForChangeCheck(state.adminPanel.utrPayments);
     state.adminPanel.utrFirebaseRows = fbRows;
     state.adminPanel.utrPayments = mergeUtrPaymentsSources(state.adminPanel.utrSheetRows || [], fbRows || []);
     runUtrThreeMonthProofAutoCleanup(state.adminPanel.utrPayments).catch(() => {});
-    if (state.currentPage === "alerts") renderApp();
+    if (state.currentPage === "alerts" && hasSerializedDataChanged(prevSnap, state.adminPanel.utrPayments)) renderApp();
   });
   state.unsubAdminTickets = subscribeFirebaseMaintenanceTickets((tickets) => {
+    const prevSnap = serializeForChangeCheck(state.adminPanel.tickets);
     state.adminPanel.tickets = tickets;
-    if (state.currentPage === "alerts") renderApp();
+    if (state.currentPage === "alerts" && hasSerializedDataChanged(prevSnap, tickets)) renderApp();
   });
   state.unsubAdminMaintExpenses = subscribeFirebaseMaintenanceExpenses((expenses) => {
+    const prevSnap = serializeForChangeCheck(state.adminPanel.maintenanceExpenses);
     state.adminPanel.maintenanceExpenses = expenses;
-    renderApp();
+    if (hasSerializedDataChanged(prevSnap, expenses)) renderApp();
   });
   window.__khHandleChatImgError = function handleChatImgError(imgEl) {
     if (!imgEl) return;
@@ -378,8 +401,9 @@ async function startSessionMonitors() {
     if (fallbackBox) fallbackBox.classList.remove("hidden");
   };
   state.unsubAdminApps = subscribeFirebaseAppLinks((links) => {
+    const prevSnap = serializeForChangeCheck(state.adminPanel.appLinks);
     state.adminPanel.appLinks = links;
-    if (state.currentPage === "alerts") renderApp();
+    if (state.currentPage === "alerts" && hasSerializedDataChanged(prevSnap, links)) renderApp();
   });
   state.privateChat.unsubChatRooms = subscribeFirebasePrivateChatRooms();
   loadAdminPanelSheetData("all", true).catch(() => {});
@@ -1310,6 +1334,14 @@ document.addEventListener("click", async (e) => {
     }
     const zoomBtn = target.closest("[data-zoom-url]");
     if (zoomBtn) { state.profileZoomPhoto = { url: zoomBtn.getAttribute("data-zoom-url"), title: zoomBtn.getAttribute("data-zoom-title") || "Document" }; renderApp(); return; }
+    const rhSearchClear = target.closest("[data-rh-search-clear]");
+    if (rhSearchClear) {
+      state.rhSearch = "";
+      renderApp();
+      const nextSearchEl = document.getElementById("kh-rh-search");
+      if (nextSearchEl) focusElementWithoutScroll(nextSearchEl);
+      return;
+    }
     const rhExp = target.closest("[data-rh-expand]");
     if (rhExp) { const id = rhExp.getAttribute("data-rh-expand"); state.rhExpandedId = state.rhExpandedId === id ? null : id; renderApp(); return; }
     const rhView = target.closest("[data-rh-view]");
@@ -2205,7 +2237,7 @@ document.addEventListener("input", (e) => {
     else state.adminPanel.ticketSearch = el.value;
     renderApp();
     const nextEl = document.getElementById(el.id);
-    if (nextEl) { nextEl.focus(); nextEl.setSelectionRange(pos, pos); }
+    if (nextEl) { focusElementWithoutScroll(nextEl); nextEl.setSelectionRange(pos, pos); }
     return;
   }
   if (el.hasAttribute("data-mv-reading-input")) {
@@ -2291,7 +2323,7 @@ document.addEventListener("input", (e) => {
     if (el.id === "kh-rh-search") state.rhSearch = el.value; else state.registerUserSearch = el.value;
     renderApp();
     const nextEl = document.getElementById(el.id);
-    if (nextEl) { nextEl.focus(); nextEl.setSelectionRange(pos, pos); }
+    if (nextEl) { focusElementWithoutScroll(nextEl); nextEl.setSelectionRange(pos, pos); }
     return;
   }
   if (el.id === "kh-lfd-ledger-search") { state.landFd.ledgerSearch = el.value; const slot = document.getElementById("kh-lfd-ledger-list-slot"); if (slot && typeof renderLandLedgerContentHtml === "function") { slot.innerHTML = renderLandLedgerContentHtml(); refreshIcons(); } return; }
@@ -3817,7 +3849,9 @@ try {
 
 // Live Firebase Admins listener (shared with Site 1)
 subscribeFirebaseAdmins((liveAdmins) => {
+  const prevUsersSnap = serializeForChangeCheck(state.users);
   state.users = liveAdmins;
+  const usersChanged = hasSerializedDataChanged(prevUsersSnap, liveAdmins);
   if (typeof khSessionCacheWrite === "function" && typeof KH_SESSION_CACHE_KEYS !== "undefined") {
     khSessionCacheWrite(KH_SESSION_CACHE_KEYS.USERS, liveAdmins);
   }
@@ -3850,15 +3884,16 @@ subscribeFirebaseAdmins((liveAdmins) => {
   }
   const forcedOut = checkActiveSessionBlockedAgainstUsers(liveAdmins);
   if (forcedOut) return;
-  if (state.privateChat.open) {
+  if (state.privateChat.open && usersChanged) {
     renderPrivateChatWidget({ preserveFocus: true });
   }
   updateHeaderChatBadge();
   if (
-    state.currentPage === "alerts" ||
-    state.headerModal === "notifications" ||
-    (state.settingsOpen && state.settingsTab === "registerUser" && !state.editingUser) ||
-    (state.profileOpen && state.profileSubPage === "registerUser" && !state.editingUser)
+    usersChanged &&
+    (state.currentPage === "alerts" ||
+      state.headerModal === "notifications" ||
+      (state.settingsOpen && state.settingsTab === "registerUser" && !state.editingUser) ||
+      (state.profileOpen && state.profileSubPage === "registerUser" && !state.editingUser))
   ) {
     renderApp();
   }

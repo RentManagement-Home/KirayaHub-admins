@@ -5,7 +5,13 @@
 }
 html {
   font-family: var(--font-sans);
-  scroll-behavior: smooth;
+  scroll-behavior: auto;
+  overflow-anchor: none;
+}
+body,
+#root,
+#kh-main-content {
+  overflow-anchor: none;
 }
 h1,
 h2,
@@ -882,7 +888,8 @@ COMPREHENSIVE WHITE MODE (LIGHT THEME) — Dynamic Contrast & Surface System
   max-width: 100%;
   overflow-y: auto;
   overflow-x: hidden;
-  scroll-behavior: smooth;
+  scroll-behavior: auto;
+  overflow-anchor: none;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior-y: contain;
 }
@@ -1905,6 +1912,14 @@ COMPREHENSIVE WHITE MODE (LIGHT THEME) — Dynamic Contrast & Surface System
 .kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .kh-rh-panel-card {
   border-color: #3b82f6 !important;
 }
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .kh-rh-search-clear-btn {
+  color: #475569 !important;
+  background-color: #f1f5f9 !important;
+}
+.kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .kh-rh-search-clear-btn:hover {
+  color: #0f172a !important;
+  background-color: #e2e8f0 !important;
+}
 .kh-app-shell[data-theme="light"] .kh-flat-fullscreen-page .kh-calc-grand-card {
   background-color: #ffffff !important;
   background-image: none !important;
@@ -2484,6 +2499,14 @@ COMPREHENSIVE WHITE MODE (LIGHT THEME) — Dynamic Contrast & Surface System
 .kh-app-shell[data-theme="dark"] .kh-flat-fullscreen-page .kh-calc-panel-card,
 .kh-app-shell[data-theme="dark"] .kh-flat-fullscreen-page .kh-rh-panel-card {
   border-color: #3b82f6 !important;
+}
+.kh-app-shell[data-theme="dark"] .kh-flat-fullscreen-page .kh-rh-search-clear-btn {
+  color: #cbd5e1 !important;
+  background-color: rgba(255, 255, 255, 0.12) !important;
+}
+.kh-app-shell[data-theme="dark"] .kh-flat-fullscreen-page .kh-rh-search-clear-btn:hover {
+  color: #ffffff !important;
+  background-color: rgba(255, 255, 255, 0.22) !important;
 }
 .kh-app-shell[data-theme="dark"] .kh-flat-fullscreen-page .kh-flat-back-btn,
 .kh-app-shell[data-theme="dark"] .kh-flat-fullscreen-page .kh-flat-section-tab[aria-selected="false"] {

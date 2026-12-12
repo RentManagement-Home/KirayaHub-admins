@@ -6920,3 +6920,140 @@ function buildOrderedRenterHistoryEntries(property, flat, renterHistory = []) {
     })
     .map((entry) => entry.item);
 }
+
+function buildRenderViewKey({
+  page = "",
+  inlineViewMode = null,
+  selectedFlatId = "",
+  flatActiveTab = "",
+  alertsTab = "",
+  alertsMediaSubTab = "",
+  landTab = "",
+  landSubTab = "",
+  profileSubPage = "",
+} = {}) {
+  const safePage = String(page || "").trim() || "home";
+  if (safePage === "flat") {
+    return `flat:${String(selectedFlatId || "").trim()}:${String(flatActiveTab || "calculator").trim()}`;
+  }
+  if (inlineViewMode === "alerts" || safePage === "alerts") {
+    const tab = String(alertsTab || "utr").trim();
+    const sub = tab === "media" ? `:${String(alertsMediaSubTab || "verification").trim()}` : "";
+    return `alerts:${tab}${sub}`;
+  }
+  if (inlineViewMode === "land" || safePage === "land") {
+    const tab = String(landTab || "land").trim();
+    const sub = tab === "land" ? `:${String(landSubTab || "plots").trim()}` : "";
+    return `land:${tab}${sub}`;
+  }
+  if (inlineViewMode === "profile" || safePage === "profile") {
+    return `profile:${String(profileSubPage || "main").trim()}`;
+  }
+  return safePage;
+}
+
+function shouldPreserveScrollForRender(
+  prevViewKey,
+  nextViewKey,
+  { currentScrollY = 0, currentPanelScrollTop = 0 } = {}
+) {
+  const prev = String(prevViewKey || "").trim();
+  const next = String(nextViewKey || "").trim();
+  if (!next) return false;
+  if (prev && prev === next) return true;
+  if (!prev && (Number(currentScrollY) > 0 || Number(currentPanelScrollTop) > 0)) {
+    return true;
+  }
+  return false;
+}
+
+function computeLockedScrollTarget({ savedTop = 0, maxScroll = 0 } = {}) {
+  const safeSaved = Number.isFinite(Number(savedTop)) ? Math.max(0, Number(savedTop)) : 0;
+  const safeMax = Number.isFinite(Number(maxScroll)) ? Math.max(0, Number(maxScroll)) : 0;
+  return Math.min(safeSaved, safeMax);
+}
+
+function serializeForChangeCheck(value) {
+  try {
+    return JSON.stringify(value);
+  } catch {
+    return "";
+  }
+}
+
+function hasSerializedDataChanged(prevSnapshot, nextValue) {
+  const nextSnapshot = serializeForChangeCheck(nextValue);
+  if (!prevSnapshot && !nextSnapshot) return false;
+  return prevSnapshot !== nextSnapshot;
+}
+
+function focusElementWithoutScroll(el) {
+  if (!el || typeof el.focus !== "function") return;
+  try {
+    el.focus({ preventScroll: true });
+  } catch {
+    try {
+      el.focus();
+    } catch {}
+  }
+}
+
+function captureNestedScrollPositions(rootEl) {
+  const map = {};
+  if (!rootEl || typeof rootEl.querySelectorAll !== "function") return map;
+  const candidates = rootEl.querySelectorAll("[id], [data-testid], [data-scroll-preserve-key]");
+  for (const el of candidates) {
+    if (!el || typeof el.scrollTop !== "number" || typeof el.scrollLeft !== "number") continue;
+    if (el.id === "root" || el.id === "kh-main-content") continue;
+    if (el.classList && el.classList.contains("kh-inline-panel-body")) continue;
+    const top = el.scrollTop || 0;
+    const left = el.scrollLeft || 0;
+    if (top <= 0 && left <= 0) continue;
+    const key = el.getAttribute("data-scroll-preserve-key")
+      ? `key:${el.getAttribute("data-scroll-preserve-key")}`
+      : el.id
+      ? `id:${el.id}`
+      : el.getAttribute("data-testid")
+      ? `testid:${el.getAttribute("data-testid")}`
+      : "";
+    if (!key) continue;
+    map[key] = { scrollTop: top, scrollLeft: left };
+  }
+  return map;
+}
+
+function restoreNestedScrollPositions(rootEl, snapshot) {
+  if (!rootEl || !snapshot || typeof snapshot !== "object") return;
+  const keys = Object.keys(snapshot);
+  if (!keys.length) return;
+  for (const key of keys) {
+    const pos = snapshot[key];
+    if (!pos) continue;
+    let el = null;
+    if (key.startsWith("id:")) {
+      const id = key.slice(3);
+      el = typeof document !== "undefined" && document.getElementById ? document.getElementById(id) : null;
+    } else if (key.startsWith("testid:")) {
+      const tid = key.slice(7);
+      const escaped = typeof CSS !== "undefined" && typeof CSS.escape === "function" ? CSS.escape(tid) : tid.replace(/"/g, '\\"');
+      el = rootEl.querySelector(`[data-testid="${escaped}"]`);
+    } else if (key.startsWith("key:")) {
+      const k = key.slice(4);
+      const escaped = typeof CSS !== "undefined" && typeof CSS.escape === "function" ? CSS.escape(k) : k.replace(/"/g, '\\"');
+      el = rootEl.querySelector(`[data-scroll-preserve-key="${escaped}"]`);
+    }
+    if (!el) continue;
+    const prevBehavior = el.style ? el.style.scrollBehavior : "";
+    if (el.style) el.style.scrollBehavior = "auto";
+    if (typeof pos.scrollTop === "number" && pos.scrollTop > 0) {
+      const maxTop = Math.max(0, (el.scrollHeight || 0) - (el.clientHeight || 0));
+      el.scrollTop = maxTop > 0 ? Math.min(pos.scrollTop, maxTop) : pos.scrollTop;
+    }
+    if (typeof pos.scrollLeft === "number" && pos.scrollLeft > 0) {
+      const maxLeft = Math.max(0, (el.scrollWidth || 0) - (el.clientWidth || 0));
+      el.scrollLeft = maxLeft > 0 ? Math.min(pos.scrollLeft, maxLeft) : pos.scrollLeft;
+    }
+    if (el.style) el.style.scrollBehavior = prevBehavior;
+  }
+}
+

@@ -2007,9 +2007,197 @@ function renderHomeBackgroundLayer() {
     </div>`;
 }
 
+let khActiveScrollLockCleanup = null;
+let khScrollLockSeq = 0;
+
+function cancelActivePostRenderScrollLock() {
+  if (typeof khActiveScrollLockCleanup === "function") {
+    const fn = khActiveScrollLockCleanup;
+    khActiveScrollLockCleanup = null;
+    try {
+      fn();
+    } catch {}
+  }
+}
+
+function getCurrentWindowScroll() {
+  const x =
+    typeof window.scrollX === "number"
+      ? window.scrollX
+      : typeof window.pageXOffset === "number"
+      ? window.pageXOffset
+      : document.documentElement?.scrollLeft || 0;
+  const y =
+    typeof window.scrollY === "number"
+      ? window.scrollY
+      : typeof window.pageYOffset === "number"
+      ? window.pageYOffset
+      : document.documentElement?.scrollTop || 0;
+  return { x: Math.max(0, x), y: Math.max(0, y) };
+}
+
+function setWindowScrollInstant(left, top) {
+  const docEl = document.documentElement;
+  const prevBehavior = docEl && docEl.style ? docEl.style.scrollBehavior : "";
+  if (docEl && docEl.style) docEl.style.scrollBehavior = "auto";
+  const targetX = Math.max(0, Number(left) || 0);
+  const targetY = Math.max(0, Number(top) || 0);
+  try {
+    window.scrollTo({ left: targetX, top: targetY, behavior: "instant" });
+  } catch {
+    try {
+      window.scrollTo(targetX, targetY);
+    } catch {}
+  }
+  if (docEl && Math.abs((docEl.scrollTop || 0) - targetY) > 1) {
+    docEl.scrollTop = targetY;
+  }
+  if (docEl && docEl.style) docEl.style.scrollBehavior = prevBehavior;
+}
+
+function setElementScrollInstant(el, left, top) {
+  if (!el) return;
+  const prevBehavior = el.style ? el.style.scrollBehavior : "";
+  if (el.style) el.style.scrollBehavior = "auto";
+  if (typeof top === "number" && Number.isFinite(top)) {
+    el.scrollTop = Math.max(0, top);
+  }
+  if (typeof left === "number" && Number.isFinite(left)) {
+    el.scrollLeft = Math.max(0, left);
+  }
+  if (el.style) el.style.scrollBehavior = prevBehavior;
+}
+
+function startPostRenderScrollLock({
+  root,
+  inlineViewMode,
+  savedWindowX,
+  savedWindowY,
+  savedPanelTop,
+  savedPanelLeft,
+  nestedScrollSnap,
+  hadPinnedMinHeight,
+}) {
+  cancelActivePostRenderScrollLock();
+  const lockId = ++khScrollLockSeq;
+  let canceled = false;
+  const timers = [];
+  const rafIds = [];
+  const imgBindings = [];
+
+  const releaseMinHeight = () => {
+    if (hadPinnedMinHeight && root && root.style && root.style.minHeight) {
+      root.style.minHeight = "";
+    }
+  };
+
+  const applyLock = (shouldReleaseMinHeight = false) => {
+    if (canceled || lockId !== khScrollLockSeq) return;
+    if (shouldReleaseMinHeight) {
+      releaseMinHeight();
+    }
+    if (inlineViewMode) {
+      const nextMain = document.getElementById("kh-main-content");
+      const nextPanel = nextMain ? nextMain.querySelector(".kh-inline-panel-body") : null;
+      if (nextPanel) {
+        const maxTop = Math.max(0, (nextPanel.scrollHeight || 0) - (nextPanel.clientHeight || 0));
+        const targetTop = computeLockedScrollTarget({ savedTop: savedPanelTop, maxScroll: maxTop });
+        const maxLeft = Math.max(0, (nextPanel.scrollWidth || 0) - (nextPanel.clientWidth || 0));
+        const targetLeft = computeLockedScrollTarget({ savedTop: savedPanelLeft, maxScroll: maxLeft });
+        if (Math.abs((nextPanel.scrollTop || 0) - targetTop) > 0.5 || Math.abs((nextPanel.scrollLeft || 0) - targetLeft) > 0.5) {
+          setElementScrollInstant(nextPanel, targetLeft, targetTop);
+        }
+      }
+    } else if (savedWindowY > 0 || savedWindowX > 0) {
+      const docEl = document.documentElement;
+      const maxWinY = Math.max(0, (docEl ? docEl.scrollHeight : 0) - (window.innerHeight || 0));
+      const targetY = computeLockedScrollTarget({ savedTop: savedWindowY, maxScroll: maxWinY });
+      const cur = getCurrentWindowScroll();
+      if (Math.abs(cur.y - targetY) > 0.5 || Math.abs(cur.x - savedWindowX) > 0.5) {
+        setWindowScrollInstant(savedWindowX, targetY);
+      }
+    }
+    if (nestedScrollSnap && Object.keys(nestedScrollSnap).length > 0 && typeof restoreNestedScrollPositions === "function") {
+      restoreNestedScrollPositions(root, nestedScrollSnap);
+    }
+  };
+
+  const onUserScrollIntent = (ev) => {
+    if (ev && ev.type === "keydown") {
+      const scrollKeys = ["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "];
+      if (!scrollKeys.includes(ev.key)) return;
+    }
+    cleanup();
+  };
+
+  const cleanup = () => {
+    if (canceled) return;
+    canceled = true;
+    releaseMinHeight();
+    for (const id of rafIds) {
+      try { cancelAnimationFrame(id); } catch {}
+    }
+    for (const id of timers) {
+      try { clearTimeout(id); } catch {}
+    }
+    for (const binding of imgBindings) {
+      try {
+        binding.img.removeEventListener("load", binding.handler);
+        binding.img.removeEventListener("error", binding.handler);
+      } catch {}
+    }
+    window.removeEventListener("wheel", onUserScrollIntent, true);
+    window.removeEventListener("touchstart", onUserScrollIntent, true);
+    window.removeEventListener("touchmove", onUserScrollIntent, true);
+    window.removeEventListener("pointerdown", onUserScrollIntent, true);
+    window.removeEventListener("keydown", onUserScrollIntent, true);
+    if (khActiveScrollLockCleanup === cleanup) {
+      khActiveScrollLockCleanup = null;
+    }
+  };
+
+  khActiveScrollLockCleanup = cleanup;
+
+  window.addEventListener("wheel", onUserScrollIntent, { passive: true, capture: true });
+  window.addEventListener("touchstart", onUserScrollIntent, { passive: true, capture: true });
+  window.addEventListener("touchmove", onUserScrollIntent, { passive: true, capture: true });
+  window.addEventListener("pointerdown", onUserScrollIntent, { passive: true, capture: true });
+  window.addEventListener("keydown", onUserScrollIntent, { passive: true, capture: true });
+
+  if (root && typeof root.querySelectorAll === "function") {
+    const imgs = root.querySelectorAll("img");
+    for (const img of imgs) {
+      if (img.complete) continue;
+      const handler = () => applyLock(false);
+      img.addEventListener("load", handler, { once: true });
+      img.addEventListener("error", handler, { once: true });
+      imgBindings.push({ img, handler });
+    }
+  }
+
+  if (typeof requestAnimationFrame === "function") {
+    const r1 = requestAnimationFrame(() => {
+      applyLock(false);
+      const r2 = requestAnimationFrame(() => {
+        applyLock(true);
+      });
+      rafIds.push(r2);
+    });
+    rafIds.push(r1);
+  } else {
+    releaseMinHeight();
+  }
+
+  timers.push(setTimeout(() => applyLock(true), 60));
+  timers.push(setTimeout(() => applyLock(true), 160));
+  timers.push(setTimeout(() => applyLock(true), 320));
+  timers.push(setTimeout(() => cleanup(), 420));
+}
+
 function renderApp() {
   const root = document.getElementById("root");
   if (!root) return;
+  cancelActivePostRenderScrollLock();
   const resolvedTheme = getResolvedTheme();
   const isDark = resolvedTheme === "dark";
   document.documentElement.dataset.theme = resolvedTheme;
@@ -2064,13 +2252,49 @@ function renderApp() {
     : null;
 
   const inlineViewKey = inlineViewMode === "profile" ? `profile:${state.profileSubPage || "main"}` : (inlineViewMode || "");
+  const renderViewKey = typeof buildRenderViewKey === "function"
+    ? buildRenderViewKey({
+        page,
+        inlineViewMode,
+        selectedFlatId: state.selectedFlatId || "",
+        flatActiveTab: state.flatActiveTab || "",
+        alertsTab: state.adminPanel?.activeTab || "",
+        alertsMediaSubTab: state.adminPanel?.mediaView || "",
+        landTab: state.landFd?.activeTab || "",
+        landSubTab:
+          state.landFd?.activeTab === "fd"
+            ? state.landFd?.fdSubTab || ""
+            : state.landFd?.ledgerSubTab || "",
+        profileSubPage: state.profileSubPage || "main",
+      })
+    : (inlineViewKey || page);
+
   const prevMainEl = document.getElementById("kh-main-content");
-  const prevInlineViewKey = prevMainEl ? prevMainEl.getAttribute("data-inline-view-key") || prevMainEl.getAttribute("data-inline-view-mode") || "" : "";
+  const prevRenderViewKey = prevMainEl
+    ? prevMainEl.getAttribute("data-render-view-key") ||
+      prevMainEl.getAttribute("data-inline-view-key") ||
+      prevMainEl.getAttribute("data-inline-view-mode") ||
+      ""
+    : "";
   const prevPanelBodyEl = prevMainEl ? prevMainEl.querySelector(".kh-inline-panel-body") : null;
-  const preserveMainScroll =
-    Boolean(inlineViewMode) && prevInlineViewKey === inlineViewKey && prevPanelBodyEl
-      ? prevPanelBodyEl.scrollTop
-      : 0;
+  const prevWinScroll = getCurrentWindowScroll();
+  const prevPanelTop = prevPanelBodyEl ? prevPanelBodyEl.scrollTop || 0 : 0;
+  const prevPanelLeft = prevPanelBodyEl ? prevPanelBodyEl.scrollLeft || 0 : 0;
+
+  const preserveScroll = typeof shouldPreserveScrollForRender === "function"
+    ? shouldPreserveScrollForRender(prevRenderViewKey, renderViewKey, {
+        currentScrollY: prevWinScroll.y,
+        currentPanelScrollTop: prevPanelTop,
+      })
+    : prevRenderViewKey === renderViewKey;
+
+  const preserveMainScrollTop = Boolean(inlineViewMode) && preserveScroll && prevPanelBodyEl ? prevPanelTop : 0;
+  const preserveMainScrollLeft = Boolean(inlineViewMode) && preserveScroll && prevPanelBodyEl ? prevPanelLeft : 0;
+  const preserveWinX = !inlineViewMode && preserveScroll ? prevWinScroll.x : 0;
+  const preserveWinY = !inlineViewMode && preserveScroll ? prevWinScroll.y : 0;
+  const nestedScrollSnap = preserveScroll && typeof captureNestedScrollPositions === "function"
+    ? captureNestedScrollPositions(root)
+    : {};
 
   const isHomePage = page === "home";
   document.body.style.backgroundColor = isHomePage ? (isDark ? "#070d19" : "#f3f6fb") : (resolvedTheme === "light" ? "#ffffff" : "#020617");
@@ -2095,11 +2319,23 @@ function renderApp() {
 
   const extraPageModalsHtml = typeof window.renderPageExtraModals === "function" ? window.renderPageExtraModals() : "";
 
+  let pinnedMinHeight = false;
+  if (!inlineViewMode && preserveScroll && preserveWinY > 0) {
+    const prevRootHeight = root.offsetHeight || 0;
+    const minLockHeight = Math.max(prevRootHeight, Math.ceil(preserveWinY + (window.innerHeight || 0)));
+    if (minLockHeight > 0) {
+      root.style.minHeight = `${minLockHeight}px`;
+      pinnedMinHeight = true;
+    }
+  } else if (root.style && root.style.minHeight) {
+    root.style.minHeight = "";
+  }
+
   root.innerHTML = `
     <div class="kh-app-shell relative min-h-screen w-full ${isHomePage ? "kh-home-shell" : ""} ${inlineViewMode ? "kh-inline-view-shell" : ""} ${isFlatFullScreen ? "kh-flat-shell" : ""} overflow-x-clip ${resolvedTheme === "light" ? "theme-light bg-white text-slate-900" : "theme-dark bg-slate-950 text-white"}" data-theme="${resolvedTheme}" data-theme-preference="${state.activeTheme}"${isHardLocked ? ' data-hard-locked="true"' : ""}>
       ${isHomePage ? renderHomeBackgroundLayer() : ""}
       ${isFlatFullScreen ? "" : renderTopHeader(pnl)}
-      <main id="kh-main-content" ${inlineViewMode ? `data-inline-view-mode="${inlineViewMode}" data-inline-view-key="${esc(inlineViewKey)}"` : ""} class="${isFlatFullScreen ? `w-full max-w-none min-h-screen p-0 m-0 ${resolvedTheme === "light" ? "bg-white text-slate-900" : "bg-slate-950 text-white"}` : inlineViewMode ? "kh-dashboard-main-pad kh-inline-bounded-main w-full max-w-none" : `kh-dashboard-main-pad mx-auto max-w-[1440px] px-4 sm:px-6 ${isHomePage ? "pt-1" : "pt-5"} pb-28`} ${isHardLocked ? "pointer-events-none select-none" : ""}">${mainHtml}</main>
+      <main id="kh-main-content" data-render-view-key="${esc(renderViewKey)}" ${inlineViewMode ? `data-inline-view-mode="${inlineViewMode}" data-inline-view-key="${esc(inlineViewKey)}"` : ""} class="${isFlatFullScreen ? `w-full max-w-none min-h-screen p-0 m-0 ${resolvedTheme === "light" ? "bg-white text-slate-900" : "bg-slate-950 text-white"}` : inlineViewMode ? "kh-dashboard-main-pad kh-inline-bounded-main w-full max-w-none" : `kh-dashboard-main-pad mx-auto max-w-[1440px] px-4 sm:px-6 ${isHomePage ? "pt-1" : "pt-5"} pb-28`} ${isHardLocked ? "pointer-events-none select-none" : ""}">${mainHtml}</main>
       ${isFlatFullScreen ? "" : renderMobileBottomNav()}
       ${extraPageModalsHtml}
       ${renderGlobalSearchProfileModal()}
@@ -2139,7 +2375,13 @@ function renderApp() {
   const nextMainEl = document.getElementById("kh-main-content");
   const nextPanelBodyEl = nextMainEl ? nextMainEl.querySelector(".kh-inline-panel-body") : null;
   if (nextPanelBodyEl && inlineViewMode) {
-    nextPanelBodyEl.scrollTop = preserveMainScroll;
+    setElementScrollInstant(nextPanelBodyEl, preserveMainScrollLeft, preserveMainScrollTop);
+  }
+  if (!inlineViewMode && preserveScroll && (preserveWinY > 0 || preserveWinX > 0)) {
+    setWindowScrollInstant(preserveWinX, preserveWinY);
+  }
+  if (preserveScroll && typeof restoreNestedScrollPositions === "function") {
+    restoreNestedScrollPositions(root, nestedScrollSnap);
   }
 
   if (typeof window.afterPageRender === "function") {
@@ -2147,6 +2389,28 @@ function renderApp() {
   }
   reapplyActiveButtonLoaders();
   syncTopbarLoadingBar();
+
+  if (
+    preserveScroll &&
+    (preserveWinY > 0 ||
+      preserveWinX > 0 ||
+      preserveMainScrollTop > 0 ||
+      preserveMainScrollLeft > 0 ||
+      Object.keys(nestedScrollSnap).length > 0)
+  ) {
+    startPostRenderScrollLock({
+      root,
+      inlineViewMode,
+      savedWindowX: preserveWinX,
+      savedWindowY: preserveWinY,
+      savedPanelTop: preserveMainScrollTop,
+      savedPanelLeft: preserveMainScrollLeft,
+      nestedScrollSnap,
+      hadPinnedMinHeight: pinnedMinHeight,
+    });
+  } else if (pinnedMinHeight && root.style) {
+    root.style.minHeight = "";
+  }
 }
 
 

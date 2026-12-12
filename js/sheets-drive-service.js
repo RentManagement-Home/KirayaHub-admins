@@ -1320,6 +1320,16 @@ async function runUtrThreeMonthProofAutoCleanup(payments) {
 
 async function loadAdminPanelSheetData(section = "all", silent = false) {
   const ap = state.adminPanel;
+  const wasLoading = Boolean(ap.sheetLoading);
+  const prevSnap =
+    typeof serializeForChangeCheck === "function"
+      ? serializeForChangeCheck({
+          utrPayments: ap.utrPayments,
+          contactSettings: ap.contactSettings,
+          sheetError: ap.sheetError,
+          sheetLoadedOnce: ap.sheetLoadedOnce,
+        })
+      : "";
   if (!silent) {
     ap.sheetLoading = true;
     if (typeof renderApp === "function") renderApp();
@@ -1394,7 +1404,17 @@ async function loadAdminPanelSheetData(section = "all", silent = false) {
     }
   } finally {
     ap.sheetLoading = false;
-    if (typeof renderApp === "function") renderApp();
+    const changed =
+      !silent ||
+      wasLoading ||
+      typeof hasSerializedDataChanged !== "function" ||
+      hasSerializedDataChanged(prevSnap, {
+        utrPayments: ap.utrPayments,
+        contactSettings: ap.contactSettings,
+        sheetError: ap.sheetError,
+        sheetLoadedOnce: ap.sheetLoadedOnce,
+      });
+    if (changed && typeof renderApp === "function") renderApp();
   }
 }
 
@@ -1419,6 +1439,18 @@ function applyLandFdDataToState(rawData) {
 
 async function loadLandAndFdData(silent = false) {
   const lfd = state.landFd;
+  const wasLoading = Boolean(lfd.loading);
+  const prevSnap =
+    typeof serializeForChangeCheck === "function"
+      ? serializeForChangeCheck({
+          plots: lfd.plots,
+          partners: lfd.partners,
+          allotments: lfd.allotments,
+          fdPortfolio: lfd.fdPortfolio,
+          loadedOnce: lfd.loadedOnce,
+          error: lfd.error,
+        })
+      : "";
   if (!silent) {
     lfd.loading = true;
     if (typeof renderApp === "function") renderApp();
@@ -1445,6 +1477,18 @@ async function loadLandAndFdData(silent = false) {
     }
   } finally {
     lfd.loading = false;
-    if (typeof renderApp === "function") renderApp();
+    const changed =
+      !silent ||
+      wasLoading ||
+      typeof hasSerializedDataChanged !== "function" ||
+      hasSerializedDataChanged(prevSnap, {
+        plots: lfd.plots,
+        partners: lfd.partners,
+        allotments: lfd.allotments,
+        fdPortfolio: lfd.fdPortfolio,
+        loadedOnce: lfd.loadedOnce,
+        error: lfd.error,
+      });
+    if (changed && typeof renderApp === "function") renderApp();
   }
 }

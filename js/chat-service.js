@@ -1449,14 +1449,16 @@ function renderPrivateChatWidget(opts = {}) {
   if (opts.focusInput) {
     const inp = document.getElementById("kh-chat-message-input");
     if (inp instanceof HTMLInputElement) {
-      inp.focus();
+      if (typeof focusElementWithoutScroll === "function") focusElementWithoutScroll(inp);
+      else inp.focus();
       const len = inp.value.length;
       try { inp.setSelectionRange(len, len); } catch {}
     }
   } else if (opts.preserveFocus && (prevFocusId === "kh-chat-search-input" || prevFocusId === "kh-chat-message-input" || prevFocusId === "kh-chat-broadcast-input")) {
     const nextEl = document.getElementById(prevFocusId);
     if (nextEl instanceof HTMLInputElement || nextEl instanceof HTMLTextAreaElement) {
-      nextEl.focus();
+      if (typeof focusElementWithoutScroll === "function") focusElementWithoutScroll(nextEl);
+      else nextEl.focus();
       if (prevSelStart !== null && prevSelEnd !== null) {
         try { nextEl.setSelectionRange(prevSelStart, prevSelEnd); } catch {}
       }

@@ -1964,7 +1964,12 @@ function renderTabRenterHistory(property, flat) {
       <div class="kh-rh-panel-card rounded-2xl border border-blue-500 bg-slate-950/65 backdrop-blur-xl p-4 flex flex-wrap items-center justify-between gap-3">
         <div class="relative flex-1 min-w-[240px]">
           ${iconHtml("search", "pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400")}
-          <input id="kh-rh-search" type="text" value="${esc(state.rhSearch)}" placeholder="Search active or left tenant name" class="w-full h-10 rounded-xl border border-white/20 bg-slate-900/80 pl-10 pr-4 text-sm text-white placeholder:text-slate-400 outline-none focus:border-[#007BFF]" />
+          <input id="kh-rh-search" type="text" value="${esc(state.rhSearch)}" placeholder="Search active or left tenant name" class="w-full h-10 rounded-xl border border-white/20 bg-slate-900/80 pl-10 pr-10 text-sm text-white placeholder:text-slate-400 outline-none focus:border-[#007BFF]" />
+          ${
+            String(state.rhSearch || "").length > 0
+              ? `<button type="button" id="kh-rh-search-clear" data-rh-search-clear="true" data-testid="rh-search-clear-btn" aria-label="Clear search" title="Clear search" class="kh-rh-search-clear-btn absolute right-2.5 top-1/2 -translate-y-1/2 h-6 w-6 rounded-full inline-flex items-center justify-center text-slate-300 bg-white/10 hover:text-white hover:bg-white/20 transition cursor-pointer">${iconHtml("x", "h-3.5 w-3.5")}</button>`
+              : ""
+          }
         </div>
         <span class="text-xs font-mono text-slate-300">Showing ${filtered.length} tenant(s)</span>
       </div>
