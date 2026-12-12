@@ -798,265 +798,1022 @@ function loadImageFromDataUrl(src) {
   });
 }
 
-async function renderSelectedReceiptImageFile(b, selectedMap, qrDataUrl) {
-  const allItems = buildReceiptWhatsAppItems(b);
-  const selectedItems = allItems.filter((item) => selectedMap[item.key] !== false);
-  const selectedKeys = new Set(selectedItems.map((item) => item.key));
-  const hasHeader = selectedKeys.has("header");
-  const hasBillingDate = selectedKeys.has("billingDate");
-  const hasUpi = selectedKeys.has("upiDetails");
-  const showMasthead = hasHeader || hasBillingDate;
-  const bodyItems = selectedItems.filter((item) => item.key !== "header" && item.key !== "billingDate" && item.key !== "upiDetails");
-  const qrImg = hasUpi && qrDataUrl ? await loadImageFromDataUrl(qrDataUrl) : null;
+function buildReceiptBreakdownPillText(bill) {
+  const b = bill || {};
+  const closing = roundMoney(Number(b.closingBalance) || 0);
+  const grand = roundMoney(Number(b.grandTotalBilled) || 0);
+  const paid = roundMoney(Number(b.totalAmountPaid) || 0);
+  const cfAmt = roundMoney(Number(b.carryForwardAmount) || 0);
+  const isAdvanceCf = b.carryForwardType === "advance";
+  if (closing === 0) {
+    return `₹${formatINR(paid || grand)} Paid · ₹0 Remaining`;
+  }
+  if (closing < 0) {
+    return `₹${formatINR(grand)} Billed · ₹${formatINR(Math.abs(closing))} Advance`;
+  }
+  if (paid > 0) {
+    return `₹${formatINR(grand)} Billed − ₹${formatINR(paid)} Paid`;
+  }
+  if (cfAmt > 0) {
+    const currentPart = roundMoney(Math.max(0, grand - (isAdvanceCf ? -cfAmt : cfAmt)));
+    return `₹${formatINR(currentPart)} Current ${isAdvanceCf ? "−" : "+"} ₹${formatINR(cfAmt)} Carried Forward`;
+  }
+  return `₹${formatINR(grand)} Current Month Charges`;
+}
 
-  const W = 760;
-  const PAD = 32;
-  const INNER_W = W - PAD * 2;
-  const SCALE = 2;
+function renderReceiptBuildingSvg() {
+  return `
+    <svg viewBox="0 0 118 96" class="h-[82px] w-[100px] sm:h-[88px] sm:w-[108px] shrink-0" aria-hidden="true">
+      <ellipse cx="59" cy="88" rx="52" ry="4" fill="#06282e" opacity="0.45"/>
+      <rect x="12" y="24" width="26" height="62" rx="2" fill="#f39c7e" stroke="#08363c" stroke-width="2.2"/>
+      <rect x="9" y="20" width="30" height="5" rx="1.5" fill="#d97757" stroke="#08363c" stroke-width="2"/>
+      <g fill="#fef3c7" stroke="#08363c" stroke-width="1.6">
+        <rect x="17" y="30" width="14" height="6" rx="1"/>
+        <rect x="17" y="40" width="14" height="6" rx="1"/>
+        <rect x="17" y="50" width="14" height="6" rx="1"/>
+        <rect x="17" y="60" width="14" height="6" rx="1"/>
+        <rect x="17" y="70" width="14" height="6" rx="1"/>
+      </g>
+      <rect x="78" y="31" width="24" height="55" rx="2" fill="#f8d8a8" stroke="#08363c" stroke-width="2.2"/>
+      <rect x="76" y="27" width="28" height="5" rx="1.5" fill="#e5b56d" stroke="#08363c" stroke-width="2"/>
+      <g fill="#e0f7fa" stroke="#08363c" stroke-width="1.6">
+        <rect x="85" y="36" width="10" height="7" rx="1"/>
+        <rect x="85" y="47" width="10" height="7" rx="1"/>
+        <rect x="85" y="58" width="10" height="7" rx="1"/>
+        <rect x="85" y="69" width="10" height="7" rx="1"/>
+      </g>
+      <rect x="34" y="13" width="46" height="73" rx="2.5" fill="#ffffff" stroke="#08363c" stroke-width="2.4"/>
+      <rect x="30" y="9" width="54" height="6" rx="2" fill="#5eead4" stroke="#08363c" stroke-width="2.2"/>
+      <g fill="#bae6fd" stroke="#08363c" stroke-width="1.7">
+        <rect x="41" y="21" width="10" height="8" rx="1"/>
+        <rect x="55" y="21" width="10" height="8" rx="1"/>
+        <rect x="68" y="21" width="6" height="8" rx="1"/>
+        <rect x="41" y="34" width="10" height="8" rx="1"/>
+        <rect x="55" y="34" width="10" height="8" rx="1"/>
+        <rect x="68" y="34" width="6" height="8" rx="1"/>
+        <rect x="41" y="47" width="10" height="8" rx="1"/>
+        <rect x="55" y="47" width="10" height="8" rx="1"/>
+        <rect x="68" y="47" width="6" height="8" rx="1"/>
+        <rect x="41" y="60" width="10" height="7" rx="1"/>
+        <rect x="55" y="60" width="10" height="7" rx="1"/>
+        <rect x="68" y="60" width="6" height="7" rx="1"/>
+      </g>
+      <rect x="42" y="70" width="30" height="4" rx="1" fill="#2dd4bf" stroke="#08363c" stroke-width="1.6"/>
+      <rect x="46" y="74" width="22" height="12" fill="#a7f3d0" stroke="#08363c" stroke-width="1.8"/>
+      <line x1="57" y1="74" x2="57" y2="86" stroke="#08363c" stroke-width="1.6"/>
+      <circle cx="11" cy="79" r="7" fill="#34d399" stroke="#08363c" stroke-width="2"/>
+      <circle cx="19" cy="82" r="5" fill="#10b981" stroke="#08363c" stroke-width="1.8"/>
+      <circle cx="106" cy="79" r="7" fill="#34d399" stroke="#08363c" stroke-width="2"/>
+      <circle cx="99" cy="82" r="5" fill="#10b981" stroke="#08363c" stroke-width="1.8"/>
+      <line x1="4" y1="86" x2="114" y2="86" stroke="#99f6e4" stroke-width="2.2" stroke-linecap="round"/>
+    </svg>
+  `;
+}
 
-  const measureCanvas = document.createElement("canvas");
-  const mctx = measureCanvas.getContext("2d");
+function renderUpiWordmarkSvg(heightClass = "h-7") {
+  return `
+    <svg viewBox="0 0 112 34" class="${heightClass} w-auto inline-block" aria-label="UPI">
+      <text x="6" y="27" font-family="system-ui, -apple-system, sans-serif" font-size="27" font-weight="900" font-style="italic" fill="#52525b" letter-spacing="1">UPI</text>
+      <polygon points="75,6 87,17 75,28 80,17" fill="#f97316"/>
+      <polygon points="84,6 96,17 84,28 89,17" fill="#16a34a"/>
+    </svg>
+  `;
+}
 
-  const formatMeterSub = (m) => {
+function drawReceiptBuildingOnCanvas(ctx, ox, oy, scale = 1) {
+  ctx.save();
+  ctx.translate(ox, oy);
+  ctx.scale(scale, scale);
+
+  ctx.fillStyle = "#f39c7e";
+  ctx.strokeStyle = "#08363c";
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.roundRect(12, 24, 26, 62, 2);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = "#d97757";
+  ctx.beginPath();
+  ctx.roundRect(9, 20, 30, 5, 1.5);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = "#fef3c7";
+  ctx.lineWidth = 1.5;
+  for (let wy = 30; wy <= 70; wy += 10) {
+    ctx.beginPath();
+    ctx.roundRect(17, wy, 14, 6, 1);
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  ctx.fillStyle = "#f8d8a8";
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.roundRect(78, 31, 24, 55, 2);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = "#e5b56d";
+  ctx.beginPath();
+  ctx.roundRect(76, 27, 28, 5, 1.5);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = "#e0f7fa";
+  ctx.lineWidth = 1.5;
+  for (let wy = 36; wy <= 69; wy += 11) {
+    ctx.beginPath();
+    ctx.roundRect(85, wy, 10, 7, 1);
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  ctx.fillStyle = "#ffffff";
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.roundRect(34, 13, 46, 73, 2.5);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = "#5eead4";
+  ctx.beginPath();
+  ctx.roundRect(30, 9, 54, 6, 2);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = "#bae6fd";
+  ctx.lineWidth = 1.6;
+  const rows = [21, 34, 47, 60];
+  rows.forEach((wy, idx) => {
+    const h = idx === 3 ? 7 : 8;
+    [
+      [41, 10],
+      [55, 10],
+      [68, 6],
+    ].forEach(([wx, ww]) => {
+      ctx.beginPath();
+      ctx.roundRect(wx, wy, ww, h, 1);
+      ctx.fill();
+      ctx.stroke();
+    });
+  });
+
+  ctx.fillStyle = "#2dd4bf";
+  ctx.beginPath();
+  ctx.roundRect(42, 70, 30, 4, 1);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = "#a7f3d0";
+  ctx.lineWidth = 1.8;
+  ctx.fillRect(46, 74, 22, 12);
+  ctx.strokeRect(46, 74, 22, 12);
+  ctx.beginPath();
+  ctx.moveTo(57, 74);
+  ctx.lineTo(57, 86);
+  ctx.stroke();
+
+  const bushes = [
+    [11, 79, 7, "#34d399"],
+    [19, 82, 5, "#10b981"],
+    [106, 79, 7, "#34d399"],
+    [99, 82, 5, "#10b981"],
+  ];
+  bushes.forEach(([bx, by, br, col]) => {
+    ctx.fillStyle = col;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.arc(bx, by, br, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  });
+
+  ctx.strokeStyle = "#99f6e4";
+  ctx.lineWidth = 2.2;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(4, 86);
+  ctx.lineTo(114, 86);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawChargeBadgeIconOnCanvas(ctx, x, y, size, type) {
+  const cx = x + size / 2;
+  const cy = y + size / 2;
+  ctx.save();
+  ctx.fillStyle = "#ffffff";
+  ctx.strokeStyle = "#ffffff";
+  ctx.lineWidth = 2;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  if (type === "rent") {
+    ctx.beginPath();
+    ctx.moveTo(cx, y + 8);
+    ctx.lineTo(x + size - 8, cy);
+    ctx.lineTo(x + size - 10, cy);
+    ctx.lineTo(x + size - 10, y + size - 8);
+    ctx.lineTo(cx + 3, y + size - 8);
+    ctx.lineTo(cx + 3, cy + 3);
+    ctx.lineTo(cx - 3, cy + 3);
+    ctx.lineTo(cx - 3, y + size - 8);
+    ctx.lineTo(x + 10, y + size - 8);
+    ctx.lineTo(x + 10, cy);
+    ctx.lineTo(x + 8, cy);
+    ctx.closePath();
+    ctx.fill();
+  } else if (type === "elec") {
+    ctx.beginPath();
+    ctx.moveTo(cx + 2, y + 7);
+    ctx.lineTo(x + 10, cy + 1);
+    ctx.lineTo(cx, cy + 1);
+    ctx.lineTo(cx - 2, y + size - 7);
+    ctx.lineTo(x + size - 10, cy - 1);
+    ctx.lineTo(cx, cy - 1);
+    ctx.closePath();
+    ctx.fill();
+  } else if (type === "gas") {
+    ctx.beginPath();
+    ctx.moveTo(cx, y + 7);
+    ctx.bezierCurveTo(cx + 8, cy - 2, cx + 8, y + size - 8, cx, y + size - 8);
+    ctx.bezierCurveTo(cx - 8, y + size - 8, cx - 8, cy - 2, cx, y + 7);
+    ctx.fill();
+  } else if (type === "water") {
+    ctx.beginPath();
+    ctx.moveTo(cx, y + 7);
+    ctx.quadraticCurveTo(x + size - 8, cy + 2, cx, y + size - 8);
+    ctx.quadraticCurveTo(x + 8, cy + 2, cx, y + 7);
+    ctx.fill();
+  } else if (type === "add") {
+    ctx.beginPath();
+    ctx.arc(cx, cy, 8.5, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - 4.5);
+    ctx.lineTo(cx, cy);
+    ctx.lineTo(cx + 4, cy + 2);
+    ctx.stroke();
+  } else {
+    ctx.beginPath();
+    ctx.moveTo(cx + 6, cy + 4);
+    ctx.quadraticCurveTo(cx + 6, cy - 4, cx - 4, cy - 4);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(cx - 1, cy - 8);
+    ctx.lineTo(cx - 6, cy - 4);
+    ctx.lineTo(cx - 1, cy);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+async function renderVisualReceiptCanvas(rawBill, qrDataUrl = "", opts = {}) {
+  const b = getImmutableReceiptData(rawBill);
+  const selectedKeys = opts && opts.selectedKeys instanceof Set ? opts.selectedKeys : null;
+  const allowKey = (k) => !selectedKeys || selectedKeys.has(k);
+
+  const payable = b.closingBalance > 0 ? b.closingBalance : b.grandTotalBilled;
+  const itemizedTotal = computeReceiptItemizedTotal(b);
+  const receiptNo = buildUniqueReceiptNumber(b);
+  const isPaidInFull = roundMoney(Number(b.closingBalance) || 0) === 0;
+  const hasUpi = hasConfiguredUpiId(b);
+  const showUpiSection = allowKey("upiDetails");
+  const showUpiQr = showUpiSection && !isPaidInFull && hasUpi;
+  const qrImg = showUpiQr && qrDataUrl ? await loadImageFromDataUrl(qrDataUrl) : null;
+  const issuedDate = b.billingDate
+    ? formatDisplayDateDDMMYYYY(b.billingDate)
+    : b.createdAtMs
+    ? formatDisplayDateDDMMYYYY(Number(b.createdAtMs))
+    : "—";
+  const statusShort =
+    b.closingBalance > 0 ? "Balance Due" : b.closingBalance < 0 ? "Advance Paid" : "Paid in Full";
+  const statusBadgeBg = b.closingBalance > 0 ? "#ef4444" : b.closingBalance < 0 ? "#0284c7" : "#10b981";
+  const statusIcoBg = b.closingBalance > 0 ? "#fee2e2" : b.closingBalance < 0 ? "#e0f2fe" : "#dcfce7";
+  const statusIcoFg = b.closingBalance > 0 ? "#ef4444" : b.closingBalance < 0 ? "#0284c7" : "#16a34a";
+  const breakdownPill = buildReceiptBreakdownPillText(b);
+
+  const fmtMeter = (m) => {
     const prev = Number(m?.prevReading) || 0;
     const curr = Number(m?.currentReading) || 0;
     const units = Number(m?.units) || 0;
     const rate = Number(m?.ratePerUnit) || 0;
     const add = Number(m?.additionalCharge) || 0;
-    const readingPart = prev > 0 || curr > 0 ? `${prev} → ${curr}` : "—";
-    const unitPart = `${units} u × ₹${formatINR(rate)}`;
-    return add > 0 ? `${readingPart} · ${unitPart} + ₹${formatINR(add)}` : `${readingPart} · ${unitPart}`;
+    const readingPart = prev > 0 || curr > 0 ? `${prev} → ${curr}` : "0 → 0";
+    const unitPart = `${units} U × ₹${formatINR(rate)}`;
+    return add > 0 ? `${readingPart} · ${unitPart} (+₹${formatINR(add)} Addl.)` : `${readingPart} · ${unitPart}`;
   };
 
-  const rowSpecs = bodyItems.map((item) => {
-    let sub = "";
-    let value = item.preview;
-    let accent = "#0f172a";
-    let bg = null;
-    let border = null;
-    let boldRow = false;
-    if (item.key === "electricity") {
-      sub = formatMeterSub(b.electricity);
-      value = `₹${formatINR(b.electricity?.charge)}`;
-    } else if (item.key === "pngGas") {
-      sub = formatMeterSub(b.pngGas);
-      value = `₹${formatINR(b.pngGas?.charge)}`;
-    } else if (item.key === "water") {
-      sub = formatMeterSub(b.water);
-      value = `₹${formatINR(b.water?.charge)}`;
-    } else if (item.key === "grandTotal") {
-      boldRow = true;
-    } else if (item.key === "amountPaid") {
-      accent = "#15803d";
-    } else if (item.key === "closingBalance") {
-      boldRow = true;
-      if (b.closingBalance > 0) {
-        accent = "#b91c1c";
-        bg = "#fef2f2";
-        border = "#fecaca";
-      } else if (b.closingBalance < 0) {
-        accent = "#0369a1";
-        bg = "#f0f9ff";
-        border = "#bae6fd";
-      } else {
-        accent = "#15803d";
-        bg = "#f0fdf4";
-        border = "#bbf7d0";
-      }
-    } else if (item.key === "carryForward") {
-      accent = b.carryForwardType === "advance" ? "#0369a1" : "#b91c1c";
-    }
+  const allChargeRows = [
+    {
+      key: "baseRent",
+      type: "rent",
+      icoBg: "#f97316",
+      title: "Base Monthly Rent",
+      sub: `Fixed flat rent for ${b.billingMonth || "Current Month"}`,
+      amount: `₹${formatINR(b.baseRent)}`,
+      amtColor: "#0f172a",
+    },
+    {
+      key: "electricity",
+      type: "elec",
+      icoBg: "#eab308",
+      title: "Electricity",
+      sub: fmtMeter(b.electricity),
+      amount: `₹${formatINR(b.electricity?.charge)}`,
+      amtColor: "#0f172a",
+    },
+    {
+      key: "pngGas",
+      type: "gas",
+      icoBg: "#2563eb",
+      title: "PNG Gas",
+      sub: fmtMeter(b.pngGas),
+      amount: `₹${formatINR(b.pngGas?.charge)}`,
+      amtColor: "#0f172a",
+    },
+    {
+      key: "water",
+      type: "water",
+      icoBg: "#0ea5e9",
+      title: "Water",
+      sub: fmtMeter(b.water),
+      amount: `₹${formatINR(b.water?.charge)}`,
+      amtColor: "#0f172a",
+    },
+    {
+      key: "additionalCharge",
+      type: "add",
+      icoBg: "#8b5cf6",
+      title: String(b.customChargeName || "Additional Charge / Late Fee"),
+      sub: "Monthly adjustment",
+      amount:
+        roundMoney(Number(b.netAdditional) || 0) !== 0
+          ? `${b.netAdditional > 0 ? "+" : "-"}₹${formatINR(Math.abs(b.netAdditional))}`
+          : "₹0",
+      amtColor: "#0f172a",
+    },
+    {
+      key: "carryForward",
+      type: "cf",
+      icoBg: b.carryForwardType === "advance" ? "#0284c7" : "#ef4444",
+      title: b.carryForwardAmount
+        ? `Carry-Forward Balance (${b.carryForwardType === "advance" ? "Advance" : "Pending Due"})`
+        : "Carry-Forward Balance",
+      sub: "Carried forward from prior month",
+      amount: b.carryForwardAmount
+        ? `${b.carryForwardType === "advance" ? "-" : "+"}₹${formatINR(b.carryForwardAmount)}`
+        : "₹0",
+      amtColor: b.carryForwardAmount
+        ? b.carryForwardType === "advance"
+          ? "#0284c7"
+          : "#dc2626"
+        : "#0f172a",
+    },
+  ].filter((r) => allowKey(r.key));
 
-    mctx.font = "500 13px system-ui, -apple-system, sans-serif";
-    const isNote = item.key === "notes";
-    const valueLines = isNote ? wrapCanvasLines(mctx, value, INNER_W - 24) : [String(value || "—")];
-    const subLines = sub ? wrapCanvasLines(mctx, sub, INNER_W - 210) : [];
-    const height = isNote
-      ? 42 + valueLines.length * 18
-      : bg
-      ? 54
-      : 34 + subLines.length * 17 + (boldRow ? 10 : 0);
-    return { item, subLines, valueLines, isNote, accent, bg, border, boldRow, height };
-  });
+  const W = 820;
+  const SCALE = 2;
+  const OUTER_PAD = 22;
+  const INNER_W = W - OUTER_PAD * 2;
+  const HEADER_H = 166;
+  const SUMMARY_H = 76;
+  const RIBBON_H = 104;
+  const ROW_H = 56;
+  const ROW_GAP = 9;
+  const LEFT_COL_W = Math.round(INNER_W * 0.585);
+  const RIGHT_COL_W = INNER_W - LEFT_COL_W;
 
-  const mastheadH = showMasthead ? 96 : 0;
-  const bodyTopPad = bodyItems.length ? 22 : 0;
-  const bodyH = rowSpecs.reduce((sum, r) => sum + r.height + 10, 0);
-  const upiH = hasUpi ? (qrImg ? 186 : 92) : 0;
-  const footerH = 44;
-  const totalH = Math.max(180, mastheadH + bodyTopPad + bodyH + (hasUpi ? upiH + 18 : 0) + footerH);
+  const hasPaidSummaryLine = roundMoney(Number(b.totalAmountPaid) || 0) > 0;
+  const leftContentH =
+    18 + 26 + allChargeRows.length * (ROW_H + ROW_GAP) + 52 + (hasPaidSummaryLine ? 24 : 0) + 18;
+  const rightContentH = 446;
+  const TICKET_H = Math.max(leftContentH, rightContentH);
+  const FOOTER_H = 62;
+  const H = HEADER_H + 16 + SUMMARY_H + 16 + RIBBON_H + 16 + TICKET_H + 14 + FOOTER_H;
 
   const canvas = document.createElement("canvas");
   canvas.width = W * SCALE;
-  canvas.height = totalH * SCALE;
+  canvas.height = H * SCALE;
   const ctx = canvas.getContext("2d");
   ctx.scale(SCALE, SCALE);
 
+  ctx.fillStyle = "#edf4f5";
+  ctx.fillRect(0, 0, W, H);
+
+  // 1. Deep Forest Teal -> Vibrant Emerald Teal Header Banner
+  const headGrad = ctx.createLinearGradient(0, 0, W, HEADER_H);
+  headGrad.addColorStop(0, "#07333a");
+  headGrad.addColorStop(0.5, "#0d545a");
+  headGrad.addColorStop(1, "#16827d");
+  ctx.fillStyle = headGrad;
+  ctx.fillRect(0, 0, W, HEADER_H);
+
+  const glow = ctx.createRadialGradient(W * 0.2, 10, 10, W * 0.2, 10, 220);
+  glow.addColorStop(0, "rgba(45, 212, 191, 0.22)");
+  glow.addColorStop(1, "rgba(45, 212, 191, 0)");
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, W, HEADER_H);
+
+  ctx.fillStyle = "rgba(255, 255, 255, 0.12)";
+  for (let gx = W - 180; gx < W - 14; gx += 14) {
+    for (let gy = 14; gy < HEADER_H - 12; gy += 14) {
+      ctx.beginPath();
+      ctx.arc(gx, gy, 1.3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  drawReceiptBuildingOnCanvas(ctx, 22, 34, 1.12);
+
+  const titleX = 176;
   ctx.fillStyle = "#ffffff";
-  ctx.fillRect(0, 0, W, totalH);
+  ctx.font = "900 30px system-ui, -apple-system, sans-serif";
+  ctx.fillText("MONTHLY RENT", titleX, 62);
+  ctx.fillText("STATEMENT", titleX, 95);
 
-  let y = 0;
-  if (showMasthead) {
-    ctx.fillStyle = "#0f172a";
-    ctx.fillRect(0, 0, W, mastheadH);
-    if (hasHeader) {
-      ctx.font = "800 22px system-ui, -apple-system, sans-serif";
-      ctx.fillStyle = "#ffffff";
-      ctx.fillText("Monthly Rent Receipt", PAD, 42);
-      ctx.font = "600 13px system-ui, -apple-system, sans-serif";
-      ctx.fillStyle = "#cbd5e1";
-      ctx.fillText(b.billingMonth || "Rent Statement", PAD, 68);
-    }
-    if (hasBillingDate) {
-      ctx.textAlign = hasHeader ? "right" : "left";
-      const dx = hasHeader ? W - PAD : PAD;
-      ctx.font = "700 15px system-ui, -apple-system, sans-serif";
-      ctx.fillStyle = "#ffffff";
-      ctx.fillText(hasHeader ? "Billing Date" : `Issued ${formatDisplayDateDDMMYYYY(b.billingDate) || "—"}`, dx, 42);
-      if (hasHeader) {
-        ctx.font = "500 13px ui-monospace, SFMono-Regular, monospace";
-        ctx.fillStyle = "#cbd5e1";
-        ctx.fillText(formatDisplayDateDDMMYYYY(b.billingDate) || "—", dx, 66);
-      }
-      ctx.textAlign = "left";
-    }
-    y = mastheadH;
+  const pillTxt = `Receipt: #${receiptNo}`;
+  ctx.font = "700 13px ui-monospace, SFMono-Regular, Menlo, monospace";
+  const pillW = Math.ceil(ctx.measureText(pillTxt).width) + 32;
+  ctx.fillStyle = "rgba(15, 118, 110, 0.52)";
+  ctx.strokeStyle = "rgba(153, 246, 228, 0.36)";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.roundRect(titleX, 110, pillW, 30, 8);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = "#f0fdfa";
+  ctx.fillRect(titleX + 10, 119, 9, 12);
+  ctx.fillStyle = "#0d545a";
+  ctx.fillRect(titleX + 12, 122, 5, 1.5);
+  ctx.fillRect(titleX + 12, 125, 5, 1.5);
+  ctx.fillRect(titleX + 12, 128, 3.5, 1.5);
+
+  ctx.fillStyle = "#f0fdfa";
+  ctx.fillText(pillTxt, titleX + 24, 129);
+
+  const monthLabel = String(b.billingMonth || "RENT STATEMENT").toUpperCase();
+  ctx.font = "900 13.5px system-ui, -apple-system, sans-serif";
+  const monthW = Math.max(150, Math.ceil(ctx.measureText(monthLabel).width) + 38);
+  const monthX = W - OUTER_PAD - monthW;
+  const monthGrad = ctx.createLinearGradient(monthX, 34, monthX, 64);
+  monthGrad.addColorStop(0, "#fbbf24");
+  monthGrad.addColorStop(1, "#f59e0b");
+  ctx.fillStyle = monthGrad;
+  ctx.beginPath();
+  ctx.roundRect(monthX, 34, monthW, 30, 8);
+  ctx.fill();
+
+  ctx.strokeStyle = "#1e293b";
+  ctx.lineWidth = 1.6;
+  ctx.strokeRect(monthX + 11, 43, 12, 11);
+  ctx.fillStyle = "#1e293b";
+  ctx.fillRect(monthX + 11, 43, 12, 3.5);
+  ctx.textAlign = "right";
+  ctx.fillText(monthLabel, W - OUTER_PAD - 12, 54);
+
+  ctx.fillStyle = "#d5f3ef";
+  ctx.font = "600 13px system-ui, -apple-system, sans-serif";
+  ctx.fillText(`Issued Date: ${issuedDate}`, W - OUTER_PAD, 86);
+
+  ctx.fillStyle = "#99f6e4";
+  ctx.font = "600 12px system-ui, -apple-system, sans-serif";
+  ctx.fillText("Unit:", W - OUTER_PAD, 112);
+
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "800 14.5px system-ui, -apple-system, sans-serif";
+  let unitTxt = `${b.propertyName || "Property"} - ${b.flatName || "Flat"}`;
+  while (unitTxt.length > 6 && ctx.measureText(unitTxt).width > 240) {
+    unitTxt = `${unitTxt.slice(0, -2)}…`;
   }
+  ctx.fillText(unitTxt, W - OUTER_PAD, 132);
+  ctx.textAlign = "left";
 
-  y += bodyTopPad;
-  for (let i = 0; i < rowSpecs.length; i++) {
-    const row = rowSpecs[i];
-    if (row.bg) {
-      ctx.fillStyle = row.bg;
-      ctx.strokeStyle = row.border || "#e2e8f0";
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.roundRect(PAD, y, INNER_W, row.height, 10);
-      ctx.fill();
-      ctx.stroke();
+  // 2. Floating 3-Column Summary Card
+  let y = HEADER_H + 16;
+  ctx.fillStyle = "#ffffff";
+  ctx.strokeStyle = "#dfecee";
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.roundRect(OUTER_PAD, y, INNER_W, SUMMARY_H, 16);
+  ctx.fill();
+  ctx.stroke();
 
-      ctx.font = "700 15px system-ui, -apple-system, sans-serif";
-      ctx.fillStyle = row.accent;
-      ctx.fillText(row.item.label, PAD + 14, y + 32);
+  const colW3 = INNER_W / 3;
+  ctx.strokeStyle = "#e5eef0";
+  ctx.lineWidth = 1;
+  [1, 2].forEach((ci) => {
+    const dx = OUTER_PAD + colW3 * ci;
+    ctx.beginPath();
+    ctx.moveTo(dx, y + 14);
+    ctx.lineTo(dx, y + SUMMARY_H - 14);
+    ctx.stroke();
+  });
 
-      ctx.textAlign = "right";
-      ctx.font = "700 15px ui-monospace, SFMono-Regular, monospace";
-      ctx.fillText(row.valueLines[0], W - PAD - 14, y + 32);
-      ctx.textAlign = "left";
-    } else if (row.isNote) {
-      ctx.fillStyle = "#f8fafc";
-      ctx.strokeStyle = "#e2e8f0";
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.roundRect(PAD, y, INNER_W, row.height, 10);
-      ctx.fill();
-      ctx.stroke();
+  const c1x = OUTER_PAD + 16;
+  ctx.fillStyle = "#e6f4f4";
+  ctx.beginPath();
+  ctx.arc(c1x + 20, y + SUMMARY_H / 2, 20, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#0d6e73";
+  ctx.beginPath();
+  ctx.arc(c1x + 20, y + SUMMARY_H / 2 - 5, 6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(c1x + 20, y + SUMMARY_H / 2 + 12, 11, Math.PI * 1.15, Math.PI * 1.85);
+  ctx.fill();
 
-      ctx.font = "700 12px system-ui, -apple-system, sans-serif";
-      ctx.fillStyle = "#475569";
-      ctx.fillText(row.item.label, PAD + 12, y + 20);
-      ctx.font = "500 13px system-ui, -apple-system, sans-serif";
-      ctx.fillStyle = "#0f172a";
-      row.valueLines.forEach((ln, idx) => {
-        ctx.fillText(ln, PAD + 12, y + 38 + idx * 18);
-      });
-    } else {
-      if (row.item.key === "grandTotal") {
-        ctx.strokeStyle = "#0f172a";
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(PAD, y);
-        ctx.lineTo(W - PAD, y);
-        ctx.stroke();
-      }
-      const labelY = y + (row.boldRow ? 26 : 20);
-      ctx.font = row.boldRow ? "800 16px system-ui, -apple-system, sans-serif" : "600 14px system-ui, -apple-system, sans-serif";
-      ctx.fillStyle = "#0f172a";
-      ctx.fillText(row.item.label, PAD, labelY);
-
-      ctx.textAlign = "right";
-      ctx.font = row.boldRow ? "800 17px ui-monospace, SFMono-Regular, monospace" : "700 14px ui-monospace, SFMono-Regular, monospace";
-      ctx.fillStyle = row.accent;
-      ctx.fillText(row.valueLines[0], W - PAD, labelY);
-      ctx.textAlign = "left";
-
-      if (row.subLines.length) {
-        ctx.font = "500 12px ui-monospace, SFMono-Regular, monospace";
-        ctx.fillStyle = "#64748b";
-        row.subLines.forEach((ln, idx) => {
-          ctx.fillText(ln, PAD, labelY + 18 + idx * 17);
-        });
-      }
-
-      if (i < rowSpecs.length - 1 && !rowSpecs[i + 1].bg) {
-        ctx.strokeStyle = "#f1f5f9";
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(PAD, y + row.height + 4);
-        ctx.lineTo(W - PAD, y + row.height + 4);
-        ctx.stroke();
-      }
-    }
-    y += row.height + 10;
+  ctx.fillStyle = "#64748b";
+  ctx.font = "600 11px system-ui, -apple-system, sans-serif";
+  ctx.fillText("TENANT:", c1x + 50, y + 30);
+  ctx.fillStyle = "#0f172a";
+  ctx.font = "800 16px system-ui, -apple-system, sans-serif";
+  let renterTxt = String(b.renterName || "—");
+  while (renterTxt.length > 4 && ctx.measureText(renterTxt).width > colW3 - 76) {
+    renterTxt = `${renterTxt.slice(0, -2)}…`;
   }
+  ctx.fillText(renterTxt, c1x + 50, y + 52);
 
-  if (hasUpi) {
-    y += 6;
-    ctx.fillStyle = "#f8fafc";
-    ctx.strokeStyle = "#cbd5e1";
+  const c2x = OUTER_PAD + colW3 + 16;
+  ctx.fillStyle = statusIcoBg;
+  ctx.beginPath();
+  ctx.roundRect(c2x, y + 18, 40, 40, 11);
+  ctx.fill();
+  ctx.fillStyle = statusIcoFg;
+  ctx.beginPath();
+  ctx.arc(c2x + 20, y + 38, 10, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#ffffff";
+  ctx.textAlign = "center";
+  ctx.font = "900 13px system-ui, -apple-system, sans-serif";
+  ctx.fillText(b.closingBalance > 0 ? "!" : "✓", c2x + 20, y + 43);
+  ctx.textAlign = "left";
+
+  ctx.fillStyle = "#64748b";
+  ctx.font = "600 11px system-ui, -apple-system, sans-serif";
+  ctx.fillText("Account Status:", c2x + 50, y + 29);
+
+  ctx.font = "800 12.5px system-ui, -apple-system, sans-serif";
+  const stW = Math.ceil(ctx.measureText(statusShort).width) + 22;
+  ctx.fillStyle = statusBadgeBg;
+  ctx.beginPath();
+  ctx.roundRect(c2x + 50, y + 36, stW, 24, 6);
+  ctx.fill();
+  ctx.fillStyle = "#ffffff";
+  ctx.fillText(statusShort, c2x + 61, y + 52);
+
+  const c3x = OUTER_PAD + colW3 * 2 + 16;
+  ctx.fillStyle = "#e0f2f1";
+  ctx.beginPath();
+  ctx.roundRect(c3x, y + 18, 40, 40, 11);
+  ctx.fill();
+  ctx.fillStyle = "#0f766e";
+  ctx.beginPath();
+  ctx.roundRect(c3x + 10, y + 29, 20, 16, 3);
+  ctx.fill();
+  ctx.fillStyle = "#e0f2f1";
+  ctx.fillRect(c3x + 23, y + 35, 6, 4);
+
+  ctx.fillStyle = "#64748b";
+  ctx.font = "600 11px system-ui, -apple-system, sans-serif";
+  ctx.fillText("Payment Mode:", c3x + 50, y + 30);
+  ctx.fillStyle = "#0f172a";
+  ctx.font = "800 16px system-ui, -apple-system, sans-serif";
+  ctx.fillText(String(b.paymentMode || "—"), c3x + 50, y + 52);
+
+  // 3. Signature AMOUNT PAYABLE NOW Ribbon Hero Card
+  y += SUMMARY_H + 16;
+  ctx.fillStyle = "#0f766e";
+  ctx.beginPath();
+  ctx.moveTo(OUTER_PAD - 8, y + 16);
+  ctx.lineTo(OUTER_PAD + 14, y + 16);
+  ctx.lineTo(OUTER_PAD + 14, y + RIBBON_H - 16);
+  ctx.lineTo(OUTER_PAD - 8, y + RIBBON_H - 16);
+  ctx.lineTo(OUTER_PAD + 2, y + RIBBON_H / 2);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = "#f59e0b";
+  ctx.beginPath();
+  ctx.moveTo(W - OUTER_PAD + 8, y + 16);
+  ctx.lineTo(W - OUTER_PAD - 14, y + 16);
+  ctx.lineTo(W - OUTER_PAD - 14, y + RIBBON_H - 16);
+  ctx.lineTo(W - OUTER_PAD + 8, y + RIBBON_H - 16);
+  ctx.lineTo(W - OUTER_PAD - 2, y + RIBBON_H / 2);
+  ctx.closePath();
+  ctx.fill();
+
+  const ribX = OUTER_PAD + 8;
+  const ribW = INNER_W - 16;
+  const ribGrad = ctx.createLinearGradient(ribX, y, ribX + ribW, y);
+  ribGrad.addColorStop(0, "#0d9488");
+  ribGrad.addColorStop(0.28, "#14b8a6");
+  ribGrad.addColorStop(0.62, "#fb7185");
+  ribGrad.addColorStop(1, "#f59e0b");
+  ctx.fillStyle = ribGrad;
+  ctx.beginPath();
+  ctx.roundRect(ribX, y, ribW, RIBBON_H, 16);
+  ctx.fill();
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(ribX + 3, y + 3, ribW - 6, RIBBON_H - 6, 13);
+  ctx.fillStyle = "#ffffff";
+  ctx.fill();
+  ctx.clip();
+
+  ctx.fillStyle = "#0d9488";
+  ctx.beginPath();
+  ctx.moveTo(ribX + 3, y + 3);
+  ctx.lineTo(ribX + 68, y + 3);
+  ctx.lineTo(ribX + 3, y + 46);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = "#f59e0b";
+  ctx.beginPath();
+  ctx.moveTo(ribX + ribW - 3, y + RIBBON_H - 3);
+  ctx.lineTo(ribX + ribW - 58, y + RIBBON_H - 3);
+  ctx.lineTo(ribX + ribW - 3, y + RIBBON_H - 42);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
+  ctx.fillStyle = "#0e4f56";
+  ctx.font = "900 22px system-ui, -apple-system, sans-serif";
+  ctx.fillText("AMOUNT", ribX + 26, y + 46);
+  ctx.fillText(isPaidInFull ? "SETTLED" : "PAYABLE NOW", ribX + 26, y + 74);
+
+  ctx.textAlign = "right";
+  ctx.fillStyle = "#111827";
+  ctx.font = "900 42px system-ui, -apple-system, sans-serif";
+  ctx.fillText(`₹${formatINR(isPaidInFull ? 0 : payable)}`, ribX + ribW - 26, y + 54);
+
+  ctx.font = "700 12px system-ui, -apple-system, sans-serif";
+  const bpW = Math.ceil(ctx.measureText(breakdownPill).width) + 24;
+  ctx.fillStyle = "#edf5f6";
+  ctx.strokeStyle = "#d7e7ea";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.roundRect(ribX + ribW - 26 - bpW, y + 66, bpW, 24, 12);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = "#334155";
+  ctx.fillText(breakdownPill, ribX + ribW - 38, y + 82);
+  ctx.textAlign = "left";
+
+  // 4. Two-Column Perforated Ticket Card
+  y += RIBBON_H + 16;
+  ctx.fillStyle = "#ffffff";
+  ctx.strokeStyle = "#dfecee";
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.roundRect(OUTER_PAD, y, INNER_W, TICKET_H, 18);
+  ctx.fill();
+  ctx.stroke();
+
+  const splitX = OUTER_PAD + LEFT_COL_W;
+  ctx.save();
+  ctx.strokeStyle = "#cbd8dc";
+  ctx.lineWidth = 2;
+  ctx.setLineDash([6, 6]);
+  ctx.beginPath();
+  ctx.moveTo(splitX, y + 14);
+  ctx.lineTo(splitX, y + TICKET_H - 14);
+  ctx.stroke();
+  ctx.restore();
+
+  [y, y + TICKET_H].forEach((ny) => {
+    ctx.fillStyle = "#edf4f5";
+    ctx.beginPath();
+    ctx.arc(splitX, ny, 9, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  // Left Column: ITEMIZED CHARGES
+  let ly = y + 20;
+  const leftPad = OUTER_PAD + 18;
+  const rowW = LEFT_COL_W - 36;
+  ctx.fillStyle = "#0f172a";
+  ctx.font = "900 14px system-ui, -apple-system, sans-serif";
+  ctx.fillText("ITEMIZED CHARGES", leftPad, ly + 12);
+  ly += 24;
+
+  allChargeRows.forEach((row) => {
+    ctx.fillStyle = "#ffffff";
+    ctx.strokeStyle = "#e4eef0";
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.roundRect(PAD, y, INNER_W, upiH, 12);
+    ctx.roundRect(leftPad, ly, rowW, ROW_H, 12);
     ctx.fill();
     ctx.stroke();
 
-    const textLeft = qrImg ? PAD + 178 : PAD + 16;
-    if (qrImg) {
-      ctx.fillStyle = "#ffffff";
-      ctx.strokeStyle = "#cbd5e1";
-      ctx.beginPath();
-      ctx.roundRect(PAD + 14, y + 15, 148, 148, 10);
-      ctx.fill();
-      ctx.stroke();
-      ctx.drawImage(qrImg, PAD + 22, y + 23, 132, 132);
-    }
+    ctx.fillStyle = row.icoBg;
+    ctx.beginPath();
+    ctx.roundRect(leftPad + 10, ly + 10, 36, 36, 9);
+    ctx.fill();
+    drawChargeBadgeIconOnCanvas(ctx, leftPad + 10, ly + 10, 36, row.type);
 
-    ctx.font = "700 12px system-ui, -apple-system, sans-serif";
-    ctx.fillStyle = "#475569";
-    ctx.fillText("SCAN OR PAY VIA UPI", textLeft, y + 36);
-
-    ctx.font = "700 16px ui-monospace, SFMono-Regular, monospace";
-    ctx.fillStyle = "#0369a1";
-    ctx.fillText(String(b.upiId || "Not configured"), textLeft, y + 62);
-
-    ctx.font = "600 14px system-ui, -apple-system, sans-serif";
     ctx.fillStyle = "#0f172a";
-    ctx.fillText(`Payee: ${b.upiDisplayName || b.propertyName || "—"}`, textLeft, y + (qrImg ? 88 : 82));
-
-    if (qrImg) {
-      ctx.font = "500 12px system-ui, -apple-system, sans-serif";
-      ctx.fillStyle = "#64748b";
-      ctx.fillText("Works with GPay, PhonePe, Paytm & BHIM", textLeft, y + 114);
+    ctx.font = "800 13.5px system-ui, -apple-system, sans-serif";
+    let tStr = row.title;
+    while (tStr.length > 6 && ctx.measureText(tStr).width > rowW - 148) {
+      tStr = `${tStr.slice(0, -2)}…`;
     }
-    y += upiH + 12;
-  }
+    ctx.fillText(tStr, leftPad + 56, ly + 25);
 
-  ctx.strokeStyle = "#e2e8f0";
-  ctx.lineWidth = 1;
+    ctx.fillStyle = "#64748b";
+    ctx.font = "500 11.5px system-ui, -apple-system, sans-serif";
+    let sStr = row.sub;
+    while (sStr.length > 6 && ctx.measureText(sStr).width > rowW - 148) {
+      sStr = `${sStr.slice(0, -2)}…`;
+    }
+    ctx.fillText(sStr, leftPad + 56, ly + 42);
+
+    ctx.textAlign = "right";
+    ctx.fillStyle = row.amtColor;
+    ctx.font = "800 15px system-ui, -apple-system, sans-serif";
+    ctx.fillText(row.amount, leftPad + rowW - 14, ly + 33);
+    ctx.textAlign = "left";
+
+    ly += ROW_H + ROW_GAP;
+  });
+
+  ctx.fillStyle = "#edf7f6";
+  ctx.strokeStyle = "#99d5cf";
+  ctx.lineWidth = 1.5;
   ctx.beginPath();
-  ctx.moveTo(PAD, totalH - 36);
-  ctx.lineTo(W - PAD, totalH - 36);
+  ctx.roundRect(leftPad, ly + 2, rowW, 44, 12);
+  ctx.fill();
   ctx.stroke();
 
-  ctx.textAlign = "center";
-  ctx.font = "500 11px system-ui, -apple-system, sans-serif";
-  ctx.fillStyle = "#64748b";
-  ctx.fillText("This receipt is for personal use only and is not valid for government or official purposes.", W / 2, totalH - 16);
+  ctx.fillStyle = "#0e4f56";
+  ctx.font = "900 14px system-ui, -apple-system, sans-serif";
+  ctx.fillText("Total Amount", leftPad + 14, ly + 29);
+
+  ctx.textAlign = "right";
+  ctx.fillStyle = "#0f172a";
+  ctx.font = "900 16px ui-monospace, SFMono-Regular, Menlo, monospace";
+  ctx.fillText(`${itemizedTotal < 0 ? "-" : ""}₹${formatINR(Math.abs(itemizedTotal))}`, leftPad + rowW - 14, ly + 29);
   ctx.textAlign = "left";
 
-  ctx.strokeStyle = "#cbd5e1";
-  ctx.lineWidth = 2;
-  ctx.strokeRect(1, 1, W - 2, totalH - 2);
+  if (hasPaidSummaryLine) {
+    ly += 52;
+    ctx.fillStyle = "#475569";
+    ctx.font = "700 11.5px system-ui, -apple-system, sans-serif";
+    ctx.fillText(`Grand Total Billed: ₹${formatINR(b.grandTotalBilled)}`, leftPad + 6, ly + 14);
+    ctx.textAlign = "right";
+    ctx.fillStyle = "#15803d";
+    ctx.fillText(`Amount Paid: ₹${formatINR(b.totalAmountPaid)}`, leftPad + rowW - 6, ly + 14);
+    ctx.textAlign = "left";
+  }
+
+  // Right Column: SCAN TO PAY INSTANTLY VIA UPI
+  const rCenterX = splitX + RIGHT_COL_W / 2;
+  let ry = y + 32;
+  ctx.textAlign = "center";
+
+  if (isPaidInFull) {
+    ctx.fillStyle = "#15803d";
+    ctx.font = "900 14px system-ui, -apple-system, sans-serif";
+    ctx.fillText("PAYMENT SETTLED", rCenterX, ry);
+    ctx.fillStyle = "#64748b";
+    ctx.font = "600 11.5px system-ui, -apple-system, sans-serif";
+    ctx.fillText("No further payment required", rCenterX, ry + 20);
+
+    const bw = 200;
+    const bh = 138;
+    const bx = rCenterX - bw / 2;
+    const by = ry + 42;
+    ctx.fillStyle = "#f0fdf4";
+    ctx.strokeStyle = "#16a34a";
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.roundRect(bx, by, bw, bh, 16);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#16a34a";
+    ctx.beginPath();
+    ctx.arc(rCenterX, by + 40, 20, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 3.2;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    ctx.moveTo(rCenterX - 8, by + 40);
+    ctx.lineTo(rCenterX - 2, by + 46);
+    ctx.lineTo(rCenterX + 10, by + 33);
+    ctx.stroke();
+
+    ctx.fillStyle = "#15803d";
+    ctx.font = "900 30px system-ui, -apple-system, sans-serif";
+    ctx.fillText("PAID", rCenterX, by + 96);
+    ctx.fillStyle = "#166534";
+    ctx.font = "700 12px system-ui, -apple-system, sans-serif";
+    ctx.fillText("Paid in Full · ₹0 Due", rCenterX, by + 118);
+    ry = by + bh + 22;
+  } else if (showUpiSection && hasUpi) {
+    ctx.fillStyle = "#0f172a";
+    ctx.font = "900 14.5px system-ui, -apple-system, sans-serif";
+    ctx.fillText("SCAN TO PAY", rCenterX, ry);
+    ctx.fillText("INSTANTLY VIA", rCenterX, ry + 19);
+
+    ctx.font = "italic 900 28px system-ui, -apple-system, sans-serif";
+    ctx.fillStyle = "#52525b";
+    ctx.fillText("UPI", rCenterX - 12, ry + 54);
+    ctx.fillStyle = "#f97316";
+    ctx.beginPath();
+    ctx.moveTo(rCenterX + 20, ry + 32);
+    ctx.lineTo(rCenterX + 31, ry + 43);
+    ctx.lineTo(rCenterX + 20, ry + 54);
+    ctx.lineTo(rCenterX + 25, ry + 43);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "#16a34a";
+    ctx.beginPath();
+    ctx.moveTo(rCenterX + 28, ry + 32);
+    ctx.lineTo(rCenterX + 39, ry + 43);
+    ctx.lineTo(rCenterX + 28, ry + 54);
+    ctx.lineTo(rCenterX + 33, ry + 43);
+    ctx.closePath();
+    ctx.fill();
+
+    const qrFrameS = 192;
+    const qrX = rCenterX - qrFrameS / 2;
+    const qrY = ry + 68;
+    const arm = 24;
+    ctx.strokeStyle = "#475569";
+    ctx.lineWidth = 3.2;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(qrX, qrY + arm);
+    ctx.lineTo(qrX, qrY + 8);
+    ctx.quadraticCurveTo(qrX, qrY, qrX + 8, qrY);
+    ctx.lineTo(qrX + arm, qrY);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(qrX + qrFrameS - arm, qrY);
+    ctx.lineTo(qrX + qrFrameS - 8, qrY);
+    ctx.quadraticCurveTo(qrX + qrFrameS, qrY, qrX + qrFrameS, qrY + 8);
+    ctx.lineTo(qrX + qrFrameS, qrY + arm);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(qrX, qrY + qrFrameS - arm);
+    ctx.lineTo(qrX, qrY + qrFrameS - 8);
+    ctx.quadraticCurveTo(qrX, qrY + qrFrameS, qrX + 8, qrY + qrFrameS);
+    ctx.lineTo(qrX + arm, qrY + qrFrameS);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(qrX + qrFrameS - arm, qrY + qrFrameS);
+    ctx.lineTo(qrX + qrFrameS - 8, qrY + qrFrameS);
+    ctx.quadraticCurveTo(qrX + qrFrameS, qrY + qrFrameS, qrX + qrFrameS, qrY + qrFrameS - 8);
+    ctx.lineTo(qrX + qrFrameS, qrY + qrFrameS - arm);
+    ctx.stroke();
+
+    if (qrImg) {
+      ctx.drawImage(qrImg, qrX + 12, qrY + 12, qrFrameS - 24, qrFrameS - 24);
+    } else {
+      ctx.fillStyle = "#f8fafc";
+      ctx.fillRect(qrX + 14, qrY + 14, qrFrameS - 28, qrFrameS - 28);
+      ctx.fillStyle = "#64748b";
+      ctx.font = "600 12px system-ui, -apple-system, sans-serif";
+      ctx.fillText("UPI QR Ready", rCenterX, qrY + qrFrameS / 2);
+    }
+    ry = qrY + qrFrameS + 20;
+  } else {
+    ctx.fillStyle = "#475569";
+    ctx.font = "800 13.5px system-ui, -apple-system, sans-serif";
+    ctx.fillText("UPI QR UNAVAILABLE", rCenterX, ry + 10);
+
+    const bw = 220;
+    const bh = 120;
+    const bx = rCenterX - bw / 2;
+    const by = ry + 34;
+    ctx.save();
+    ctx.fillStyle = "#f8fafc";
+    ctx.strokeStyle = "#cbd5e1";
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([5, 4]);
+    ctx.beginPath();
+    ctx.roundRect(bx, by, bw, bh, 14);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.fillStyle = "#334155";
+    ctx.font = "800 13px system-ui, -apple-system, sans-serif";
+    ctx.fillText("UPI ID Not Configured", rCenterX, by + 48);
+    ctx.fillStyle = "#64748b";
+    ctx.font = "500 11px system-ui, -apple-system, sans-serif";
+    ctx.fillText("Add UPI ID in Property Settings", rCenterX, by + 70);
+    ctx.fillText("to enable instant QR payment.", rCenterX, by + 87);
+    ry = by + bh + 22;
+  }
+
+  const metaLeft = splitX + 24;
+  ctx.textAlign = "left";
+  const drawRightMeta = (label, val, yPos, dotColor) => {
+    ctx.fillStyle = dotColor;
+    ctx.beginPath();
+    ctx.arc(metaLeft + 5, yPos - 4, 4, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#475569";
+    ctx.font = "600 12px system-ui, -apple-system, sans-serif";
+    ctx.fillText(`${label}: `, metaLeft + 16, yPos);
+    const lblW = ctx.measureText(`${label}: `).width;
+
+    ctx.fillStyle = "#0f172a";
+    ctx.font = "800 12px system-ui, -apple-system, sans-serif";
+    let vStr = String(val || "—");
+    const maxV = RIGHT_COL_W - 44 - 16 - lblW;
+    while (vStr.length > 4 && ctx.measureText(vStr).width > maxV) {
+      vStr = `${vStr.slice(0, -2)}…`;
+    }
+    ctx.fillText(vStr, metaLeft + 16 + lblW, yPos);
+  };
+
+  drawRightMeta("Payee", b.upiDisplayName || b.propertyName || "—", ry, "#475569");
+  drawRightMeta("UPI ID", hasUpi ? b.upiId : "Not configured", ry + 20, "#f97316");
+  if (allowKey("ownerPhone")) {
+    drawRightMeta("Contact", b.ownerPhone || "—", ry + 40, "#0f766e");
+  }
+
+  const appsY = y + TICKET_H - 58;
+  const appLabels = [
+    { txt: "GPay", col: "#1d4ed8" },
+    { txt: "PhonePe", col: "#6d28d9" },
+    { txt: "Paytm", col: "#0284c7" },
+    { txt: "BHIM", col: "#15803d" },
+  ];
+  const chipGap = 6;
+  const chipW = 58;
+  const stripTotalW = appLabels.length * chipW + (appLabels.length - 1) * chipGap;
+  let ax = rCenterX - stripTotalW / 2;
+  ctx.textAlign = "center";
+  appLabels.forEach((ap) => {
+    ctx.fillStyle = "#f8fafc";
+    ctx.strokeStyle = "#e2e8f0";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(ax, appsY, chipW, 22, 6);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = ap.col;
+    ctx.font = "800 10.5px system-ui, -apple-system, sans-serif";
+    ctx.fillText(ap.txt, ax + chipW / 2, appsY + 15);
+    ax += chipW + chipGap;
+  });
+
+  ctx.font = "700 11.5px system-ui, -apple-system, sans-serif";
+  const genLabel = "Receipt Generated by KirayaHub";
+  const genW = ctx.measureText(genLabel).width;
+  const starGap = 6;
+  const totalBadgeW = 12 + starGap + genW;
+  const badgeStartX = rCenterX - totalBadgeW / 2;
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#f59e0b";
+  ctx.font = "800 12px system-ui, -apple-system, sans-serif";
+  ctx.fillText("★", badgeStartX, appsY + 42);
+  ctx.fillStyle = "#334155";
+  ctx.font = "700 11.5px system-ui, -apple-system, sans-serif";
+  ctx.fillText(genLabel, badgeStartX + 12 + starGap, appsY + 42);
+  ctx.textAlign = "center";
+
+  // 5. Bottom Note + Disclaimer
+  const footY = y + TICKET_H + 28;
+  const noteStr =
+    allowKey("notes") && String(b.notes || "").trim()
+      ? `Note: ${String(b.notes).trim()}`
+      : "Note: Payment is required on time to avoid any late fee.";
+  ctx.fillStyle = "#334155";
+  ctx.font = "600 11.5px system-ui, -apple-system, sans-serif";
+  ctx.fillText(noteStr.slice(0, 108), W / 2, footY);
+  ctx.fillStyle = "#64748b";
+  ctx.font = "500 11px system-ui, -apple-system, sans-serif";
+  ctx.fillText(
+    "Disclaimer: This receipt is for personal use only and is not valid for government or official purposes.",
+    W / 2,
+    footY + 18
+  );
+  ctx.textAlign = "left";
+
+  return canvas;
+}
+
+async function renderSelectedReceiptImageFile(b, selectedMap, qrDataUrl) {
+  const allItems = buildReceiptWhatsAppItems(b);
+  const hasExplicitDeselection =
+    Boolean(selectedMap) && allItems.some((item) => selectedMap[item.key] === false);
+  const selectedKeys = hasExplicitDeselection
+    ? new Set(allItems.filter((item) => selectedMap[item.key] !== false).map((item) => item.key))
+    : null;
+  const resolvedQr = qrDataUrl || (await ensureReceiptQrDataUrl(b));
+  const canvas = await renderVisualReceiptCanvas(b, resolvedQr, { selectedKeys });
 
   const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
   if (!blob) throw new Error("Failed to generate receipt image.");
@@ -1064,7 +1821,12 @@ async function renderSelectedReceiptImageFile(b, selectedMap, qrDataUrl) {
   const safeMonth = String(b.billingMonthKey || "Receipt").replace(/[^a-zA-Z0-9_-]+/g, "_");
   const fileName = `Rent_Receipt_${safeFlat}_${safeMonth}.png`;
   const file = new File([blob], fileName, { type: "image/png" });
-  return { file, blob, fileName, includedKeys: Array.from(selectedKeys) };
+  return {
+    file,
+    blob,
+    fileName,
+    includedKeys: selectedKeys ? Array.from(selectedKeys) : allItems.map((item) => item.key),
+  };
 }
 
 function renderReceiptModal() {
@@ -1104,222 +1866,288 @@ function renderReceiptModal() {
     : bill.createdAtMs
     ? formatDisplayDateDDMMYYYY(Number(bill.createdAtMs))
     : "—";
+  const breakdownPillText = buildReceiptBreakdownPillText(bill);
+  const statusIconClass =
+    bill.closingBalance > 0
+      ? "kh-rv-status-ico-due"
+      : bill.closingBalance < 0
+      ? "kh-rv-status-ico-adv"
+      : "kh-rv-status-ico-paid";
+  const statusBadgeClass =
+    bill.closingBalance > 0
+      ? "kh-rv-status-badge-due"
+      : bill.closingBalance < 0
+      ? "kh-rv-status-badge-adv"
+      : "kh-rv-status-badge-paid";
+  const formatMeterShort = (m) => {
+    const prev = Number(m?.prevReading) || 0;
+    const curr = Number(m?.currentReading) || 0;
+    const units = Number(m?.units) || 0;
+    const rate = Number(m?.ratePerUnit) || 0;
+    const add = Number(m?.additionalCharge) || 0;
+    const readingPart = prev > 0 || curr > 0 ? `${prev} → ${curr}` : "0 → 0";
+    const unitPart = `${units} U × ₹${formatINR(rate)}`;
+    return add > 0 ? `${readingPart} · ${unitPart} (+₹${formatINR(add)} Addl.)` : `${readingPart} · ${unitPart}`;
+  };
   return `
     <div class="fixed inset-0 z-[65] flex items-center justify-center bg-slate-950/75 backdrop-blur-sm p-3 sm:p-5 overflow-y-auto" role="dialog" aria-modal="true" aria-label="UPI QR Rent Receipt" data-testid="receipt-modal">
-      <div class="kh-receipt-sheet relative w-full max-w-3xl rounded-2xl shadow-[0_24px_70px_rgba(15,23,42,0.45)] overflow-hidden my-auto">
-        <div class="kh-receipt-masthead px-6 py-5 flex flex-wrap items-start justify-between gap-4">
-          <div class="space-y-1">
-            <div class="kh-rm-title text-lg font-extrabold tracking-tight leading-none">
-              Monthly Rent Statement
+      <div class="kh-receipt-sheet relative w-full max-w-3xl overflow-hidden my-auto">
+        <div class="kh-receipt-masthead kh-rv-header" data-testid="receipt-masthead">
+          <button type="button" data-action="close-receipt" aria-label="Close receipt" class="kh-rm-close kh-rv-close-btn kh-receipt-no-print">${iconHtml("x", "h-4 w-4")}</button>
+          <div class="relative z-10 flex flex-wrap items-center justify-between gap-4 pr-7">
+            <div class="flex items-center gap-4 min-w-0">
+              ${renderReceiptBuildingSvg()}
+              <div class="min-w-0">
+                <div class="kh-rv-title text-xl sm:text-2xl uppercase">
+                  Monthly Rent<br/>Statement
+                </div>
+                <div class="mt-2.5">
+                  <span class="kh-rv-receipt-pill" data-testid="receipt-no">
+                    ${iconHtml("file-text", "h-3.5 w-3.5")}
+                    <span>Receipt: #${esc(receiptNo)}</span>
+                  </span>
+                </div>
+              </div>
             </div>
-            <div class="kh-rm-muted flex flex-wrap items-center gap-2 text-xs font-mono tabular-nums pt-0.5">
-              <span>Receipt No. ${esc(receiptNo)}</span>
+            <div class="text-left sm:text-right shrink-0 space-y-1.5">
+              <div>
+                <span class="kh-rv-month-badge">
+                  ${iconHtml("calendar", "h-3.5 w-3.5")}
+                  <span>${esc(String(bill.billingMonth || "").toUpperCase())}</span>
+                </span>
+              </div>
+              <div class="kh-rv-header-sub text-xs font-semibold" data-testid="receipt-date">Issued Date: ${esc(issuedDateStr)}</div>
+              <div class="pt-0.5">
+                <div class="kh-rv-header-sub text-[11px] font-medium opacity-90">Unit:</div>
+                <div class="kh-rv-header-unit text-sm font-extrabold leading-tight">${esc(bill.propertyName)} - ${esc(bill.flatName)}</div>
+              </div>
             </div>
-          </div>
-          <div class="flex items-start gap-3">
-            <div class="text-right">
-              <div class="kh-rm-title text-base font-bold leading-tight">${esc(bill.billingMonth)}</div>
-              <div class="kh-rm-muted text-xs font-mono tabular-nums mt-0.5">Receipt Date ${esc(issuedDateStr)}</div>
-            </div>
-            <button type="button" data-action="close-receipt" aria-label="Close receipt" class="kh-rm-close kh-receipt-no-print h-8 w-8 rounded-lg border flex items-center justify-center cursor-pointer transition shrink-0">${iconHtml("x", "h-4 w-4")}</button>
-          </div>
-        </div>
-
-        <div class="kh-receipt-strip px-6 py-3.5 grid grid-cols-2 sm:grid-cols-3 gap-x-5 gap-y-2.5 text-xs">
-          <div class="min-w-0">
-            <div class="text-[11px] font-medium text-slate-500">Receipt No.</div>
-            <div class="font-mono font-bold text-sm truncate mt-0.5 text-slate-900" data-testid="receipt-no">${esc(receiptNo)}</div>
-          </div>
-          <div class="min-w-0">
-            <div class="text-[11px] font-medium text-slate-500">Receipt Date</div>
-            <div class="font-mono font-semibold text-sm truncate mt-0.5 text-slate-900" data-testid="receipt-date">${esc(issuedDateStr)}</div>
-          </div>
-          <div class="min-w-0 sm:text-right">
-            <div class="text-[11px] font-medium text-slate-500">Account Status</div>
-            <div class="font-bold text-sm mt-0.5 ${bill.closingBalance > 0 ? "text-rose-700" : bill.closingBalance < 0 ? "text-sky-700" : "text-emerald-700"}" data-testid="receipt-account-status">${esc(statusMeta.short)}</div>
-          </div>
-          <div class="min-w-0">
-            <div class="text-[11px] font-medium text-slate-500">Tenant</div>
-            <div class="font-bold text-sm truncate mt-0.5 text-slate-900" data-testid="receipt-tenant-name">${esc(bill.renterName)}</div>
-          </div>
-          <div class="min-w-0">
-            <div class="text-[11px] font-medium text-slate-500">Property &amp; Unit</div>
-            <div class="font-semibold text-sm truncate mt-0.5 text-slate-900">${esc(bill.propertyName)} · ${esc(bill.flatName)}</div>
-          </div>
-          <div class="min-w-0 sm:text-right">
-            <div class="text-[11px] font-medium text-slate-500">Payment Mode</div>
-            <div class="font-semibold text-sm truncate mt-0.5 text-slate-900">${esc(bill.paymentMode || "—")}</div>
           </div>
         </div>
 
         <div class="kh-receipt-scroll-body max-h-[68vh] overflow-y-auto">
-          <div class="kh-receipt-body-grid grid grid-cols-1 md:grid-cols-12">
-            <div class="kh-receipt-left-col md:col-span-7 p-6 flex flex-col justify-between gap-5">
-              <div>
-                <div class="text-xs font-semibold mb-3 text-slate-700">Itemized Charges</div>
-                <table class="w-full text-sm border-collapse">
-                  <thead>
-                    <tr class="text-[11px] font-semibold border-b border-slate-300 text-slate-500">
-                      <th class="text-left pb-2 font-semibold">Description</th>
-                      <th class="text-right pb-2 font-semibold">Amount (₹)</th>
-                    </tr>
-                  </thead>
-                  <tbody class="font-mono tabular-nums divide-y divide-slate-100">
-                    <tr>
-                      <td class="py-2.5 pr-3 font-sans">
-                        <div class="font-semibold text-slate-900">Base Monthly Rent</div>
-                        <div class="text-[11px] text-slate-500">Fixed flat rent for ${esc(bill.billingMonth)}</div>
-                      </td>
-                      <td class="py-2.5 text-right font-semibold align-top whitespace-nowrap text-slate-900" data-testid="receipt-base-rent">₹${formatINR(bill.baseRent)}</td>
-                    </tr>
-                    <tr>
-                      <td class="py-2.5 pr-3 font-sans">
-                        <div class="font-semibold text-slate-900">Electricity</div>
-                        <div class="text-[11px] font-mono text-slate-500">${esc(formatMeterDetail(bill.electricity))}</div>
-                      </td>
-                      <td class="py-2.5 text-right font-semibold align-top whitespace-nowrap text-slate-900">₹${formatINR(bill.electricity?.charge)}</td>
-                    </tr>
-                    <tr>
-                      <td class="py-2.5 pr-3 font-sans">
-                        <div class="font-semibold text-slate-900">PNG Gas</div>
-                        <div class="text-[11px] font-mono text-slate-500">${esc(formatMeterDetail(bill.pngGas))}</div>
-                      </td>
-                      <td class="py-2.5 text-right font-semibold align-top whitespace-nowrap text-slate-900">₹${formatINR(bill.pngGas?.charge)}</td>
-                    </tr>
-                    <tr>
-                      <td class="py-2.5 pr-3 font-sans">
-                        <div class="font-semibold text-slate-900">Water</div>
-                        <div class="text-[11px] font-mono text-slate-500">${esc(formatMeterDetail(bill.water))}</div>
-                      </td>
-                      <td class="py-2.5 text-right font-semibold align-top whitespace-nowrap text-slate-900">₹${formatINR(bill.water?.charge)}</td>
-                    </tr>
-                    <tr>
-                      <td class="py-2.5 pr-3 font-sans">
-                        <div class="font-semibold text-slate-900">${esc(bill.customChargeName || "Additional Charge / Late Fee")}</div>
-                        <div class="text-[11px] text-slate-500">Monthly adjustment</div>
-                      </td>
-                      <td class="py-2.5 text-right font-semibold align-top whitespace-nowrap text-slate-900" data-testid="receipt-additional-charge">${formatBillAmtCell(bill.netAdditional, true)}</td>
-                    </tr>
-                    <tr>
-                      <td class="py-2.5 pr-3 font-sans">
-                        <div class="font-semibold text-slate-900">${bill.carryForwardAmount ? `Carry-Forward Balance (${bill.carryForwardType === "advance" ? "Advance" : "Pending Due"})` : "Carry-Forward Balance"}</div>
-                        <div class="text-[11px] text-slate-500">Carried forward from prior month</div>
-                      </td>
-                      <td class="py-2.5 text-right font-semibold align-top whitespace-nowrap ${bill.carryForwardAmount ? (bill.carryForwardType === "advance" ? "text-sky-700" : "text-rose-700") : "text-slate-900"}" data-testid="receipt-carry-forward">${bill.carryForwardAmount ? `${bill.carryForwardType === "advance" ? "-" : "+"}₹${formatINR(bill.carryForwardAmount)}` : "₹0"}</td>
-                    </tr>
-                  </tbody>
-                  <tfoot>
-                    <tr class="kh-receipt-total-row border-t-2 border-slate-300 bg-slate-50" data-testid="receipt-total-amount-row">
-                      <td class="py-2.5 pl-2 pr-3 font-sans font-extrabold text-sm text-slate-900">Total Amount</td>
-                      <td class="py-2.5 pr-2 text-right font-mono font-extrabold text-sm tabular-nums whitespace-nowrap text-slate-900" data-testid="receipt-total-amount">${itemizedTotal < 0 ? "-" : ""}₹${formatINR(Math.abs(itemizedTotal))}</td>
-                    </tr>
-                  </tfoot>
-                </table>
+          <div class="kh-rv-body-wrap">
+            <!-- Floating 3-Column Tenant / Status / Payment Mode Card -->
+            <div class="kh-rv-summary-card">
+              <div class="kh-rv-summary-cell">
+                <div class="kh-rv-avatar-ico">${iconHtml("user", "h-5 w-5")}</div>
+                <div class="min-w-0">
+                  <div class="kh-rv-lbl uppercase tracking-wide">Tenant:</div>
+                  <div class="kh-rv-val truncate" data-testid="receipt-tenant-name">${esc(bill.renterName)}</div>
+                </div>
               </div>
-
-              <div class="space-y-2.5 pt-3 border-t-2 border-slate-300">
-                <div class="flex items-baseline justify-between text-base font-extrabold">
-                  <span class="text-slate-900">Grand Total Billed</span>
-                  <span class="font-mono tabular-nums text-slate-900" data-testid="receipt-grand-total">₹${formatINR(bill.grandTotalBilled)}</span>
+              <div class="kh-rv-summary-cell">
+                <div class="${statusIconClass}">${iconHtml(bill.closingBalance > 0 ? "alert-circle" : "check-circle-2", "h-5 w-5")}</div>
+                <div class="min-w-0">
+                  <div class="kh-rv-lbl">Account Status:</div>
+                  <div><span class="${statusBadgeClass}" data-testid="receipt-account-status">${esc(statusMeta.short)}</span></div>
                 </div>
-                <div class="flex items-baseline justify-between text-sm font-semibold">
-                  <span class="text-slate-700">Amount Paid${bill.paymentMode ? ` (${esc(bill.paymentMode)})` : ""}</span>
-                  <span class="font-mono tabular-nums text-emerald-700">₹${formatINR(bill.totalAmountPaid)}</span>
+              </div>
+              <div class="kh-rv-summary-cell">
+                <div class="kh-rv-wallet-ico">${iconHtml("wallet", "h-5 w-5")}</div>
+                <div class="min-w-0">
+                  <div class="kh-rv-lbl">Payment Mode:</div>
+                  <div class="kh-rv-val truncate">${esc(bill.paymentMode || "—")}</div>
                 </div>
-                <div class="rounded-xl px-3.5 py-2.5 flex items-center justify-between text-sm font-bold border ${bill.closingBalance > 0 ? "bg-rose-50 border-rose-200 text-rose-800" : bill.closingBalance < 0 ? "bg-sky-50 border-sky-200 text-sky-800" : "bg-emerald-50 border-emerald-200 text-emerald-800"}">
-                  <span>Closing Balance</span>
-                  <span class="font-mono tabular-nums" data-testid="receipt-balance">${esc(statusMeta.label)}</span>
-                </div>
-                ${
-                  bill.notes
-                    ? `<div class="pt-1 text-xs text-slate-700"><span class="font-semibold text-slate-900">Note:</span> ${esc(bill.notes)}</div>`
-                    : ""
-                }
               </div>
             </div>
 
-            <div class="kh-receipt-right-col md:col-span-5 p-6 flex flex-col items-center justify-between text-center gap-4 border-t md:border-t-0 md:border-l border-slate-200 bg-slate-50">
-              ${
-                isPaidInFull
-                  ? `
-                    <div class="w-full space-y-1">
-                      <div class="text-xs font-semibold text-emerald-700">Payment Settled</div>
-                      <div class="text-[11px] text-slate-500">No further payment required</div>
-                    </div>
-
-                    <div class="kh-receipt-paid-badge flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-emerald-600 bg-emerald-50 px-7 py-6 text-emerald-700" data-testid="receipt-paid-badge">
-                      <div class="inline-flex h-11 w-11 items-center justify-center rounded-full bg-emerald-600 text-white">
-                        ${iconHtml("check", "h-6 w-6")}
-                      </div>
-                      <div class="text-3xl font-extrabold tracking-[0.18em] leading-none">PAID</div>
-                      <div class="text-[11px] font-semibold">Paid in Full · ₹0 Due</div>
-                    </div>
-                  `
-                  : hasUpi
-                  ? `
-                    <div class="w-full space-y-1">
-                      <div class="text-xs font-semibold text-slate-700">Scan to Pay via UPI</div>
-                      <div class="text-[11px] text-slate-500">Works with GPay, PhonePe, Paytm &amp; BHIM</div>
-                    </div>
-
-                    <div class="rounded-xl p-3 bg-white border border-slate-300" id="kh-receipt-qr-box">
-                      ${
-                        state.receiptQrUrl
-                          ? `<img src="${state.receiptQrUrl}" alt="UPI QR Code" class="h-44 w-44 object-contain" data-testid="receipt-qr-img" />`
-                          : `<div class="h-44 w-44 flex items-center justify-center text-xs text-slate-500">Generating QR...</div>`
-                      }
-                    </div>
-                  `
-                  : `
-                    <div class="w-full space-y-1">
-                      <div class="text-xs font-semibold text-slate-600">UPI QR Unavailable</div>
-                      <div class="text-[11px] text-slate-500">No UPI ID set for this property</div>
-                    </div>
-
-                    <div class="w-full rounded-xl border border-dashed border-slate-300 bg-white/80 px-4 py-5 text-center space-y-1.5" data-testid="receipt-upi-not-configured">
-                      <div class="inline-flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-slate-500 mx-auto">
-                        ${iconHtml("qr-code", "h-4 w-4")}
-                      </div>
-                      <div class="text-xs font-semibold text-slate-700">UPI ID Not Configured</div>
-                      <div class="text-[11px] text-slate-500 leading-relaxed">Add a UPI ID in Property Settings to show a scannable payment QR code.</div>
-                    </div>
-                  `
-              }
-
-              <div class="w-full">
-                <div class="text-[11px] font-medium text-slate-500">${bill.closingBalance > 0 ? "Amount Payable Now" : "Billed Statement Total"}</div>
-                <div class="text-2xl font-extrabold font-mono tabular-nums tracking-tight mt-0.5 text-slate-900">₹${formatINR(payable)}</div>
-              </div>
-
-              <div class="w-full text-left text-xs space-y-2 pt-3 border-t border-slate-200">
-                <div class="flex items-center justify-between gap-2">
-                  <span class="text-slate-500">UPI ID</span>
-                  <span class="font-mono font-semibold truncate text-sky-700">${esc(bill.upiId || "Not configured")}</span>
-                </div>
-                <div class="flex items-center justify-between gap-2">
-                  <span class="text-slate-500">Payee Name</span>
-                  <span class="font-semibold truncate text-slate-900">${esc(bill.upiDisplayName || bill.propertyName)}</span>
-                </div>
-                <div class="flex items-center justify-between gap-2">
-                  <span class="text-slate-500">Contact</span>
-                  <span class="font-mono font-medium text-slate-900">${esc(bill.ownerPhone || "—")}</span>
+            <!-- Signature Amount Payable Now Ribbon Banner -->
+            <div class="kh-rv-ribbon-stage">
+              <div class="kh-rv-ribbon-tail-left" aria-hidden="true"></div>
+              <div class="kh-rv-ribbon-tail-right" aria-hidden="true"></div>
+              <div class="kh-rv-ribbon-border">
+                <div class="kh-rv-ribbon-inner">
+                  <div class="kh-rv-payable-title uppercase">
+                    ${isPaidInFull ? "Amount<br/>Settled" : "Amount<br/>Payable Now"}
+                  </div>
+                  <div class="text-right">
+                    <div class="kh-rv-payable-amount" data-testid="receipt-balance">₹${formatINR(isPaidInFull ? 0 : payable)}</div>
+                    <div class="kh-rv-payable-pill" data-testid="receipt-grand-total">${esc(breakdownPillText)}</div>
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
 
-          <div class="px-6 py-3 text-center text-[11px] border-t border-slate-200 text-slate-500">
-            This receipt is for personal use only and is not valid for government or official purposes.
+            <!-- Perforated Two-Column Ticket Card -->
+            <div class="kh-rv-ticket">
+              <div class="kh-receipt-body-grid kh-rv-ticket-grid">
+                <div class="kh-receipt-left-col kh-rv-left-col">
+                  <div class="kh-rv-sec-heading">Itemized Charges</div>
+                  <div class="kh-rv-charge-list">
+                    <div class="kh-rv-charge-row">
+                      <div class="flex items-center gap-3 min-w-0">
+                        <div class="kh-rv-charge-ico kh-rv-ico-rent">${iconHtml("home", "h-4 w-4")}</div>
+                        <div class="min-w-0">
+                          <div class="kh-rv-charge-title">Base Monthly Rent</div>
+                          <div class="kh-rv-charge-sub truncate">Fixed flat rent for ${esc(bill.billingMonth)}</div>
+                        </div>
+                      </div>
+                      <div class="kh-rv-charge-amt" data-testid="receipt-base-rent">₹${formatINR(bill.baseRent)}</div>
+                    </div>
+
+                    <div class="kh-rv-charge-row">
+                      <div class="flex items-center gap-3 min-w-0">
+                        <div class="kh-rv-charge-ico kh-rv-ico-elec">${iconHtml("zap", "h-4 w-4")}</div>
+                        <div class="min-w-0">
+                          <div class="kh-rv-charge-title">Electricity</div>
+                          <div class="kh-rv-charge-sub font-mono truncate">${esc(formatMeterShort(bill.electricity))}</div>
+                        </div>
+                      </div>
+                      <div class="kh-rv-charge-amt">₹${formatINR(bill.electricity?.charge)}</div>
+                    </div>
+
+                    <div class="kh-rv-charge-row">
+                      <div class="flex items-center gap-3 min-w-0">
+                        <div class="kh-rv-charge-ico kh-rv-ico-gas">${iconHtml("flame", "h-4 w-4")}</div>
+                        <div class="min-w-0">
+                          <div class="kh-rv-charge-title">PNG Gas</div>
+                          <div class="kh-rv-charge-sub font-mono truncate">${esc(formatMeterShort(bill.pngGas))}</div>
+                        </div>
+                      </div>
+                      <div class="kh-rv-charge-amt">₹${formatINR(bill.pngGas?.charge)}</div>
+                    </div>
+
+                    <div class="kh-rv-charge-row">
+                      <div class="flex items-center gap-3 min-w-0">
+                        <div class="kh-rv-charge-ico kh-rv-ico-water">${iconHtml("droplets", "h-4 w-4")}</div>
+                        <div class="min-w-0">
+                          <div class="kh-rv-charge-title">Water</div>
+                          <div class="kh-rv-charge-sub font-mono truncate">${esc(formatMeterShort(bill.water))}</div>
+                        </div>
+                      </div>
+                      <div class="kh-rv-charge-amt">₹${formatINR(bill.water?.charge)}</div>
+                    </div>
+
+                    <div class="kh-rv-charge-row">
+                      <div class="flex items-center gap-3 min-w-0">
+                        <div class="kh-rv-charge-ico kh-rv-ico-add">${iconHtml("clock", "h-4 w-4")}</div>
+                        <div class="min-w-0">
+                          <div class="kh-rv-charge-title truncate">${esc(bill.customChargeName || "Additional Charge / Late Fee")}</div>
+                          <div class="kh-rv-charge-sub">Monthly adjustment</div>
+                        </div>
+                      </div>
+                      <div class="kh-rv-charge-amt" data-testid="receipt-additional-charge">${formatBillAmtCell(bill.netAdditional, true)}</div>
+                    </div>
+
+                    <div class="kh-rv-charge-row">
+                      <div class="flex items-center gap-3 min-w-0">
+                        <div class="kh-rv-charge-ico ${bill.carryForwardType === "advance" ? "kh-rv-ico-cf-adv" : "kh-rv-ico-cf-due"}">${iconHtml("undo-2", "h-4 w-4")}</div>
+                        <div class="min-w-0">
+                          <div class="kh-rv-charge-title">${bill.carryForwardAmount ? `Carry-Forward Balance (${bill.carryForwardType === "advance" ? "Advance" : "Pending Due"})` : "Carry-Forward Balance"}</div>
+                          <div class="kh-rv-charge-sub">Carried forward from prior month</div>
+                        </div>
+                      </div>
+                      <div class="kh-rv-charge-amt ${bill.carryForwardAmount ? (bill.carryForwardType === "advance" ? "kh-rv-charge-amt-adv" : "kh-rv-charge-amt-due") : ""}" data-testid="receipt-carry-forward">${bill.carryForwardAmount ? `${bill.carryForwardType === "advance" ? "-" : "+"}₹${formatINR(bill.carryForwardAmount)}` : "₹0"}</div>
+                    </div>
+
+                    <div class="kh-rv-total-row" data-testid="receipt-total-amount-row">
+                      <div class="kh-rv-total-lbl">Total Amount</div>
+                      <div class="kh-rv-total-val font-mono" data-testid="receipt-total-amount">${itemizedTotal < 0 ? "-" : ""}₹${formatINR(Math.abs(itemizedTotal))}</div>
+                    </div>
+                  </div>
+                  ${
+                    roundMoney(Number(bill.totalAmountPaid) || 0) > 0
+                      ? `<div class="kh-rv-mini-summary">
+                          <span>Grand Total: ₹${formatINR(bill.grandTotalBilled)}</span>
+                          <span style="color:#15803d !important;">Paid: ₹${formatINR(bill.totalAmountPaid)}</span>
+                        </div>`
+                      : ""
+                  }
+                </div>
+
+                <div class="kh-receipt-right-col kh-rv-right-col">
+                  ${
+                    isPaidInFull
+                      ? `
+                        <div class="space-y-1 pt-1">
+                          <div class="text-xs font-extrabold uppercase tracking-wider" style="color:#15803d !important;">Payment Settled</div>
+                          <div class="text-[11px]" style="color:#64748b !important;">No further payment required</div>
+                        </div>
+                        <div class="kh-receipt-paid-badge flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-emerald-600 bg-emerald-50 px-7 py-6 my-2" style="background:#f0fdf4 !important;border-color:#16a34a !important;color:#15803d !important;" data-testid="receipt-paid-badge">
+                          <div class="inline-flex h-11 w-11 items-center justify-center rounded-full text-white" style="background:#16a34a !important;">
+                            ${iconHtml("check", "h-6 w-6")}
+                          </div>
+                          <div class="text-3xl font-extrabold tracking-[0.18em] leading-none" style="color:#15803d !important;">PAID</div>
+                          <div class="text-[11px] font-semibold" style="color:#166534 !important;">Paid in Full · ₹0 Due</div>
+                        </div>
+                      `
+                      : hasUpi
+                      ? `
+                        <div class="space-y-1">
+                          <div class="text-xs font-black uppercase tracking-wide leading-snug" style="color:#0f172a !important;">Scan to Pay<br/>Instantly Via</div>
+                          <div class="pt-0.5">${renderUpiWordmarkSvg("h-7")}</div>
+                        </div>
+                        <div class="kh-rv-qr-frame my-1">
+                          <span class="kh-rv-qr-corner kh-rv-qr-tl"></span>
+                          <span class="kh-rv-qr-corner kh-rv-qr-tr"></span>
+                          <span class="kh-rv-qr-corner kh-rv-qr-bl"></span>
+                          <span class="kh-rv-qr-corner kh-rv-qr-br"></span>
+                          <div id="kh-receipt-qr-box" style="background:#ffffff !important;">
+                            ${
+                              state.receiptQrUrl
+                                ? `<img src="${state.receiptQrUrl}" alt="UPI QR Code" class="h-40 w-40 object-contain block" data-testid="receipt-qr-img" />`
+                                : `<div class="h-40 w-40 flex items-center justify-center text-xs" style="color:#64748b !important;">Generating QR...</div>`
+                            }
+                          </div>
+                        </div>
+                      `
+                      : `
+                        <div class="space-y-1 pt-1">
+                          <div class="text-xs font-extrabold uppercase tracking-wide" style="color:#475569 !important;">UPI QR Unavailable</div>
+                          <div class="text-[11px]" style="color:#64748b !important;">No UPI ID set for this property</div>
+                        </div>
+                        <div class="w-full rounded-xl border border-dashed px-4 py-5 text-center space-y-1.5 my-2" style="background:#f8fafc !important;border-color:#cbd5e1 !important;" data-testid="receipt-upi-not-configured">
+                          <div class="inline-flex h-9 w-9 items-center justify-center rounded-full mx-auto" style="background:#e2e8f0 !important;color:#475569 !important;">
+                            ${iconHtml("qr-code", "h-4 w-4")}
+                          </div>
+                          <div class="text-xs font-bold" style="color:#334155 !important;">UPI ID Not Configured</div>
+                          <div class="text-[11px] leading-relaxed" style="color:#64748b !important;">Add a UPI ID in Property Settings to show a scannable payment QR code.</div>
+                        </div>
+                      `
+                  }
+
+                  <div class="kh-rv-payee-meta">
+                    <div class="kh-rv-payee-row">
+                      ${iconHtml("user", "h-3.5 w-3.5 shrink-0")}
+                      <span class="truncate">Payee: <strong style="color:#0f172a !important;">${esc(bill.upiDisplayName || bill.propertyName)}</strong></span>
+                    </div>
+                    <div class="kh-rv-payee-row">
+                      ${iconHtml("send", "h-3.5 w-3.5 shrink-0")}
+                      <span class="truncate">UPI ID: <strong class="font-mono" style="color:#0f172a !important;">${esc(hasUpi ? bill.upiId : "Not configured")}</strong></span>
+                    </div>
+                    <div class="kh-rv-payee-row">
+                      ${iconHtml("phone", "h-3.5 w-3.5 shrink-0")}
+                      <span class="truncate">Contact: <strong class="font-mono" style="color:#0f172a !important;">${esc(bill.ownerPhone || "—")}</strong></span>
+                    </div>
+                  </div>
+
+                  <div class="kh-rv-apps-strip">
+                    <span class="kh-rv-app-chip" style="color:#1d4ed8 !important;">GPay</span>
+                    <span class="kh-rv-app-chip" style="color:#6d28d9 !important;">PhonePe</span>
+                    <span class="kh-rv-app-chip" style="color:#0284c7 !important;">Paytm</span>
+                    <span class="kh-rv-app-chip" style="color:#15803d !important;">BHIM</span>
+                  </div>
+
+                  <div class="kh-rv-generated-by">
+                    <span style="color:#f59e0b !important;">★</span>
+                    <span>Receipt Generated by KirayaHub</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="kh-rv-note-bar">
+              <div>${bill.notes ? `Note: ${esc(bill.notes)}` : "Note: Payment is required on time to avoid any late fee."}</div>
+              <div>Disclaimer: This receipt is for personal use only and is not valid for government or official purposes.</div>
+            </div>
           </div>
         </div>
 
-        <div class="kh-receipt-footer kh-receipt-no-print flex flex-wrap items-center justify-between gap-2.5 px-6 py-3.5">
-          <button type="button" data-action="close-receipt" class="rounded-lg border border-slate-300 bg-white hover:bg-slate-100 px-4 py-2 text-xs font-semibold text-slate-800 transition cursor-pointer whitespace-nowrap shrink-0">Close</button>
-          <div class="flex flex-wrap items-center gap-2">
-            <button type="button" data-action="receipt-whatsapp" data-testid="receipt-whatsapp-btn" class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 px-4 py-2 text-xs font-semibold text-white transition cursor-pointer whitespace-nowrap shrink-0">${iconHtml("share-2", "h-3.5 w-3.5")}<span>WhatsApp</span></button>
-            <button type="button" data-action="receipt-download" data-testid="receipt-download-btn" class="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 px-4 py-2 text-xs font-semibold text-white transition cursor-pointer whitespace-nowrap shrink-0">${iconHtml("download", "h-3.5 w-3.5")}<span>Download</span></button>
-            <button type="button" data-action="receipt-print" data-testid="receipt-print-btn" class="kh-receipt-btn-primary inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0">${iconHtml("printer", "h-3.5 w-3.5")}<span>Print</span></button>
-          </div>
+        <div class="kh-receipt-footer kh-receipt-no-print">
+          <button type="button" data-action="receipt-whatsapp" data-testid="receipt-whatsapp-btn" class="kh-rv-act-btn kh-rv-act-wa">${iconHtml("message-circle", "h-4 w-4")}<span>WhatsApp</span></button>
+          <button type="button" data-action="receipt-download" data-testid="receipt-download-btn" class="kh-rv-act-btn kh-rv-act-dl">${iconHtml("download", "h-4 w-4")}<span>Download</span></button>
+          <button type="button" data-action="receipt-print" data-testid="receipt-print-btn" class="kh-rv-act-btn kh-rv-act-print">${iconHtml("printer", "h-4 w-4")}<span>Print</span></button>
         </div>
         ${
           state.receiptWhatsAppMenuOpen
@@ -1463,423 +2291,7 @@ function downloadReceiptHtmlFile(rawBill, qrUrl = "") {
 }
 
 async function renderReceiptPdfCanvas(rawBill, qrUrl = "") {
-  const b = getImmutableReceiptData(rawBill);
-  const payable = b.closingBalance > 0 ? b.closingBalance : b.grandTotalBilled;
-  const itemizedTotal = computeReceiptItemizedTotal(b);
-  const receiptNo = buildUniqueReceiptNumber(b);
-  const isPaidInFull = roundMoney(Number(b.closingBalance) || 0) === 0;
-  const hasUpi = hasConfiguredUpiId(b);
-  const statusText =
-    b.closingBalance > 0
-      ? `Pending Due · ₹${formatINR(b.closingBalance)}`
-      : b.closingBalance < 0
-      ? `Advance Credit · ₹${formatINR(Math.abs(b.closingBalance))}`
-      : "Paid in Full (₹0 Due)";
-  const statusShort =
-    b.closingBalance > 0 ? "Balance Due" : b.closingBalance < 0 ? "Advance Paid" : "Paid in Full";
-  const statusColor = b.closingBalance > 0 ? "#b91c1c" : b.closingBalance < 0 ? "#0369a1" : "#15803d";
-  const statusBg = b.closingBalance > 0 ? "#fef2f2" : b.closingBalance < 0 ? "#f0f9ff" : "#f0fdf4";
-  const statusBorder = b.closingBalance > 0 ? "#fecaca" : b.closingBalance < 0 ? "#bae6fd" : "#bbf7d0";
-  const issuedDate = b.billingDate
-    ? formatDisplayDateDDMMYYYY(b.billingDate)
-    : b.createdAtMs
-    ? formatDisplayDateDDMMYYYY(Number(b.createdAtMs))
-    : "—";
-
-  const fmtMeter = (m) => {
-    const prev = Number(m?.prevReading) || 0;
-    const curr = Number(m?.currentReading) || 0;
-    const units = Number(m?.units) || 0;
-    const rate = Number(m?.ratePerUnit) || 0;
-    const add = Number(m?.additionalCharge) || 0;
-    const readingPart = prev > 0 || curr > 0 ? `${prev} → ${curr}` : "—";
-    const unitPart = `${units} u × ₹${formatINR(rate)}`;
-    return add > 0 ? `${readingPart} · ${unitPart} + ₹${formatINR(add)}` : `${readingPart} · ${unitPart}`;
-  };
-
-  const qrImg = !isPaidInFull && hasUpi && qrUrl ? await loadImageFromDataUrl(qrUrl) : null;
-
-  const W = 820;
-  const SCALE = 2;
-  const LEFT_W = 492;
-  const RIGHT_W = W - LEFT_W;
-  const PAD = 26;
-
-  const measureCanvas = document.createElement("canvas");
-  const mctx = measureCanvas.getContext("2d");
-
-  const chargeRows = [
-    { title: "Base Monthly Rent", sub: "", amount: `₹${formatINR(b.baseRent)}`, color: "#0f172a" },
-    { title: "Electricity", sub: fmtMeter(b.electricity), amount: `₹${formatINR(b.electricity?.charge)}`, color: "#0f172a" },
-    { title: "PNG Gas", sub: fmtMeter(b.pngGas), amount: `₹${formatINR(b.pngGas?.charge)}`, color: "#0f172a" },
-    { title: "Water", sub: fmtMeter(b.water), amount: `₹${formatINR(b.water?.charge)}`, color: "#0f172a" },
-  ];
-  if (b.netAdditional) {
-    chargeRows.push({
-      title: String(b.customChargeName || "Additional / Late Fee"),
-      sub: "",
-      amount: `${b.netAdditional >= 0 ? "+" : "-"}₹${formatINR(Math.abs(b.netAdditional))}`,
-      color: "#0f172a",
-    });
-  }
-  if (b.carryForwardAmount) {
-    chargeRows.push({
-      title: `Carry-Forward (${b.carryForwardType === "advance" ? "Advance" : "Pending Due"})`,
-      sub: "",
-      amount: `${b.carryForwardType === "advance" ? "-" : "+"}₹${formatINR(b.carryForwardAmount)}`,
-      color: b.carryForwardType === "advance" ? "#0369a1" : "#b91c1c",
-    });
-  }
-
-  mctx.font = "500 12px system-ui, -apple-system, sans-serif";
-  const noteLines = b.notes ? wrapCanvasLines(mctx, `Note: ${b.notes}`, LEFT_W - PAD * 2) : [];
-
-  const headerH = 82;
-  const stripH = 108;
-  const tableHeaderH = 28;
-  const rowsTotalH = chargeRows.reduce((sum, r) => sum + (r.sub ? 48 : 34), 0) + 40;
-  const totalsH = 118 + (noteLines.length ? 12 + noteLines.length * 17 : 0);
-  const leftBodyH = PAD + tableHeaderH + rowsTotalH + 18 + totalsH + PAD;
-  const rightBodyH = PAD + 44 + (isPaidInFull ? 168 : qrImg ? 202 : 24) + 64 + 102 + PAD;
-  const bodyH = Math.max(leftBodyH, rightBodyH);
-  const disclaimerH = 42;
-  const H = headerH + stripH + bodyH + disclaimerH;
-
-  const canvas = document.createElement("canvas");
-  canvas.width = W * SCALE;
-  canvas.height = H * SCALE;
-  const ctx = canvas.getContext("2d");
-  ctx.scale(SCALE, SCALE);
-
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(0, 0, W, H);
-  ctx.strokeStyle = "#cbd5e1";
-  ctx.lineWidth = 1.5;
-  ctx.strokeRect(0.75, 0.75, W - 1.5, H - 1.5);
-
-  // 1. Header bar
-  ctx.fillStyle = "#0f172a";
-  ctx.fillRect(0, 0, W, headerH);
-
-  ctx.fillStyle = "#ffffff";
-  ctx.font = "800 22px system-ui, -apple-system, sans-serif";
-  ctx.fillText("Monthly Rent Statement", PAD, 37);
-
-  ctx.fillStyle = "#cbd5e1";
-  ctx.font = "500 12px ui-monospace, SFMono-Regular, Menlo, monospace";
-  ctx.fillText(`Receipt No. ${receiptNo}`, PAD, 59);
-
-  ctx.textAlign = "right";
-  ctx.fillStyle = "#ffffff";
-  ctx.font = "700 16px system-ui, -apple-system, sans-serif";
-  ctx.fillText(String(b.billingMonth || "—"), W - PAD, 37);
-
-  ctx.fillStyle = "#cbd5e1";
-  ctx.font = "500 12px ui-monospace, SFMono-Regular, Menlo, monospace";
-  ctx.fillText(`Receipt Date ${issuedDate}`, W - PAD, 59);
-  ctx.textAlign = "left";
-
-  // 2. Top Details Strip (3x2 grid)
-  const stripY = headerH;
-  ctx.fillStyle = "#f8fafc";
-  ctx.fillRect(1, stripY, W - 2, stripH);
-  ctx.strokeStyle = "#e2e8f0";
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(0, stripY + stripH);
-  ctx.lineTo(W, stripY + stripH);
-  ctx.stroke();
-
-  const drawStripField = (x, rowIdx, label, value, opts = {}) => {
-    const align = opts.align || "left";
-    const maxWidth = opts.maxWidth || 225;
-    const baseY = stripY + (rowIdx === 0 ? 22 : 68);
-    ctx.textAlign = align;
-    ctx.fillStyle = "#64748b";
-    ctx.font = "500 11px system-ui, -apple-system, sans-serif";
-    ctx.fillText(label, x, baseY);
-
-    ctx.fillStyle = opts.color || "#0f172a";
-    ctx.font = opts.font || "700 13px system-ui, -apple-system, sans-serif";
-    let text = String(value || "—");
-    while (text.length > 3 && ctx.measureText(text).width > maxWidth) {
-      text = `${text.slice(0, -2)}…`;
-    }
-    ctx.fillText(text, x, baseY + 19);
-    ctx.textAlign = "left";
-  };
-
-  drawStripField(PAD, 0, "Receipt No.", receiptNo, { font: "700 13px ui-monospace, SFMono-Regular, Menlo, monospace" });
-  drawStripField(PAD + 260, 0, "Receipt Date", issuedDate, { font: "700 13px ui-monospace, SFMono-Regular, Menlo, monospace" });
-  drawStripField(W - PAD, 0, "Account Status", statusShort, { align: "right", color: statusColor });
-  drawStripField(PAD, 1, "Tenant", b.renterName || "—");
-  drawStripField(PAD + 260, 1, "Property & Unit", `${b.propertyName || "—"} · ${b.flatName || "—"}`);
-  drawStripField(W - PAD, 1, "Payment Mode", b.paymentMode || "—", { align: "right" });
-
-  // 3. Two-column main section
-  const bodyY = stripY + stripH;
-  ctx.fillStyle = "#f8fafc";
-  ctx.fillRect(LEFT_W, bodyY, RIGHT_W - 1, bodyH);
-  ctx.strokeStyle = "#e2e8f0";
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(LEFT_W, bodyY);
-  ctx.lineTo(LEFT_W, bodyY + bodyH);
-  ctx.stroke();
-
-  let ly = bodyY + PAD;
-  ctx.fillStyle = "#64748b";
-  ctx.font = "600 11px system-ui, -apple-system, sans-serif";
-  ctx.fillText("Description", PAD, ly + 12);
-  ctx.textAlign = "right";
-  ctx.fillText("Amount (₹)", LEFT_W - PAD, ly + 12);
-  ctx.textAlign = "left";
-
-  ly += tableHeaderH;
-  ctx.strokeStyle = "#cbd5e1";
-  ctx.beginPath();
-  ctx.moveTo(PAD, ly - 6);
-  ctx.lineTo(LEFT_W - PAD, ly - 6);
-  ctx.stroke();
-
-  for (let i = 0; i < chargeRows.length; i += 1) {
-    const r = chargeRows[i];
-    const rowH = r.sub ? 48 : 34;
-
-    ctx.fillStyle = "#0f172a";
-    ctx.font = "700 13px system-ui, -apple-system, sans-serif";
-    ctx.fillText(r.title, PAD, ly + 15);
-
-    if (r.sub) {
-      ctx.fillStyle = "#64748b";
-      ctx.font = "500 11px ui-monospace, SFMono-Regular, Menlo, monospace";
-      ctx.fillText(r.sub, PAD, ly + 32);
-    }
-
-    ctx.textAlign = "right";
-    ctx.fillStyle = r.color;
-    ctx.font = "700 13px ui-monospace, SFMono-Regular, Menlo, monospace";
-    ctx.fillText(r.amount, LEFT_W - PAD, ly + 15);
-    ctx.textAlign = "left";
-
-    ly += rowH;
-    ctx.strokeStyle = "#f1f5f9";
-    ctx.beginPath();
-    ctx.moveTo(PAD, ly - 4);
-    ctx.lineTo(LEFT_W - PAD, ly - 4);
-    ctx.stroke();
-  }
-
-  // Bold Total Amount row at bottom of itemized charges
-  ctx.fillStyle = "#f8fafc";
-  ctx.fillRect(PAD, ly, LEFT_W - PAD * 2, 34);
-  ctx.strokeStyle = "#cbd5e1";
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.moveTo(PAD, ly);
-  ctx.lineTo(LEFT_W - PAD, ly);
-  ctx.stroke();
-  ctx.lineWidth = 1;
-
-  ctx.fillStyle = "#0f172a";
-  ctx.font = "800 14px system-ui, -apple-system, sans-serif";
-  ctx.fillText("Total Amount", PAD + 8, ly + 22);
-  ctx.textAlign = "right";
-  ctx.font = "800 14px ui-monospace, SFMono-Regular, Menlo, monospace";
-  ctx.fillText(`${itemizedTotal < 0 ? "-" : ""}₹${formatINR(Math.abs(itemizedTotal))}`, LEFT_W - PAD - 8, ly + 22);
-  ctx.textAlign = "left";
-  ly += 40;
-
-  // Totals block
-  ly += 10;
-  ctx.strokeStyle = "#cbd5e1";
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.moveTo(PAD, ly);
-  ctx.lineTo(LEFT_W - PAD, ly);
-  ctx.stroke();
-  ctx.lineWidth = 1;
-
-  ly += 24;
-  ctx.fillStyle = "#0f172a";
-  ctx.font = "800 15px system-ui, -apple-system, sans-serif";
-  ctx.fillText("Grand Total Billed", PAD, ly);
-  ctx.textAlign = "right";
-  ctx.font = "800 15px ui-monospace, SFMono-Regular, Menlo, monospace";
-  ctx.fillText(`₹${formatINR(b.grandTotalBilled)}`, LEFT_W - PAD, ly);
-  ctx.textAlign = "left";
-
-  ly += 24;
-  ctx.fillStyle = "#334155";
-  ctx.font = "600 13px system-ui, -apple-system, sans-serif";
-  ctx.fillText(`Amount Paid${b.paymentMode ? ` (${b.paymentMode})` : ""}`, PAD, ly);
-  ctx.textAlign = "right";
-  ctx.fillStyle = "#15803d";
-  ctx.font = "700 13px ui-monospace, SFMono-Regular, Menlo, monospace";
-  ctx.fillText(`₹${formatINR(b.totalAmountPaid)}`, LEFT_W - PAD, ly);
-  ctx.textAlign = "left";
-
-  // Closing Balance pill box
-  ly += 14;
-  const pillH = 38;
-  ctx.fillStyle = statusBg;
-  ctx.strokeStyle = statusBorder;
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.roundRect(PAD, ly, LEFT_W - PAD * 2, pillH, 9);
-  ctx.fill();
-  ctx.stroke();
-
-  ctx.fillStyle = statusColor;
-  ctx.font = "700 13px system-ui, -apple-system, sans-serif";
-  ctx.fillText("Closing Balance", PAD + 12, ly + 24);
-  ctx.textAlign = "right";
-  ctx.font = "700 13px ui-monospace, SFMono-Regular, Menlo, monospace";
-  ctx.fillText(statusText, LEFT_W - PAD - 12, ly + 24);
-  ctx.textAlign = "left";
-
-  ly += pillH;
-  if (noteLines.length) {
-    ly += 18;
-    ctx.fillStyle = "#334155";
-    ctx.font = "500 12px system-ui, -apple-system, sans-serif";
-    noteLines.forEach((ln, idx) => {
-      ctx.fillText(ln, PAD, ly + idx * 17);
-    });
-  }
-
-  // Right column: PAID badge when Paid in Full, else UPI QR
-  const rxCenter = LEFT_W + RIGHT_W / 2;
-  let ry = bodyY + PAD;
-
-  ctx.textAlign = "center";
-  if (isPaidInFull) {
-    ctx.fillStyle = "#15803d";
-    ctx.font = "700 13px system-ui, -apple-system, sans-serif";
-    ctx.fillText("Payment Settled", rxCenter, ry + 14);
-    ctx.fillStyle = "#64748b";
-    ctx.font = "500 11px system-ui, -apple-system, sans-serif";
-    ctx.fillText("No further payment required", rxCenter, ry + 32);
-
-    ry += 56;
-    const badgeW = 196;
-    const badgeH = 124;
-    const badgeX = rxCenter - badgeW / 2;
-    ctx.fillStyle = "#f0fdf4";
-    ctx.strokeStyle = "#15803d";
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.roundRect(badgeX, ry, badgeW, badgeH, 16);
-    ctx.fill();
-    ctx.stroke();
-    ctx.lineWidth = 1;
-
-    ctx.fillStyle = "#15803d";
-    ctx.font = "900 34px system-ui, -apple-system, sans-serif";
-    ctx.fillText("PAID", rxCenter, ry + 64);
-
-    ctx.fillStyle = "#166534";
-    ctx.font = "700 12px system-ui, -apple-system, sans-serif";
-    ctx.fillText("Paid in Full · ₹0 Due", rxCenter, ry + 94);
-    ry += badgeH + 26;
-  } else if (hasUpi) {
-    ctx.fillStyle = "#334155";
-    ctx.font = "700 13px system-ui, -apple-system, sans-serif";
-    ctx.fillText("Scan to Pay via UPI", rxCenter, ry + 14);
-    ctx.fillStyle = "#64748b";
-    ctx.font = "500 11px system-ui, -apple-system, sans-serif";
-    ctx.fillText("Works with GPay, PhonePe, Paytm & BHIM", rxCenter, ry + 32);
-
-    ry += 48;
-    if (qrImg) {
-      const qrBox = 186;
-      const qrX = rxCenter - qrBox / 2;
-      ctx.fillStyle = "#ffffff";
-      ctx.strokeStyle = "#cbd5e1";
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.roundRect(qrX, ry, qrBox, qrBox, 12);
-      ctx.fill();
-      ctx.stroke();
-      ctx.drawImage(qrImg, qrX + 10, ry + 10, qrBox - 20, qrBox - 20);
-      ry += qrBox + 20;
-    } else {
-      ry += 16;
-    }
-  } else {
-    ctx.fillStyle = "#475569";
-    ctx.font = "700 13px system-ui, -apple-system, sans-serif";
-    ctx.fillText("UPI QR Unavailable", rxCenter, ry + 14);
-    ctx.fillStyle = "#64748b";
-    ctx.font = "500 11px system-ui, -apple-system, sans-serif";
-    ctx.fillText("No UPI ID configured for this property", rxCenter, ry + 32);
-    ry += 74;
-  }
-
-  ctx.fillStyle = "#64748b";
-  ctx.font = "500 11px system-ui, -apple-system, sans-serif";
-  ctx.fillText(b.closingBalance > 0 ? "Amount Payable Now" : "Billed Statement Total", rxCenter, ry + 10);
-
-  ctx.fillStyle = "#0f172a";
-  ctx.font = "800 24px ui-monospace, SFMono-Regular, Menlo, monospace";
-  ctx.fillText(`₹${formatINR(payable)}`, rxCenter, ry + 38);
-  ctx.textAlign = "left";
-
-  // Payee metadata pinned near bottom of right column
-  const metaY = bodyY + bodyH - PAD - 68;
-  ctx.strokeStyle = "#e2e8f0";
-  ctx.beginPath();
-  ctx.moveTo(LEFT_W + PAD, metaY - 12);
-  ctx.lineTo(W - PAD, metaY - 12);
-  ctx.stroke();
-
-  const drawMetaRow = (yPos, label, val, opts = {}) => {
-    ctx.fillStyle = "#64748b";
-    ctx.font = "500 12px system-ui, -apple-system, sans-serif";
-    ctx.fillText(label, LEFT_W + PAD, yPos);
-
-    ctx.textAlign = "right";
-    ctx.fillStyle = opts.color || "#0f172a";
-    ctx.font = opts.font || "700 12px system-ui, -apple-system, sans-serif";
-    let t = String(val || "—");
-    const maxW = RIGHT_W - PAD * 2 - 74;
-    while (t.length > 3 && ctx.measureText(t).width > maxW) {
-      t = `${t.slice(0, -2)}…`;
-    }
-    ctx.fillText(t, W - PAD, yPos);
-    ctx.textAlign = "left";
-  };
-
-  drawMetaRow(metaY + 8, "UPI ID", b.upiId || "Not configured", {
-    color: "#0369a1",
-    font: "600 12px ui-monospace, SFMono-Regular, Menlo, monospace",
-  });
-  drawMetaRow(metaY + 32, "Payee Name", b.upiDisplayName || b.propertyName || "—", {
-    color: "#0f172a",
-    font: "700 12px system-ui, -apple-system, sans-serif",
-  });
-  drawMetaRow(metaY + 56, "Contact", b.ownerPhone || "—", {
-    color: "#0f172a",
-    font: "500 12px ui-monospace, SFMono-Regular, Menlo, monospace",
-  });
-
-  // 4. Footer disclaimer
-  const discY = bodyY + bodyH;
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(1, discY, W - 2, disclaimerH - 1);
-  ctx.strokeStyle = "#e2e8f0";
-  ctx.beginPath();
-  ctx.moveTo(0, discY);
-  ctx.lineTo(W, discY);
-  ctx.stroke();
-
-  ctx.textAlign = "center";
-  ctx.fillStyle = "#64748b";
-  ctx.font = "500 11px system-ui, -apple-system, sans-serif";
-  ctx.fillText("This receipt is for personal use only and is not valid for government or official purposes.", W / 2, discY + 25);
-  ctx.textAlign = "left";
-
-  return canvas;
+  return await renderVisualReceiptCanvas(rawBill, qrUrl);
 }
 
 async function downloadReceiptPdfFile(rawBill, qrUrl = "") {

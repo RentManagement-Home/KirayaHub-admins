@@ -301,3 +301,39 @@ test("hasConfiguredUpiId and buildUpiPaymentUri suppress QR/URI when UPI ID is e
   assert.match(noUpiHtml, /No UPI ID configured for this property/);
 });
 
+test("receipt modal, Share Image, and PDF Download share the teal-banner voucher layout with WhatsApp/Download/Print icon footer", () => {
+  const css = fs.readFileSync(path.join(__dirname, "..", "css", "styles.css"), "utf8");
+  const layout = fs.readFileSync(path.join(__dirname, "..", "js", "layout-shared.js"), "utf8");
+
+  // Voucher stylesheet defines the teal curved header, floating summary card, ribbon border, perforated ticket, and 3-column action footer
+  assert.match(css, /\.kh-rv-header\s*\{[\s\S]*?#07333a[\s\S]*?#0d545a[\s\S]*?#16827d/);
+  assert.match(css, /\.kh-rv-summary-card\s*\{/);
+  assert.match(css, /\.kh-rv-ribbon-border\s*\{/);
+  assert.match(css, /\.kh-rv-ticket\s*\{/);
+  assert.match(css, /\.kh-rv-qr-frame\s*\{/);
+  assert.match(css, /\.kh-receipt-footer\s*\{[\s\S]*?grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)/);
+
+  // Modal renders the building illustration, stacked title, ribbon amount card, itemized icons, UPI wordmark, top-right close button, and 3 bottom icon buttons
+  const modalIdx = layout.indexOf("function renderReceiptModal()");
+  assert.ok(modalIdx > 0, "renderReceiptModal should exist");
+  const modalBody = layout.slice(modalIdx, modalIdx + 24000);
+  assert.match(modalBody, /renderReceiptBuildingSvg\(\)/);
+  assert.match(modalBody, /Monthly Rent/);
+  assert.match(modalBody, /Statement/);
+  assert.match(modalBody, /kh-rv-close-btn/);
+  assert.match(modalBody, /kh-rv-summary-card/);
+  assert.match(modalBody, /kh-rv-ribbon-border/);
+  assert.match(modalBody, /kh-rv-ticket/);
+  assert.match(modalBody, /renderUpiWordmarkSvg\(/);
+  assert.match(modalBody, /data-testid="receipt-upi-not-configured"/);
+  assert.match(modalBody, /data-testid="receipt-paid-badge"/);
+  assert.match(modalBody, /data-action="receipt-whatsapp"[^>]*data-testid="receipt-whatsapp-btn"[^>]*>\$\{iconHtml\("message-circle"/);
+  assert.match(modalBody, /data-action="receipt-download"[^>]*data-testid="receipt-download-btn"[^>]*>\$\{iconHtml\("download"/);
+  assert.match(modalBody, /data-action="receipt-print"[^>]*data-testid="receipt-print-btn"[^>]*>\$\{iconHtml\("printer"/);
+
+  // Both Share Image and PDF Download delegate to the same unified visual voucher canvas renderer
+  assert.match(layout, /async function renderVisualReceiptCanvas\(/);
+  assert.match(layout, /async function renderSelectedReceiptImageFile\([\s\S]{0,1200}renderVisualReceiptCanvas\(/);
+  assert.match(layout, /async function renderReceiptPdfCanvas\([\s\S]{0,180}renderVisualReceiptCanvas\(/);
+});
+

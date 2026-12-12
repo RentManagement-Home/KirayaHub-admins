@@ -7106,8 +7106,71 @@ function buildUniqueReceiptNumber(rawBill) {
   return `KH-${ym}-${suffix}`;
 }
 
-function buildStandaloneReceiptHtml(rawBill, qrUrl = "") {
+function getReceiptMastheadPalette(theme) {
+  const mode = String(theme || "").toLowerCase() === "light" ? "light" : "dark";
+  if (mode === "light") {
+    return {
+      mode: "light",
+      bg: "#ffffff",
+      bgSubtle: "#fafafa",
+      topBar: "#09090b",
+      borderBottom: "#e4e4e7",
+      emblemBg: "#09090b",
+      emblemBorder: "#09090b",
+      emblemFg: "#ffffff",
+      eyebrow: "#52525b",
+      title: "#09090b",
+      muted: "#3f3f46",
+      chipBg: "#f4f4f5",
+      chipBorder: "#d4d4d8",
+      chipText: "#18181b",
+      dateCardBg: "#fafafa",
+      dateCardBorder: "#d4d4d8",
+    };
+  }
+  return {
+    mode: "dark",
+    bg: "#09090b",
+    bgSubtle: "#111113",
+    topBar: "#ffffff",
+    borderBottom: "#27272a",
+    emblemBg: "#ffffff",
+    emblemBorder: "#ffffff",
+    emblemFg: "#09090b",
+    eyebrow: "#a1a1aa",
+    title: "#ffffff",
+    muted: "#d4d4d8",
+    chipBg: "#18181b",
+    chipBorder: "#3f3f46",
+    chipText: "#f4f4f5",
+    dateCardBg: "#111113",
+    dateCardBorder: "#27272a",
+  };
+}
+
+function resolveActiveReceiptTheme(explicitTheme) {
+  const explicit = String(explicitTheme || "").trim().toLowerCase();
+  if (explicit === "light" || explicit === "dark") return explicit;
+  try {
+    if (typeof document !== "undefined") {
+      const shellTheme = document.querySelector(".kh-app-shell")?.getAttribute("data-theme");
+      if (shellTheme === "light" || shellTheme === "dark") return shellTheme;
+      const rootTheme = document.documentElement?.dataset?.theme || document.documentElement?.getAttribute("data-theme");
+      if (rootTheme === "light" || rootTheme === "dark") return rootTheme;
+    }
+  } catch {}
+  try {
+    if (typeof resolveEffectiveTheme === "function" && typeof state !== "undefined" && state && state.activeTheme) {
+      const resolved = resolveEffectiveTheme(state.activeTheme);
+      if (resolved === "light" || resolved === "dark") return resolved;
+    }
+  } catch {}
+  return "dark";
+}
+
+function buildStandaloneReceiptHtml(rawBill, qrUrl = "", opts = {}) {
   const b = typeof getImmutableReceiptData === "function" ? getImmutableReceiptData(rawBill) : rawBill || {};
+  const pal = getReceiptMastheadPalette(resolveActiveReceiptTheme(opts && opts.theme));
   const payable = b.closingBalance > 0 ? b.closingBalance : b.grandTotalBilled;
   const itemizedTotal = computeReceiptItemizedTotal(b);
   const receiptNo = buildUniqueReceiptNumber(b);
@@ -7157,9 +7220,9 @@ function buildStandaloneReceiptHtml(rawBill, qrUrl = "") {
   html, body { margin: 0; padding: 0; background: #f1f5f9; color: #0f172a; font-family: "DM Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
   body { padding: 24px; }
   .sheet { max-width: 760px; margin: 0 auto; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 16px; overflow: hidden; page-break-inside: avoid; break-inside: avoid; }
-  .head { background: #0f172a; color: #ffffff; padding: 20px 24px; display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
-  .brand { font-size: 20px; font-weight: 800; line-height: 1.15; }
-  .sub { color: #cbd5e1; font-size: 12px; margin-top: 4px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .head { position: relative; background: ${pal.bg}; color: ${pal.title}; padding: 20px 24px; display: flex; justify-content: space-between; align-items: center; gap: 16px; border-top: 3px solid ${pal.topBar}; border-bottom: 1px solid ${pal.borderBottom}; }
+  .brand { font-size: 20px; font-weight: 800; line-height: 1.15; color: ${pal.title}; }
+  .sub { color: ${pal.eyebrow}; font-size: 12px; margin-top: 4px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
   .strip { background: #f8fafc; border-bottom: 1px solid #e2e8f0; padding: 14px 24px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 16px; font-size: 12px; }
   .lbl { color: #64748b; font-size: 11px; }
   .val { font-weight: 700; margin-top: 2px; font-size: 13px; color: #0f172a; }
